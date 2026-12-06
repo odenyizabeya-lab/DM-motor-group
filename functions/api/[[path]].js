@@ -3036,7 +3036,7 @@ route('GET', '/api/admin/payments/:id/receipt', async ({ env, request, g }) => {
 /* ---------------- settings & activity ----------------
    Secret material never leaves the server through the general settings API.
    Payment credentials are managed exclusively by /api/admin/payment-settings. */
-const SENSITIVE_SETTING_KEY = /(secret|api_key|apikey|token|password|private_key|encryption_key|credential)/i;
+const SENSITIVE_SETTING_KEY = /(secret|api_key|apikey|token|password|private_key|encryption_key|credential|ein|documents)/i;
 const FLW_MODES = ['test', 'live'];
 const FLW_CLEARABLE = ['flutterwave_secret_key', 'flutterwave_encryption_key', 'flutterwave_webhook_secret'];
 
@@ -3089,6 +3089,152 @@ route('PUT', '/api/admin/settings', async ({ env, request, ctx }) => {
   await L.rest.rpc(env, 'set_settings', { p: toDbSettingsPatch(clean) });
   if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'settings_updated', Object.keys(clean).join(', ')));
   return L.json({ ok: true });
+});
+
+/* =================================================================
+   COMPANY INFORMATION & BUSINESS VERIFICATION
+   Company facts live in the settings table (one key per field). Private
+   fields (EIN, document metadata) are never returned by the public API.
+   Documents live in a PRIVATE storage bucket and are only reachable by an
+   administrator through short-lived signed URLs.
+   ================================================================= */
+const COMPANY_BUCKET = 'company-documents';
+const COMPANY_DOC_KINDS = {
+  state_registration: 'State Business Registration Certificate',
+  articles_organization: 'Articles of Organization',
+  articles_incorporation: 'Articles of Incorporation',
+  business_license: 'Business License',
+  tax_registration: 'Tax Registration Document',
+  uae_trade_license: 'UAE Trade License (optional)',
+};
+const COMPANY_PUBLIC_KEYS = [
+  'biz_legal_name', 'biz_type', 'biz_registration_no', 'biz_address_street', 'biz_address_unit',
+  'biz_building_number', 'biz_plot_number', 'biz_po_box', 'biz_city', 'biz_state', 'biz_zip',
+  'biz_country', 'biz_email', 'biz_phone', 'biz_website', 'biz_show_registration',
+  'biz_show_address_details', 'biz_show_website', 'biz_verified', 'biz_verified_at',
+];
+const COMPANY_EDIT_KEYS = [...COMPANY_PUBLIC_KEYS, 'biz_ein', 'biz_verification_note'];
+
+async function companyMap(env) {
+  const rows = await L.rest.get(env, 'settings', { key: 'like.biz_%', select: 'key,value' }).catch(() => []);
+  return Object.fromEntries((rows || []).map((r) => [r.key, String(r.value || '')]));
+}
+function companyDocs(m) {
+  try { const d = JSON.parse(m.biz_documents || '[]'); return Array.isArray(d) ? d : []; } catch { return []; }
+}
+function companyPublic(m) {
+  const out = {};
+  for (const k of COMPANY_PUBLIC_KEYS) out[k] = m[k] || '';
+  /* Never publish an identifier unless an administrator explicitly enabled it. */
+  if (out.biz_show_registration !== '1') out.biz_registration_no = '';
+  if (out.biz_show_address_details !== '1') {
+    out.biz_address_unit = ''; out.biz_building_number = ''; out.biz_plot_number = ''; out.biz_po_box = '';
+  }
+  if (out.biz_show_website !== '1') out.biz_website = '';
+  out.biz_verified = out.biz_verified === '1' && !!out.biz_verified_at;
+  return out;
+}
+function companyPatch(body) {
+  const clean = {};
+  for (const k of COMPANY_EDIT_KEYS) {
+    if (!(k in (body || {}))) continue;
+    clean[k] = String(body[k] == null ? '' : body[k]).trim().slice(0, 300);
+  }
+  if ('biz_type' in clean && clean.biz_type && !['LLC', 'Corporation', 'Sole Proprietorship', 'Partnership', 'Other'].includes(clean.biz_type)) throw L.err(400, 'Choose a valid business type.');
+  if ('biz_state' in clean && clean.biz_state && !/^[A-Za-z]{2}$/.test(clean.biz_state)) throw L.err(400, 'State must be a two-letter code.');
+  if ('biz_zip' in clean && clean.biz_zip && !/^\d{5}(-\d{4})?$/.test(clean.biz_zip)) throw L.err(400, 'ZIP must be 12345 or 12345-6789.');
+  if ('biz_email' in clean && clean.biz_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean.biz_email)) throw L.err(400, 'Enter a valid business email.');
+  if ('biz_phone' in clean && clean.biz_phone && !/^[+()\d\s.-]{7,25}$/.test(clean.biz_phone)) throw L.err(400, 'Enter a valid business phone.');
+  if ('biz_website' in clean && clean.biz_website && !/^https?:\/\/[^\s]+\.[^\s]+$/i.test(clean.biz_website)) throw L.err(400, 'Website must start with https:// or http://.');
+  if ('biz_ein' in clean && clean.biz_ein && !/^\d{2}-?\d{7}$/.test(clean.biz_ein)) throw L.err(400, 'EIN must be 9 digits (12-3456789).');
+  for (const k of ['biz_show_registration', 'biz_show_address_details', 'biz_show_website']) {
+    if (k in clean) clean[k] = clean[k] === '1' || clean[k] === 'true' || clean[k] === 'on' ? '1' : '0';
+  }
+  if ('biz_verified' in clean) clean.biz_verified = clean.biz_verified === '1' || clean.biz_verified === 'true' ? '1' : '0';
+  return clean;
+}
+
+route('GET', '/api/company', async ({ env }) => L.json(companyPublic(await companyMap(env))));
+
+route('GET', '/api/admin/company', async ({ env, request }) => {
+  const u = await L.staff(env, request, ['admin']);
+  void u;
+  const m = await companyMap(env);
+  const docs = companyDocs(m).map((d) => ({ ...d, url: '' }));
+  return L.json({ ...companyPublic(m), biz_ein: m.biz_ein || '', biz_verification_note: m.biz_verification_note || '', documents: docs });
+});
+
+route('PUT', '/api/admin/company', async ({ env, request, ctx }) => {
+  const u = await L.staff(env, request, ['admin']);
+  const clean = companyPatch(await readJson(request));
+  if (!Object.keys(clean).length) throw L.err(400, 'Nothing to update.');
+  await L.rest.rpc(env, 'set_settings', { p: clean });
+  if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'company_info_updated', Object.keys(clean).join(', ')));
+  return L.json({ ok: true, updated: Object.keys(clean) });
+});
+
+route('PUT', '/api/admin/company/document', async ({ env, request, url, ctx }) => {
+  const u = await L.staff(env, request, ['admin']);
+  const q = url.searchParams;
+  const kind = String(q.get('kind') || '');
+  if (!COMPANY_DOC_KINDS[kind]) throw L.err(400, 'Unknown document type.');
+  const orig = String(q.get('filename') || 'document.pdf');
+  const ext = (orig.toLowerCase().match(/\.([a-z0-9]+)$/i) || [])[1] || 'pdf';
+  const MIME = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png' };
+  const contentType = MIME[ext];
+  if (!contentType) throw L.err(400, 'Allowed formats: PDF, JPG, PNG.');
+  const declared = String(request.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+  if (declared && declared !== 'application/octet-stream' && !declared.startsWith(contentType.split('/')[0] + '/')) throw L.err(400, 'File type does not match its extension.');
+  if (+(request.headers.get('content-length') || 0) > 10 * 1024 * 1024) throw L.err(413, 'Maximum document size is 10 MB.');
+  await L.storageEnsureBucket(env, COMPANY_BUCKET, false, 10);
+  const id = String(q.get('id') || '').slice(0, 80) || crypto.randomUUID();
+  const path = `company/${kind}/${id}-${Date.now().toString(36)}.${ext}`;
+  await L.storageUpload(env, COMPANY_BUCKET, path, request.body, contentType, true);
+  const now = new Date().toISOString();
+  const docs = companyDocs(await companyMap(env)).map((d) => d.id === id ? { ...d, active: false, replacedAt: now } : d);
+  docs.push({
+    id, kind, label: COMPANY_DOC_KINDS[kind], fileName: orig.slice(0, 200), mimeType: contentType,
+    size: +(request.headers.get('content-length') || 0) || 0, path, uploadedAt: now,
+    expiresAt: String(q.get('expiresAt') || ''), active: true,
+  });
+  await L.rest.rpc(env, 'set_settings', { p: { biz_documents: JSON.stringify(docs) } });
+  if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'company_document_uploaded', `${kind} (${id})`));
+  return L.json({ ok: true, id, kind });
+});
+
+route('PATCH', '/api/admin/company/document/:id', async ({ env, request, g, ctx }) => {
+  const u = await L.staff(env, request, ['admin']);
+  const b = await readJson(request);
+  const id = String(g.id || '');
+  const docs = companyDocs(await companyMap(env));
+  const doc = docs.find((d) => d.id === id);
+  if (!doc) throw L.err(404, 'Document not found.');
+  if ('expiresAt' in b) doc.expiresAt = String(b.expiresAt || '').slice(0, 20);
+  if ('label' in b) doc.label = String(b.label || '').slice(0, 120);
+  await L.rest.rpc(env, 'set_settings', { p: { biz_documents: JSON.stringify(docs) } });
+  if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'company_document_updated', id));
+  return L.json({ ok: true });
+});
+
+route('DELETE', '/api/admin/company/document/:id', async ({ env, request, g, ctx }) => {
+  const u = await L.staff(env, request, ['admin']);
+  const id = String(g.id || '');
+  const docs = companyDocs(await companyMap(env));
+  const doc = docs.find((d) => d.id === id);
+  if (!doc) throw L.err(404, 'Document not found.');
+  await fetch(L.storageUrl(env, COMPANY_BUCKET, doc.path), { method: 'DELETE', headers: L.storageHeaders(env) }).catch(() => {});
+  await L.rest.rpc(env, 'set_settings', { p: { biz_documents: JSON.stringify(docs.filter((d) => d.id !== id)) } });
+  if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'company_document_deleted', id));
+  return L.json({ ok: true });
+});
+
+route('GET', '/api/admin/company/document/:id/url', async ({ env, request, g }) => {
+  await L.staff(env, request, ['admin']);
+  const doc = companyDocs(await companyMap(env)).find((d) => d.id === String(g.id || ''));
+  if (!doc) throw L.err(404, 'Document not found.');
+  const signed = await L.storageSignedUrl(env, COMPANY_BUCKET, doc.path, 300);
+  if (!signed) throw L.err(503, 'Could not create a secure link. Please try again.');
+  return L.json({ url: signed });
 });
 
 /* ---------------- AI vehicle video scanner ----------------

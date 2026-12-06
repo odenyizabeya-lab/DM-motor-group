@@ -30,6 +30,7 @@ const SPA_TITLES = new Map([
   ['/delivery', 'Delivery Information | DM Motor Group'],
   ['/support', 'Customer Support | DM Motor Group'],
   ['/verification', 'Business Verification — DM Motor Group'],
+  ['/company', 'Company Information — DM Motor Group'],
 ]);
 
 const HTML = HTML_HEADERS;

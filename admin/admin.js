@@ -77,6 +77,8 @@ const ICONS = {
   bot:'<rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4"/><circle cx="9" cy="14" r="1"/><circle cx="15" cy="14" r="1"/>',
   shield:'<path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.4 7.5 9.5 4.4-1.1 7.5-4.9 7.5-9.5V6L12 3Z"/><path d="m9 12 2 2 4-4"/>',
   box:'<path d="m12 3 9 4.5v9L12 21l-9-4.5v-9L12 3Z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/>',
+  building:'<path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M16 10h2a2 2 0 0 1 2 2v9M2 21h20"/><path d="M8 7h4M8 11h4M8 15h4"/>',
+  file:'<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5M9 12h6M9 16h6"/>',
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   check:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
   x:'<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/>',
@@ -172,6 +174,7 @@ const NAV = [
     { r: 'testimonials', label: 'Testimonials', i: 'star' },
   ]},
   { label: 'SYSTEM & SETTINGS', items: [
+    { r: 'company', label: 'Company Information', i: 'building' },
     { r: 'settings', label: 'Settings', i: 'settings' },
     { r: 'payment_settings', label: 'Payment Settings', i: 'credit' },
     { r: 'flutterwave_settings', label: 'Flutterwave Payment Settings', i: 'plug' },
@@ -327,7 +330,7 @@ const PAGES = {
   email_settings: emailSettingsPage, supabase_settings: supabaseSettingsPage,
   ai: aiScanner, video_scanner: videoScannerPage, youtube: youtubeAutomation, banners, testimonials,
   integrations: integrationsPage, activity, system_health: systemHealth,
-  settings: settingsPage, settings_general: settingsGeneral, settings_business: settingsPage,
+  company: companyPage, settings: settingsPage, settings_general: settingsGeneral, settings_business: settingsPage,
   settings_website: settingsWebsite, settings_regional: settingsRegional, settings_profile: settingsProfile,
   settings_security: settingsSecurity, settings_staff: settingsStaff, settings_notifications: settingsNotifications,
   settings_appearance: settingsAppearance, settings_seo: settingsSeo, settings_privacy: settingsPrivacy,
@@ -2261,6 +2264,134 @@ async function verificationPage() {
       <button class="btn btn-gold" type="submit">Save verification details</button></form>
     </div>`;
   $('#verForm').onsubmit = async (e) => { e.preventDefault(); const d = Object.fromEntries(new FormData(e.target)); try { await api('/api/admin/settings', { method: 'PUT', body: d }); toast('Verification details saved.'); await verificationPage(); } catch (err) { toast(err.message, true); } };
+}
+
+/* ================================================== COMPANY INFORMATION */
+const COMPANY_DOC_LABELS = {
+  state_registration: 'State Business Registration Certificate',
+  articles_organization: 'Articles of Organization',
+  articles_incorporation: 'Articles of Incorporation',
+  business_license: 'Applicable Business Licenses',
+  tax_registration: 'Tax Registration Documents',
+  uae_trade_license: 'UAE Trade License (optional — only with genuine UAE registration)',
+};
+async function companyPage() {
+  if (state.user.role !== 'admin') {
+    pg.innerHTML = `${pgHead('COMPANY', 'Company Information')}<div class="panel">${emptyState('Restricted', 'Only full administrators can edit company information.')}</div>`;
+    return;
+  }
+  const s = await api('/api/admin/company').catch(() => ({}));
+  const docs = Array.isArray(s.documents) ? s.documents : [];
+  const onFile = docs.filter((d) => d.active).length;
+  const verified = s.biz_verified === true || s.biz_verified === '1';
+  const full = (v) => esc(String(v || '—'));
+  const docCard = (kind, label) => {
+    const d = docs.find((x) => x.kind === kind && x.active);
+    const expired = d && d.expiresAt && new Date(d.expiresAt) < new Date();
+    const status = d ? (expired ? 'sold' : 'published') : 'draft';
+    const statusText = d ? (expired ? 'Expired' : 'On file') : 'Not uploaded';
+    return `<div class="panel co-doc">
+      <div class="co-doc-head"><span class="card-ico">${ico('file')}</span><div><h4>${esc(label)}</h4><p class="muted">${d ? full(d.fileName) : 'No document on file'}</p></div><span class="status ${status}">${statusText}</span></div>
+      ${d ? `<div class="co-doc-meta">
+        <label>Expiry date <input type="date" data-expiry="${esc(d.id)}" value="${esc(d.expiresAt || '')}"></label>
+        <button class="btn btn-ghost sm" data-expiry-save="${esc(d.id)}">Save date</button>
+        <button class="btn btn-ghost sm" data-view="${esc(d.id)}">View securely</button>
+        <button class="btn btn-danger sm" data-delete="${esc(d.id)}">Remove</button>
+      </div>` : ''}
+      <div class="co-doc-up"><input type="file" accept=".pdf,.jpg,.jpeg,.png" data-doc-file="${kind}" hidden><button class="btn ${d ? 'btn-ghost' : 'btn-gold'} sm" data-upload="${kind}">${d ? 'Replace document' : 'Upload document'}</button></div>
+    </div>`;
+  };
+  pg.innerHTML = `
+  ${pgHead('COMPANY', 'Company Information', 'Official company details and secure document management. Only an administrator can edit these records.', '<a class="btn btn-ghost" href="/company" target="_blank">View public page</a>')}
+  <div class="stat-grid">
+    ${statCard('Registered name', s.biz_legal_name || 'Not provided', 'building')}
+    ${statCard('Business type', s.biz_type || 'Not provided', 'layers')}
+    ${statCard('Documents on file', String(onFile), 'file')}
+    ${statCard('Verification', verified ? 'Verified' : 'Not verified', 'shield')}
+  </div>
+  <div class="grid-2">
+    <div class="panel"><h3>${ico('building')} Company identity</h3>
+      <form id="companyForm"><div class="fgrid">
+        ${F(s, 'biz_legal_name', 'Registered Company Name')}
+        <div><label>Business Type</label><select name="biz_type">
+          ${['', 'LLC', 'Corporation', 'Sole Proprietorship', 'Partnership', 'Other'].map((x) => `<option value="${x}" ${(s.biz_type || '') === x ? 'selected' : ''}>${x || 'Not specified'}</option>`).join('')}
+        </select></div>
+        ${F(s, 'biz_registration_no', 'Business Registration Number')}
+        ${F(s, 'biz_ein', 'EIN (private — never published)', 'EIN is kept confidential', 'password')}
+      </div>
+      <h3 style="margin-top:18px">${ico('box')} Registered address</h3>
+      <div class="fgrid">
+        ${F(s, 'biz_address_street', 'Street Address')}
+        ${F(s, 'biz_address_unit', 'Suite or Unit Number (optional)')}
+        ${F(s, 'biz_building_number', 'Building Number (optional)')}
+        ${F(s, 'biz_plot_number', 'Plot Number (optional)')}
+        ${F(s, 'biz_po_box', 'PO Box (optional)')}
+        ${F(s, 'biz_city', 'City')}
+        ${F(s, 'biz_state', 'State (2 letters)')}
+        ${F(s, 'biz_zip', 'ZIP Code')}
+        ${F(s, 'biz_country', 'Country')}
+      </div>
+      <h3 style="margin-top:18px">${ico('mail')} Official contact</h3>
+      <div class="fgrid">
+        ${F(s, 'biz_email', 'Official Business Email', '', 'email')}
+        ${F(s, 'biz_phone', 'Business Phone Number', '', 'tel')}
+        ${F(s, 'biz_website', 'Company Website', 'https://…', 'url')}
+      </div>
+      <h3 style="margin-top:18px">${ico('toggle')} Public visibility</h3>
+      <div class="co-toggles">
+        <label><input type="checkbox" name="biz_show_registration" value="1" ${s.biz_show_registration === '1' ? 'checked' : ''}> Show registration number publicly</label>
+        <label><input type="checkbox" name="biz_show_address_details" value="1" ${s.biz_show_address_details === '1' ? 'checked' : ''}> Show suite / building / plot / PO Box publicly</label>
+        <label><input type="checkbox" name="biz_show_website" value="1" ${s.biz_show_website === '1' ? 'checked' : ''}> Show company website publicly</label>
+      </div>
+      <h3 style="margin-top:18px">${ico('shield')} Verification</h3>
+      <div class="fgrid">
+        <div><label>Verification status</label><select name="biz_verified">
+          <option value="0" ${!verified ? 'selected' : ''}>Not verified</option>
+          <option value="1" ${verified ? 'selected' : ''}>Verified (only after real verification)</option>
+        </select></div>
+        ${F(s, 'biz_verified_at', 'Verified on (date)', 'YYYY-MM-DD')}
+        ${T(s, 'biz_verification_note', 'Internal verification note (private)')}
+      </div>
+      <div class="form-actions"><button class="btn btn-gold" type="submit">Save company information</button></div>
+      </form>
+      <div class="note" style="margin-top:12px">Never enter an unverified registration number, EIN or license. EIN and documents are never published. A verified status must only be set after genuine verification.</div>
+    </div>
+    <div>
+      <div class="panel"><h3>${ico('file')} Licenses & official documents</h3>
+        <p class="muted" style="margin-bottom:14px">Files are stored in a private bucket. Administrators can replace them and track expiry dates; customers never see the files.</p>
+        <div class="co-docs">${Object.entries(COMPANY_DOC_LABELS).map(([k, l]) => docCard(k, l)).join('')}</div>
+      </div>
+    </div>
+  </div>`;
+  $('#companyForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(e.target));
+    try { await api('/api/admin/company', { method: 'PUT', body: d }); toast('Company information saved.'); await companyPage(); }
+    catch (err) { toast(err.message, true); }
+  };
+  $$('#pg [data-upload]').forEach((b) => b.onclick = () => $(`#pg input[data-doc-file="${b.dataset.upload}"]`).click());
+  $$('#pg input[data-doc-file]').forEach((inp) => inp.onchange = async () => {
+    const file = inp.files[0]; if (!file) return;
+    try {
+      await api(`/api/admin/company/document?kind=${encodeURIComponent(inp.dataset.docFile)}&filename=${encodeURIComponent(file.name)}`,
+        { method: 'PUT', raw: { type: file.type || 'application/pdf', data: file } });
+      toast('Document uploaded securely.'); await companyPage();
+    } catch (err) { toast(err.message, true); }
+  });
+  $$('#pg [data-expiry-save]').forEach((b) => b.onclick = async () => {
+    const exp = $(`#pg input[data-expiry="${b.dataset.expirySave}"]`).value;
+    try { await api(`/api/admin/company/document/${encodeURIComponent(b.dataset.expirySave)}`, { method: 'PATCH', body: { expiresAt: exp } }); toast('Expiry date saved.'); await companyPage(); }
+    catch (err) { toast(err.message, true); }
+  });
+  $$('#pg [data-view]').forEach((b) => b.onclick = async () => {
+    try { const r = await api(`/api/admin/company/document/${encodeURIComponent(b.dataset.view)}/url`); window.open(r.url, '_blank', 'noopener'); }
+    catch (err) { toast(err.message, true); }
+  });
+  $$('#pg [data-delete]').forEach((b) => b.onclick = async () => {
+    if (!confirm('Remove this document permanently?')) return;
+    try { await api(`/api/admin/company/document/${encodeURIComponent(b.dataset.delete)}`, { method: 'DELETE' }); toast('Document removed.'); await companyPage(); }
+    catch (err) { toast(err.message, true); }
+  });
 }
 
 /* ================================================== SETTINGS */

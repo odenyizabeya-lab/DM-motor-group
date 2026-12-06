@@ -877,6 +877,7 @@ const INFO_PAGES = {
 async function viewInfo(kind) {
   const page = INFO_PAGES[kind];
   if (!page) { app.innerHTML = `<div class="empty" style="margin-top:40px"><b>Page not found</b><a class="btn btn-gold" href="/">Homepage</a></div>`; return; }
+  const company = kind === 'about' ? await api('/api/company').catch(() => null) : null;
   title(`${page.title} — DM Motor Group`);
   metaDesc(page.lede);
   app.innerHTML = `
@@ -885,6 +886,7 @@ async function viewInfo(kind) {
     <h1 class="info-title">${esc(page.title)}</h1>
     <p class="info-lede">${esc(page.lede)}</p>
     ${page.blocks.join('')}
+    ${company ? `<section style="margin-top:28px"><h2 class="info-h2">Company information</h2><p class="info-p">The details below are published by the dealership. Confidential identifiers and documents are never shown.</p>${companyCards(company)}</section>` : ''}
     <div class="info-cta">
       <a class="btn btn-gold" href="/vehicles">Browse the showroom</a>
       <a class="btn btn-ghost" href="/contact">Contact the dealership</a>
@@ -910,6 +912,7 @@ const routes = [
   { re: /^\/delivery\/?$/, view: () => viewInfo('delivery'), title: 'Delivery Information — DM Motor Group' },
   { re: /^\/support\/?$/, view: () => viewInfo('support'), title: 'Customer Support — DM Motor Group' },
   { re: /^\/verification\/?$/, view: viewVerification, title: 'Business Verification — DM Motor Group' },
+  { re: /^\/company\/?$/, view: viewCompany, title: 'Company Information — DM Motor Group' },
 ];
 
 /* ---- Back navigation & exit guard ---- */
@@ -1392,11 +1395,12 @@ function applySettings(data) {
    * by email, through the enquiry channels and the DM Motor Group messaging room */
   if (s.hours) $('#tb-hours').textContent = s.hours;
   if (s.email_sales) $('#ft-email').textContent = s.email_sales;
-  /* blue verification badge: shown only when the verified status is active
-   * and the company's legal identity is on record */
-  const verBadge = (el) => { if (el) el.hidden = !(s.verification_status === 'verified'); };
-  verBadge($('#headerVerBadge'));
-  verBadge($('#footerVerBadge'));
+  /* Company identity in the footer comes only from the public company API. */
+  api('/api/company').then((c) => {
+    const el = $('#ft-company'); if (!el || !c) return;
+    const parts = [c.biz_legal_name || 'DM Motor Group', c.biz_type, c.biz_address_street, c.biz_city, c.biz_state, c.biz_zip, c.biz_country].filter(Boolean);
+    el.textContent = parts.join(' · ');
+  }).catch(() => {});
   $('#ft-year').textContent = new Date().getFullYear();
   $('#foot-social').innerHTML = [s.social_instagram && ['Instagram', s.social_instagram], s.social_facebook && ['Facebook', s.social_facebook], s.social_youtube && ['YouTube', s.social_youtube], s.social_linkedin && ['LinkedIn', s.social_linkedin]].filter(Boolean).map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${n}</a>`).join('');
   void data;
@@ -2974,42 +2978,60 @@ function renderAuthPage(tab) {
   window.innerWidth < 780 && $$('.auth-2col').forEach((el) => (el.style.gridTemplateColumns = '1fr'));
 }
 
-/* ============================================================ VERIFICATION */
-async function viewVerification() {
-  title('Business Verification — DM Motor Group');
-  const s = (await api('/api/home').then((h) => h && h.settings)) || state.settings || {};
-  const verified = s.verification_status === 'verified';
-  app.innerHTML = `
-  <div class="wrap">
-    <div class="page-head"><div><span class="crumb"><a href="/">Home</a> → Business Verification</span>
-      <h1>DM Motor Group</h1>
-      <p style="color:var(--ink-dim);max-width:70ch">Company details published by DM Motor Group.</p>
-    </div></div>
-    ${verified ? `<div class="panel">
-      <h3>Business verification</h3>
-      <p class="detail-desc">DM Motor Group's company name and registration details have been checked against business registers and supporting documentation.</p>
-    </div>` : ''}
-    <div class="panel">
-      <h3 style="margin-bottom:10px">Company details</h3>
-      <div class="info-rows" style="margin-top:0">
-        ${verified ? '<div><span>Verification status</span><b>Verified — DM Motor Group</b></div>' : ''}
-        ${(s.verification_legal_name || s.legal_company_name) ? `<div><span>Company legal name</span><b>${esc(s.verification_legal_name || s.legal_company_name)}</b></div>` : ''}
-        ${(s.verification_registration_no || s.legal_registration_no) ? `<div><span>Company registration number</span><b>${esc(s.verification_registration_no || s.legal_registration_no)}</b></div>` : ''}
-        ${s.verification_verified_at ? `<div><span>Verified on</span><b>${esc(s.verification_verified_at)}</b></div>` : ''}
-        ${s.email_sales ? `<div><span>Official email</span><b><a href="mailto:${esc(s.email_sales)}">${esc(s.email_sales)}</a></b></div>` : ''}
-        ${s.verification_note ? `<div><span>Verification note</span><b>${esc(s.verification_note)}</b></div>` : ''}
+/* ============================================================ COMPANY INFORMATION */
+function companyCards(c) {
+  const v = (x) => esc(String(x || '').trim());
+  const parts = [c.biz_address_street, c.biz_address_unit, c.biz_building_number, c.biz_plot_number, c.biz_po_box, c.biz_city, c.biz_state, c.biz_zip, c.biz_country]
+    .map((x) => String(x || '').trim()).filter(Boolean);
+  const address = parts.length ? parts.join(', ') : 'Not provided';
+  const verified = c.biz_verified === true || c.biz_verified === '1';
+  return `<div class="co-public-grid">
+    <div class="co-public-card"><span class="co-ico">▣</span><h3>Registered company</h3>
+      <div class="info-rows" style="margin-top:8px">
+        <div><span>Company name</span><b>${v(c.biz_legal_name) || 'Not provided'}</b></div>
+        <div><span>Business type</span><b>${v(c.biz_type) || 'Not provided'}</b></div>
+        ${c.biz_registration_no ? `<div><span>Registration number</span><b>${v(c.biz_registration_no)}</b></div>` : ''}
+        <div><span>Verification</span><b>${verified ? `Verified${c.biz_verified_at ? ' · ' + v(c.biz_verified_at) : ''}` : 'Not verified'}</b></div>
       </div>
     </div>
-    <div class="panel"><h3 style="margin-bottom:10px">Contact us by email</h3>
-      <p class="detail-desc"><a href="mailto:${esc(s.email_sales || '')}">${esc(s.email_sales || 'sales@dmmotorgroup.com')}</a> — every message reaches our team.</p>
+    <div class="co-public-card"><span class="co-ico">⌖</span><h3>Business address</h3>
+      <p class="detail-desc" style="margin-top:8px">${v(address)}</p>
+    </div>
+    <div class="co-public-card"><span class="co-ico">✉</span><h3>Official contact</h3>
+      <div class="info-rows" style="margin-top:8px">
+        ${c.biz_email ? `<div><span>Email</span><b><a href="mailto:${v(c.biz_email)}">${v(c.biz_email)}</a></b></div>` : ''}
+        ${c.biz_phone ? `<div><span>Phone</span><b>${v(c.biz_phone)}</b></div>` : ''}
+        ${c.biz_website ? `<div><span>Website</span><b><a href="${v(c.biz_website)}" target="_blank" rel="noopener">${v(c.biz_website)}</a></b></div>` : ''}
+        ${!c.biz_email && !c.biz_phone && !c.biz_website ? '<div><span>Contact</span><b>Use the contact page</b></div>' : ''}
+      </div>
     </div>
   </div>`;
 }
+async function viewVerification() {
+  title('Company Information & Verification — DM Motor Group');
+  const c = await api('/api/company').catch(() => ({}));
+  const verified = c.biz_verified === true || c.biz_verified === '1';
+  app.innerHTML = `
+  <div class="wrap" style="max-width:1100px;margin:0 auto;padding:26px 0 44px">
+    <div class="crumb"><a href="/">Home</a> → Company Information</div>
+    <h1 class="info-title">Company information</h1>
+    <p class="info-lede">Official business details published by DM Motor Group. Confidential identifiers and registration documents are never displayed publicly.</p>
+    ${companyCards(c)}
+    <div class="panel" style="margin-top:16px"><h3>Verification status</h3>
+      <p class="detail-desc">${verified ? `Company details were verified${c.biz_verified_at ? ' on ' + esc(c.biz_verified_at) : ''}.` : 'Independent verification has not been completed. No verification badge is shown.'}</p>
+    </div>
+    <div class="panel" style="margin-top:14px"><h3>Privacy</h3>
+      <p class="detail-desc">EIN, private registration identifiers and uploaded documents are kept secure and are not shown on any public page.</p>
+    </div>
+  </div>`;
+}
+async function viewCompany() { return viewVerification(); }
 
 /* ============================================================ CONTACT */
 async function viewContact() {
   title('Contact & Purchasing — DM Motor Group');
   const s = state.settings;
+  const company = await api('/api/company').catch(() => null);
   app.innerHTML = `
   <div class="page-head"><div><span class="crumb"><a href="/">Home</a> → Contact</span><h1>Contact the dealership</h1>
   <p style="color:var(--ink-dim);max-width:70ch">Request prices, extra photographs or videos, book inspections and test drives, ask about delivery — or send a purchase enquiry. Every message reaches the sales desk and is answered within one business day.</p></div></div>
@@ -3041,6 +3063,7 @@ async function viewContact() {
       <div class="panel"><h3 style="margin-bottom:10px">Vehicle information</h3>
         <p class="detail-desc" style="font-size:14px">${esc(s.inspection_note || '')}</p>
       </div>
+      ${company ? `<div class="panel" style="margin-top:16px"><h3 style="margin-bottom:8px">Registered business</h3>${companyCards(company)}<p style="margin-top:10px"><a class="btn btn-ghost sm" href="/company">Full company information →</a></p></div>` : ''}
     </div>
   </div>`;
   $('#enqForm').onsubmit = async (e) => {
@@ -3101,7 +3124,7 @@ window.addEventListener('pageshow', () => {});
   getMeta().catch(() => {});
   api('/api/home').then((h) => { state.settings = (h && h.settings) || {}; applySettings(h); }).catch(() => {});
   await route(location.pathname + location.search, true);
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=91').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=92').catch(() => {});
 })();
 /* Android app installation (Chrome "Add to Home screen" flow) */
 window.__pwaPrompt = null;

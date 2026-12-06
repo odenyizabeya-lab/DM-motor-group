@@ -194,6 +194,20 @@ table code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.
 .info-rows>div:last-child{border-bottom:0}
 .info-rows span{color:var(--faint)}
 .info-rows b{font-weight:500;text-align:right;word-break:break-word}
+/* Company information & documents */
+.co-docs{display:grid;gap:12px}
+.co-doc{display:grid;gap:12px;padding:16px}
+.co-doc-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.co-doc-head>div{flex:1;min-width:0}
+.co-doc-head h4{margin:0;font-size:13.5px;font-weight:600}
+.co-doc-head p{margin:3px 0 0;font-size:12px;overflow:hidden;text-overflow:ellipsis}
+.co-doc-meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--dim)}
+.co-doc-meta label{display:flex;gap:8px;align-items:center}
+.co-doc-meta input[type=date]{background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--ink);padding:7px 9px;font:inherit}
+.co-doc-up{display:flex;justify-content:flex-end}
+.co-toggles{display:grid;gap:10px;padding:12px 0;font-size:12.5px;color:var(--dim)}
+.co-toggles label{display:flex;gap:9px;align-items:flex-start;cursor:pointer}
+.co-toggles input{margin-top:2px;accent-color:var(--gold)}
 
 /* ----------------------------- forms / editor ---------------------------- */
 .fgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
