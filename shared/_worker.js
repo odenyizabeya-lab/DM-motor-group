@@ -29,6 +29,7 @@ const SPA_TITLES = new Map([
   ['/refund', 'Refund and Cancellation Policy | DM Motor Group'],
   ['/delivery', 'Delivery Information | DM Motor Group'],
   ['/support', 'Customer Support | DM Motor Group'],
+  ['/verification', 'Business Verification — DM Motor Group'],
 ]);
 
 const HTML = HTML_HEADERS;
@@ -138,7 +139,7 @@ export default {
       if (asset.status !== 404) {
         const type = asset.headers.get('content-type') || '';
         if (type.includes('text/html')) {
-          const known = SPA_TITLES.has(p) || p === '/index.html' || /\.[a-z0-9]+$/i.test(p);
+          const known = SPA_TITLES.has(p) || p === '/index.html' || /^\/checkout\//.test(p) || /\.[a-z0-9]+$/i.test(p);
           const html = await asset.text();
           return new Response(renderHtml(html, p, base, !known), { status: known ? 200 : 404, headers: HTML });
         }

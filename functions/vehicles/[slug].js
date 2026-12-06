@@ -49,10 +49,11 @@ export async function onRequest({ request, env, params, siteurl }) {
     if (md && md[0]) img = md[0].url;
   } catch {}
 
+  const clean = (x) => (x && !/^(not verified|not available|unknown|n\/a)$/i.test(String(x).trim()) ? String(x).trim() : '');
   const hasPrice = Number(v.price) > 0;
   const title = `${v.brand} ${v.model} ${v.year} — DM Motor Group`;
   const priceText = hasPrice ? `${v.currency || 'USD'} ${Number(v.price).toLocaleString('en-US')}` : 'Price on request';
-  const desc = (v.description || `${v.year} ${v.brand} ${v.model} — ${priceText}`).replace(/\s+/g, ' ').slice(0, 300);
+  const desc = String(v.description || `${v.year} ${v.brand} ${v.model} — ${priceText}`).replace(/\bnot verified\s*:?[^.]*/gi, '').replace(/\s+/g, ' ').trim().slice(0, 300);
 
   const ld = {
     '@context': 'https://schema.org',
@@ -63,10 +64,10 @@ export async function onRequest({ request, env, params, siteurl }) {
     vehicleModelDate: String(v.year),
     url: `${base}/vehicles/${v.slug}`,
     image: [img],
-    color: v.exterior_color || undefined,
-    vehicleTransmission: v.transmission || undefined,
-    fuelType: v.fuel || undefined,
-    vehicleConfiguration: v.body_type || undefined,
+    color: clean(v.exterior_color) || undefined,
+    vehicleTransmission: clean(v.transmission) || undefined,
+    fuelType: clean(v.fuel) || undefined,
+    vehicleConfiguration: clean(v.body_type) || undefined,
     offers: {
       '@type': 'Offer',
       /* never advertise a price of zero: vehicles without a price are "on request" */
@@ -76,9 +77,9 @@ export async function onRequest({ request, env, params, siteurl }) {
       seller: { '@type': 'AutoDealer', name: 'DM Motor Group', url: base },
     },
   };
-  if (v.condition) ld.itemCondition = /new/i.test(v.condition) ? 'https://schema.org/NewCondition' : 'https://schema.org/UsedCondition';
-  if (v.vin) ld.vehicleIdentificationNumber = v.vin;
-  if (v.mileage) ld.mileageFromOdometer = { '@type': 'QuantitativeValue', value: v.mileage, unitCode: 'KMT' };
+  if (clean(v.condition)) ld.itemCondition = /new/i.test(clean(v.condition)) ? 'https://schema.org/NewCondition' : 'https://schema.org/UsedCondition';
+  if (clean(v.vin)) ld.vehicleIdentificationNumber = clean(v.vin);
+  if (Number(v.mileage) > 0) ld.mileageFromOdometer = { '@type': 'QuantitativeValue', value: v.mileage, unitCode: 'KMT' };
 
   const map = {
     TITLE: esc(title),

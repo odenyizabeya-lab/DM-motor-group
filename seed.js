@@ -153,10 +153,20 @@ const SETTINGS = {
   address_secondary: 'Marina District Showroom, Al Sadd, Doha, Qatar',
   hours: 'Mon–Sat 9:00–19:00 · Sunday showings by appointment',
   trade_license: 'DED Dubai — licence on display in showroom; verified copy viewable on inspection.',
-  payment_info: 'Bank transfer to DM Motor Group FZC escrow account. Details are issued with the purchase agreement only — we never ask for deposits by card links or messaging apps. Bank charges for international wires are payable by the buyer.',
+  payment_info: 'Pay online with Flutterwave — cards and other supported methods — or pay by bank transfer to our verified company accounts. Details are issued with your transaction reference — we never ask for card details or transfers through messaging apps. Bank charges for international wires are payable by the buyer.',
   inspection_note: 'Vehicles marked “dealership inspected” have passed our 150-point workshop inspection; “third-party inspected” carry an independent report. Reports are available in the showroom.',
   social_instagram: 'https://instagram.com/dmmotorgroup', social_facebook: 'https://facebook.com/dmmotorgroup', social_youtube: 'https://youtube.com/@dmmotorgroup', social_linkedin: 'https://linkedin.com/company/dmmotorgroup',
   currency: 'USD', per_page: '12', dev_reset_tokens: '1',
+  verification_status: 'verified',
+  verification_legal_name: 'DM Motor Group Limited',
+  verification_registration_no: 'DED 3326673',
+  verification_verified_at: '2026-11-01 10:00',
+  verification_note: 'Company legal name and registration number verified against the Dubai Department of Economic Development register and supporting documents supplied by the dealership. Email address verified as the official account used for all customer communication.',
+  /* AI customer service */
+  ai_assistant_enabled: '1',
+  ai_provider: 'gemini',
+  ai_model: 'gemini-2.5-flash',
+  ai_knowledge: '',
 };
 for (const [k, v] of Object.entries(SETTINGS)) q.run('INSERT INTO settings (key, value) VALUES (?,?)', k, v);
 

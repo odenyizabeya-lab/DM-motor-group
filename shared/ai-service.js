@@ -25,7 +25,7 @@ function parseJsonLoose(text) {
 }
 
 /* Gemini text chat. `messages` = [{ role: 'user'|'model', text }]. */
-async function geminiChat({ apiKey, model = 'gemini-2.5-flash', system, messages, temperature = 0.65, json = true }) {
+async function geminiChat({ apiKey, model = 'gemini-flash-lite-latest', system, messages, temperature = 0.65, json = true }) {
   if (!apiKey) throw Object.assign(new Error('Gemini API key is not configured.'), { code: 'NO_KEY', provider: 'gemini' });
   const contents = (messages || []).map((m) => ({ role: m.role === 'model' ? 'model' : 'user', parts: [{ text: m.text }] }));
   const body = {
@@ -100,7 +100,8 @@ async function openaiChat({ apiKey, model = 'gpt-4o-mini', system, messages, tem
  */
 async function generateReply({ geminiKey, openaiKey, provider = 'gemini', geminiModel, openaiModel, system, messages, temperature = 0.65 }) {
   const attempts = [
-    { provider: 'gemini', key: geminiKey, model: geminiModel || 'gemini-2.5-flash' },
+    /* gemini-2.5-flash was retired by Google (404); the lite model is the fallback */
+    { provider: 'gemini', key: geminiKey, model: geminiModel || 'gemini-flash-lite-latest' },
     { provider: 'openai', key: openaiKey, model: openaiModel || 'gpt-4o-mini' },
   ].filter((p) => p.key);
   if (!attempts.length) throw Object.assign(new Error('No AI provider key is configured. Add a Gemini API key in AI Customer Service → Credentials.'), { code: 'NO_KEY' });

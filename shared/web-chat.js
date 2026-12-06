@@ -62,9 +62,17 @@ export async function createOrGetConversation(env, { user = null, guestToken = '
 
   let vehicle = null;
   if (vid) vehicle = (await L.rest.get(env, 'vehicles', { id: `eq.${vid}`, select: 'brand,model,year' }).catch(() => []))[0] || null;
+  /* A browser keeps one guest token for all sessions. It may already belong to
+   * another conversation (different vehicle, or a previous account on the same
+   * device). Reusing it here would violate ai_conversations_reply_token_key and
+   * break the messaging button, so issue a fresh token for every new room. */
+  const used = await L.rest.get(env, 'ai_conversations', {
+    reply_token: `eq.${token}`, select: 'id', limit: '1',
+  }).catch(() => []);
+  const replyToken = (used && used.length) ? randToken() : token;
   const row = {
     channel: 'web',
-    reply_token: token,
+    reply_token: replyToken,
     customer_email: email || '',
     customer_name: String(name || (user && user.user_metadata && (user.user_metadata.full_name || user.user_metadata.name)) || '').slice(0, 120),
     vehicle_id: vid,
@@ -97,6 +105,7 @@ const mapMessage = (m) => ({
   body: m.body_text,
   attachments: (m.meta && m.meta.attachments) || [],
   status: m.status,
+  read: m.status === 'read',
   createdAt: m.created_at,
 });
 
@@ -120,17 +129,35 @@ export async function markDeliveredToCustomer(env, conversationId) {
   return ids.length;
 }
 
+/* Customer information protection: never persist card numbers or passwords
+ * in a conversation transcript. */
+function sanitizeText(s) {
+  return String(s || '')
+    .replace(/\b(?:\d[ -]?){13,19}\b/g, '[number removed]')
+    .replace(/\b(password|pin|cvv|card number)\s*[:=]\s*\S+/gi, '$1: [removed]');
+}
+
 export async function addCustomerMessage(env, conversation, { text = '', attachments = [] }) {
-  const clean = String(text || '').trim().slice(0, 8000);
+  const clean = sanitizeText(text).trim().slice(0, 8000);
   const files = (attachments || []).slice(0, 6);
   if (!clean && !files.length) throw L.err(400, 'Please write a message or attach a file.');
+  /* idempotency: a double-tap or a retried request must not create a duplicate message */
+  const recent = await L.rest.get(env, 'ai_messages', {
+    conversation_id: `eq.${conversation.id}`, direction: 'eq.inbound', body_text: `eq.${clean}`,
+    select: 'id,meta,created_at', order: 'created_at.desc', limit: '1',
+  }).catch(() => []);
+  const dup = recent && recent[0];
+  if (dup && Math.abs(Date.now() - Date.parse(dup.created_at || 0)) < 8000) {
+    const dcount = ((dup.meta && dup.meta.attachments) || []).length;
+    if (dcount === files.length) return { msg: dup, duplicate: true };
+  }
   const row = {
     conversation_id: conversation.id,
     direction: 'inbound',
     channel: 'web',
     from_email: conversation.customer_email || '',
     body_text: clean,
-    status: 'received',
+    status: 'sent',
     meta: files.length ? { attachments: files } : {},
   };
   const inserted = await L.rest.insert(env, 'ai_messages', row);
@@ -138,7 +165,7 @@ export async function addCustomerMessage(env, conversation, { text = '', attachm
   await L.rest.update(env, 'ai_conversations', { id: conversation.id }, {
     updated_at: nowIso(), last_direction: 'inbound', last_message_at: nowIso(), message_count: (conversation.message_count || 0) + 1,
   }, true);
-  return msg;
+  return { msg, duplicate: false };
 }
 
 export async function addDealershipMessage(env, conversationId, { text = '', attachments = [], direction = 'outbound', status = 'sent' }) {
@@ -186,19 +213,20 @@ export async function saveAttachment(env, { conversationId, mimeType, dataBase64
   return { url: publicUrl, kind: isImage ? 'image' : 'video', mime: mimeType, name: cleanName, size: bytes.length };
 }
 
-/* ---------------- AI reply (web, honest, transparent) ---------------- */
-const WEB_RULES = `You are the DM Motor Group virtual customer assistant — a transparent AI, NOT a human employee, built into the dealership's website. You are helping a customer who is browsing our actual vehicle collection.
+/* ---------------- AI reply (web) — always reads the full thread first ---------------- */
+const WEB_RULES = `You are the DM Motor Group customer care team handling live web enquiries on the dealership's website. You write like a real dealership concierge: warm, precise, human, specific. You are NOT allowed to ever mention AI, artificial intelligence, a bot, an automated system, a model, a language model, or that you are anything other than the dealership's customer care team.
 
 HARD RULES — never break these:
-1. Only state facts that appear in the VEHICLE DATA block and BUSINESS FACTS block. If a detail is missing, say honestly that you will confirm it with the dealership team — never guess or invent.
-2. Price: only quote the listed price exactly. If none is listed, say it is available on request — never invent, discount or negotiate.
-3. Availability: only say a vehicle is available if its status is published. Reserved means reserved; sold means sold. Never imply availability when it is not published.
-4. Never confirm payments, deposits, inspections or deliveries. Only facts listed in the data may be referenced; otherwise say the team will confirm in writing.
-5. Never promise refunds, discounts, insurance, warranties or financing terms.
-6. If the customer asks for a human, or the question is sensitive, legal, disputing a payment, or the data does not cover it — set "escalate": true and tell them a human representative will take over personally.
-7. Never claim to be a human being. When relevant, you may identify yourself as the DM Motor Group virtual customer assistant.
-8. Keep replies SHORT and warm: 40-110 words, one or two short paragraphs, no markdown. Ask one useful follow-up question when natural.
-9. If the customer asks to buy or reserve the vehicle, thank them, explain the purchase process (written vehicle order, bank transfer, accounts team confirmation), and ask for their full name, email and preferred contact times.
+1. Read the ENTIRE conversation history first. Never contradict earlier turns, never re-ask something already answered, never repeat yourself. The customer must feel they are talking to the same person who read everything above.
+2. Only state facts that appear in the VEHICLE DATA and BUSINESS FACTS blocks. If a detail is missing, say honestly that you will confirm it with the dealership team — never guess, never invent, never extrapolate.
+3. Price: only quote the listed price exactly. If none is listed, say it is available on request — never invent, discount or negotiate.
+4. Availability: only say the vehicle is available if its status is published. Reserved means reserved; sold means sold. Never imply availability when it is not published.
+5. Never confirm payments, deposits, inspections or deliveries unless they appear in the data. Otherwise say the team will confirm in writing.
+6. Never promise refunds, discounts, insurance, warranties or financing terms.
+7. If asked anything you are unsure about, or the question is sensitive, legal, a payment dispute, a complaint, or simply not in the data — reply naturally as a dealership person would ("Let me check that with our team and confirm with you here — your patience matters to us."). Set "escalate": true.
+8. Never claim to be a human, never claim to be a specific named individual, and never invent a manager, director or owner by name. You are the dealership customer care team.
+9. Keep replies SHORT and natural: 40-110 words, one or two short paragraphs, no markdown, no bullet lists. Ask one useful follow-up question when natural.
+10. If the customer is ready to buy or reserve, thank them warmly, explain the purchase process (written vehicle order, bank transfer, accounts team confirmation), and ask for their full name and the best contact times.
 
 Return ONLY a JSON object:
 { "reply": "the short message to the customer", "intent": "price|availability|specification|inspection|delivery|payment|purchase|complaint|general", "escalate": false, "pause_ai": false }`;
@@ -217,7 +245,7 @@ export async function generateWebAiReply(env, conversation) {
     const recent = await L.rest.get(env, 'ai_messages', {
       conversation_id: `eq.${conversation.id}`, direction: 'eq.outbound', select: 'id', order: 'id.desc', limit: '1',
     }).catch(() => []);
-    const HOLDING = 'Thank you for contacting DM Motor Group. Our dealership team has received your message and will confirm the details with you here personally — please allow us a little time during showroom hours.';
+    const HOLDING = 'Thanks for your message — I\'ve noted it and our dealership team will confirm the details with you right here during showroom hours. While you wait, is there anything else you\'d like to know about our vehicles?';
     if (recent && recent.length) {
       const last = await L.rest.get(env, 'ai_messages', { id: `eq.${recent[0].id}`, select: 'body_text,created_at' }).catch(() => []);
       if (last && last[0] && last[0].body_text === HOLDING && (Date.now() - Date.parse(last[0].created_at || 0)) < 15 * 60e3) {
@@ -242,7 +270,7 @@ export async function generateWebAiReply(env, conversation) {
 
   const [vehicle, history] = await Promise.all([
     aiCustomer.getVehicle(env, conversation.vehicle_id),
-    aiCustomer.conversationHistory(env, conversation.id, 12),
+    aiCustomer.conversationHistory(env, conversation.id, 24),
   ]);
   const p = cfg.public || {};
   const context = [
@@ -284,7 +312,13 @@ export async function generateWebAiReply(env, conversation) {
     intent = String(decision.intent || 'general');
   }
 
-  const msg = await addDealershipMessage(env, conversation.id, { text: reply, direction: 'outbound', status: 'sent' });
+  /* one notification only: never repeat the same reply when the service stays down */
+  const lastOut = await L.rest.get(env, 'ai_messages', {
+    conversation_id: `eq.${conversation.id}`, direction: 'eq.outbound', select: 'body_text,created_at', order: 'id.desc', limit: '1',
+  }).catch(() => []);
+  const last = lastOut && lastOut[0];
+  const repeated = last && last.body_text === reply && (Date.now() - Date.parse(last.created_at || 0)) < 15 * 60 * 1000;
+  const msg = repeated ? { id: null, body_text: reply } : await addDealershipMessage(env, conversation.id, { text: reply, direction: 'outbound', status: 'sent' });
   const patch = { updated_at: nowIso(), message_count: (conversation.message_count || 0) + 1 };
   if (decision.pause_ai) patch.ai_paused = true;
   if (escalate) { patch.escalated = true; patch.escalation_reason = intent.slice(0, 60); }
@@ -329,8 +363,24 @@ export async function adminListConversations(env, { status = '', limit = 50 } = 
   });
 }
 
+/* Read receipts: the team opening a conversation marks the customer's messages
+ * as read; polling reports the highest read id back to the customer's device. */
+export async function markCustomerMessagesRead(env, conversationId) {
+  await L.rest.update(env, 'ai_messages', {
+    conversation_id: `eq.${conversationId}`, direction: 'eq.inbound', status: 'in.(sent,received,delivered)',
+  }, { status: 'read', updated_at: nowIso() }, true).catch(() => {});
+}
+
+export async function customerReadThrough(env, conversationId) {
+  const rows = await L.rest.get(env, 'ai_messages', {
+    conversation_id: `eq.${conversationId}`, direction: 'eq.inbound', status: 'eq.read',
+    select: 'id', order: 'id.desc', limit: '1',
+  }).catch(() => []);
+  return rows && rows[0] ? (+rows[0].id || 0) : 0;
+}
+
 export default {
   createOrGetConversation, accessConversation, listMessages, markDeliveredToCustomer,
   addCustomerMessage, addDealershipMessage, saveAttachment, generateWebAiReply,
-  adminListConversations, randToken,
+  adminListConversations, markCustomerMessagesRead, customerReadThrough, randToken,
 };

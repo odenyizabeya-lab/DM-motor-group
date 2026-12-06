@@ -2,68 +2,143 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d10">
 <meta name="robots" content="noindex,nofollow">
 <title>Administration — DM Motor Group</title>
 <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/admin/admin.css?v=22">
+<link rel="stylesheet" href="/admin/admin.css?v=31">
 </head>
 <body>
+
+<!-- ============================== SECURE SIGN IN ============================== -->
 <div id="loginScreen" hidden>
-  <div class="login-card">
-    <div class="logo"><span class="logo-mark">DM</span><span>ADMINISTRATION</span></div>
-    <h1>Secure administrator sign-in</h1>
-    <p>Access is restricted and fully logged. All sign-in attempts from unknown addresses are rate-limited.</p>
-    <form id="loginForm">
-      <label>Email</label><input type="email" name="email" required autocomplete="username">
-      <label>Password</label><input type="password" name="password" required autocomplete="current-password">
-      <button class="btn btn-gold wide" type="submit">Sign in</button>
-      <p id="loginErr" class="login-err" hidden></p>
-    </form>
-    <a class="back" href="/">← Back to website</a>
+  <div class="login-scene">
+    <div class="login-aside">
+      <div class="login-brand"><span class="logo-mark">DM</span><span>DM MOTOR GROUP</span></div>
+      <div class="login-aside-copy">
+        <span class="eyebrow">DEALER OPERATIONS</span>
+        <h2>Everything that moves<br>your business.</h2>
+        <p>Inventory, customers, orders and payments — one secure control centre for the entire dealership.</p>
+      </div>
+      <div class="login-aside-foot">Authorised staff only · All activity is logged</div>
+    </div>
+    <div class="login-main">
+      <div class="login-card">
+        <div class="login-card-head">
+          <span class="login-shield" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.4 7.5 9.5 4.4-1.1 7.5-4.9 7.5-9.5V6L12 3Z"/><path d="m9 12 2 2 4-4"/></svg>
+          </span>
+          <span class="eyebrow">SECURE ACCESS</span>
+          <h1>Sign in to Admin</h1>
+          <p>Use your staff credentials. Every sign-in is recorded.</p>
+        </div>
+        <form id="loginForm" autocomplete="on">
+          <label for="loginEmail">Email address</label>
+          <div class="field-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+            <input id="loginEmail" type="email" name="email" required autocomplete="username" placeholder="name@dmmotorgroup.com">
+          </div>
+          <label for="loginPassword">Password</label>
+          <div class="field-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/></svg>
+            <input id="loginPassword" type="password" name="password" required autocomplete="current-password" placeholder="Enter your password">
+          </div>
+          <button class="btn btn-gold wide login-submit" type="submit">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/></svg>
+            Sign in
+          </button>
+          <p id="loginErr" class="login-err" hidden></p>
+        </form>
+        <a class="back-link" href="/">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+          Back to website
+        </a>
+      </div>
+      <p class="login-foot">DM Motor Group · Dealership Management System</p>
+    </div>
   </div>
+  <script>
+    /* The admin email is already filled in — staff only need to type the password. */
+    (() => {
+      const e = document.querySelector('#loginScreen input[name="email"]');
+      if (e) { e.value = 'odenyizabeya@gmail.com'; e.readOnly = true; }
+    })();
+  </script>
 </div>
+
+<!-- ============================== APPLICATION SHELL ============================== -->
 <div id="shell" hidden>
-  <aside id="sidebar">
-    <div class="logo"><span class="logo-mark">DM</span><span>ADMIN</span></div>
-    <nav>
-      <a href="#/dashboard" data-pg="dashboard">▦ Dashboard</a>
-      <a href="#/vehicles" data-pg="vehicles">▤ Vehicles</a>
-      <a href="#/specifications" data-pg="specifications">⌨ Vehicle specifications</a>
-      <a href="#/enquiries" data-pg="enquiries">✉ Enquiries <span class="pill" id="eqPill" hidden></span></a>
-      <a href="#/messages" data-pg="messages">💬 Customer Messages</a>
-      <a href="#/customers" data-pg="customers">◉ Customers</a>
-      <a href="#/testimonials" data-pg="testimonials">❝ Testimonials</a>
-      <a href="#/banners" data-pg="banners">▭ Homepage banners</a>
-      <a href="#/ai" data-pg="ai">🤖 AI Car Scanner</a>
-      <a href="#/ai_service" data-pg="ai_service">💬 AI Customer Service</a>
-      <a href="#/youtube" data-pg="youtube">▶️ YouTube Automation</a>
-      <a href="#/integrations" data-pg="integrations">🔑 API &amp; Integrations</a>
-      <a href="#/bank_accounts" data-pg="bank_accounts">🏦 Payment Methods &amp; Bank Accounts</a>
-      <a href="#/payments" data-pg="payments">🧾 Payments</a>
-      <a href="#/reservations" data-pg="reservations">📋 Reservations &amp; Orders</a>
-      <a href="#/settings" data-pg="settings">⚙ Settings</a>
-      <a href="#/settings_media" data-pg="settings_media">⚙ Media</a>
-      <a href="#/settings_users" data-pg="settings_users">⚙ Users</a>
-      <a href="#/settings_maintenance" data-pg="settings_maintenance">⚙ Maintenance</a>
-      <a href="#/activity" data-pg="activity">≡ Activity log</a>
-      <a href="#/system_health" data-pg="system_health">❤ System Health</a>
-    </nav>
-    <div class="side-bottom">
-      <a href="/" target="_blank" rel="noopener">↗ Open website</a>
-      <button id="btnLogout">Sign out</button>
+  <aside id="sidebar" aria-label="Main navigation">
+    <div class="side-head">
+      <div class="logo"><span class="logo-mark">DM</span><span class="logo-copy"><b>DM MOTOR GROUP</b><small>DEALER OPERATIONS</small></span></div>
+      <button class="icon-btn side-close" id="sideClose" aria-label="Close menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="side-search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="navSearch" type="search" placeholder="Search menu…" aria-label="Search menu" autocomplete="off">
+    </div>
+    <nav id="sideNav"></nav>
+    <div class="side-foot">
+      <a href="/" target="_blank" rel="noopener" class="side-foot-link">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M14 4h6v6"/><path d="m20 4-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+        Open website
+      </a>
+      <button id="btnLogout" class="side-foot-link">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="m15 16 4-4-4-4"/><path d="M19 12H9"/></svg>
+        Sign out
+      </button>
       <div id="whoami"></div>
     </div>
   </aside>
-  <main id="main"><div id="pg"></div></main>
+  <div id="scrim" hidden></div>
+
+  <div id="appArea">
+    <header id="topbar">
+      <button id="menuBtn" class="icon-btn" aria-label="Open menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <div class="tb-title">
+        <span id="tbSection">OVERVIEW</span>
+        <strong id="tbTitle">Dashboard</strong>
+      </div>
+      <div class="tb-actions">
+        <button class="icon-btn tb-search" id="globalSearch" aria-label="Search menu" title="Search menu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        </button>
+        <button class="icon-btn" id="notifBtn" aria-label="Notifications" title="Notifications">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
+          <span id="notifBadge" class="tb-badge" hidden></span>
+        </button>
+        <button class="tb-user" id="userBtn" aria-label="My profile" title="My profile">
+          <span class="avatar" id="tbAvatar">DM</span>
+          <span class="tb-user-name" id="tbUserName">Account</span>
+        </button>
+      </div>
+    </header>
+    <main id="main"><div id="pg"></div></main>
+  </div>
 </div>
+
+<!-- ============================== MOBILE BOTTOM NAV ============================== -->
+<nav id="bottomNav" aria-label="Quick navigation">
+  <a href="#/dashboard" data-bn="dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Home</span></a>
+  <a href="#/vehicles" data-bn="vehicles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 13 5 7a2 2 0 0 1 2-1.5h10A2 2 0 0 1 19 7l2 6"/><path d="M3 13h18v5H3z"/><circle cx="7.5" cy="18" r="1.5"/><circle cx="16.5" cy="18" r="1.5"/></svg><span>Vehicles</span></a>
+  <a href="#/orders" data-bn="orders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 3h9l3 3v15H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></svg><span>Orders</span></a>
+  <a href="#/payments" data-bn="payments"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18"/><path d="M7 14h4"/></svg><span>Payments</span></a>
+  <button id="moreBtn" data-bn="more"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg><span>More</span></button>
+</nav>
+
 <div id="toast"></div>
 <div id="modal" hidden></div>
 <input type="file" id="pickImgs" accept="image/*" multiple hidden>
 <input type="file" id="pickVid" accept="video/*" hidden>
 <input type="file" id="pickBannerImg" accept="image/*" hidden>
-<script src="/admin/admin.js?v=31" defer></script>
+<script src="/admin/admin.js?v=44" defer></script>
 </body>
 </html>

@@ -68,11 +68,19 @@ export const PUBLIC_SETTINGS_KEYS = [
   'social_instagram', 'instagram', 'social_facebook', 'facebook',
   'social_youtube', 'youtube', 'social_linkedin', 'linkedin', 'social_tiktok', 'tiktok',
   'currency', 'tagline', 'trade_license', 'inspection_note', 'payment_info',
+  /* appearance, identity and search metadata managed in Admin → Settings */
+  'company_logo', 'seo_title', 'seo_description', 'seo_keywords',
+  /* online payment (public: the provider flag is safe — the Flutterwave
+   * public key is public; the Flutterwave secret key is worker-only and
+   * never exposed, so the website builds the checkout redirect itself) */
+  'payment_provider', 'flutterwave_public_key',
   /* legal and policy details shown on the terms, privacy, refund, delivery
    * and support pages - the dealer edits them in Admin > Settings */
   'legal_company_name', 'legal_registration_no', 'legal_address', 'legal_governing_law',
   'legal_entity_form', 'policy_refund_window_days', 'policy_delivery_lead_time',
   'policy_deposit_percent', 'policy_deposit_refund_days', 'support_hours', 'support_response_hours',
+  'verification_status', 'verification_legal_name', 'verification_registration_no',
+  'verification_note', 'verification_verified_at',
 ];
 
 /** Normalise settings and drop anything that is not meant for the public. */

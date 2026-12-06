@@ -11,6 +11,303 @@ const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</
 const fmtMoney = (n, cur = 'USD') => `${cur === 'USD' ? '$' : esc(cur) + ' '}${Number(n || 0).toLocaleString('en-US')}`;
 const priceText = (n, cur = 'USD') => (Number(n) > 0 ? fmtMoney(n, cur) : 'Price on request');
 const fmtKm = (n) => Number(n || 0).toLocaleString('en-US') + ' km';
+const mileageText = (v) => (Number(v && v.mileage) > 0 ? fmtKm(v.mileage) : '');
+const yearText = (v) => (Number(v && v.year) > 0 ? String(v.year) : '');
+/* Wikipedia-first research. Every link is resolved through Wikipedia's API to
+ * a real article URL — never a search results page, never a fabricated title. */
+const WIKI_API = 'https://en.wikipedia.org/w/api.php';
+const WIKI_LOGO = 'https://en.wikipedia.org/static/images/project-logos/enwiki.png';
+const GOOGLE_LOGO = 'https://www.gstatic.com/images/branding/product/2x/googleg_48dp.png';
+const COMPONENT_LABELS = ['Tyres', 'Engine', 'Transmission', 'Body design', 'Braking system', 'Suspension system', 'Headlights & lighting', 'Interior & dashboard', 'Seats & upholstery', 'Wheels & rims', 'Exhaust system', 'Fuel system', 'Battery & electrical', 'Safety systems', 'Vehicle technology', 'Air conditioning', 'Navigation system', 'Reverse camera', 'Parking sensors', 'Sunroof', 'Alloy wheels', 'Steering wheel', 'Taillights', 'Front bumper', 'Rear bumper', 'Cameras & sensors', 'Infotainment'];
+const WIKI_COMPONENT_QUERY = {
+  'Tyres': 'Tire', 'Engine': 'Internal combustion engine', 'Transmission': 'Automatic transmission', 'Body design': 'Automobile body',
+  'Braking system': 'Disc brake', 'Suspension system': 'Suspension (vehicle)', 'Headlights & lighting': 'Headlamp',
+  'Interior & dashboard': 'Dashboard', 'Seats & upholstery': 'Car seat', 'Wheels & rims': 'Alloy wheel',
+  'Exhaust system': 'Exhaust system', 'Fuel system': 'Fuel system', 'Battery & electrical': 'Automotive battery',
+  'Safety systems': 'Advanced driver-assistance systems', 'Vehicle technology': 'Automotive technology',
+  'Air conditioning': 'Automotive air conditioning', 'Navigation system': 'Navigation system',
+  'Reverse camera': 'Rear-view camera', 'Parking sensors': 'Parking sensor', 'Sunroof': 'Sunroof', 'Alloy wheels': 'Alloy wheel',
+  'Steering wheel': 'Steering wheel', 'Taillights': 'Automotive lighting', 'Front bumper': 'Bumper (car)', 'Rear bumper': 'Bumper (car)', 'Cameras & sensors': 'Advanced driver-assistance systems',
+  'Infotainment': 'In-car entertainment',
+};
+const NON_COMPONENT_ROWS = /^(selling price|price|mileage|vin|condition|registration|location|ownership|inspection|inspection notes|exterior colour|interior colour|make|model|year|engine number|seating capacity|number of doors|dimensions|fuel economy|overall condition|exterior condition|interior condition|engine condition|tyre condition|accident history|visible damage|mechanical issues established)$/i;
+let currentDetailVehicle = null;
+let currentWiki = new Map();
+const wikiCache = new Map();
+let wikiStatic = null;
+let wikiStaticPromise = null;
+const normWiki = (s) => String(s || '').toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
+function loadWikiStatic() {
+  if (!wikiStaticPromise) wikiStaticPromise = fetch('/wiki-refs.json?v=1')
+    .then((r) => r.json()).then((j) => { wikiStatic = (j && j.entries) || {}; return wikiStatic; })
+    .catch(() => { wikiStatic = {}; return wikiStatic; });
+  return wikiStaticPromise;
+}
+async function wikiLookup(query) {
+  const key = String(query || '').trim().toLowerCase();
+  if (!key) return { title: '', url: '', thumb: '', exact: false, missing: true };
+  if (wikiCache.has(key)) return wikiCache.get(key);
+  if (!wikiStatic) await loadWikiStatic();
+  if (wikiStatic && wikiStatic[key]) {
+    const h = wikiStatic[key];
+    const q = normWiki(query), t = normWiki(h.title);
+    const hit = { title: h.title, url: h.url, thumb: h.thumb || '', exact: !!(t && q && (t === q || t.includes(q) || q.includes(t))), missing: false };
+    wikiCache.set(key, hit);
+    return hit;
+  }
+  let result = { title: '', url: '', thumb: '', exact: false, missing: true };
+  try {
+    /* one call resolves the article AND a real reference photograph */
+    const url = `${WIKI_API}?action=query&generator=search&gsrsearch=${encodeURIComponent(query)}&gsrlimit=1&prop=pageimages&piprop=thumbnail&pithumbsize=480&format=json&origin=*`;
+    const res = await fetchWithTimeout(url, {}, 10000);
+    const data = await res.json();
+    const pages = (data && data.query && data.query.pages) ? Object.values(data.query.pages) : [];
+    const hit = pages[0] || null;
+    if (hit && hit.title) {
+      const q = normWiki(query), t = normWiki(hit.title);
+      result = {
+        title: hit.title,
+        url: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(String(hit.title).replace(/ /g, '_')),
+        thumb: (hit.thumbnail && hit.thumbnail.source) || '',
+        exact: !!(t && q && (t === q || t.includes(q) || q.includes(t))),
+        missing: false,
+      };
+    }
+  } catch {}
+  wikiCache.set(key, result);
+  return result;
+}
+async function prepareWikiLinks(v) {
+  const queries = new Map();
+  const vehicleQuery = [v.brand, v.model, yearText(v), v.trim && v.trim !== 'Not Verified' ? v.trim : ''].filter(Boolean).join(' ');
+  queries.set('vehicle', vehicleQuery);
+  COMPONENT_LABELS.forEach((c) => queries.set(c, WIKI_COMPONENT_QUERY[c] || c));
+  const entries = [];
+  const list = [...queries.entries()];
+  for (let i = 0; i < list.length; i += 10) {
+    const chunk = list.slice(i, i + 10);
+    const resolved = await Promise.all(chunk.map(async ([k, q]) => [k, await wikiLookup(q)]));
+    entries.push(...resolved);
+  }
+  currentWiki = new Map(entries);
+}
+function wikiAnchor(key, label, value, cls = '') {
+  const text = esc(value == null || value === '' ? label : value);
+  const hit = (currentWiki && currentWiki.get(key)) || null;
+  if (!hit || !hit.url) return `<span class="${cls}" title="No Wikipedia article found for ${esc(label)}">${text}</span>`;
+  const tip = hit.exact ? `Wikipedia article: ${hit.title}` : `Closest Wikipedia article: ${hit.title} (not an exact match)`;
+  return `<a class="wiki-link ${cls}" href="${esc(hit.url)}" target="_blank" rel="noopener noreferrer" data-wiki="${esc(key)}" title="${esc(tip)}">${text}<span class="part-go" aria-hidden="true">↗</span></a>`;
+}
+const PARTS_GALLERY = [
+  { id: 'tyres', wikiKey: 'Tyres', label: 'Tyres', desc: 'Tyre construction, sizing, compound and manufacturer information.' },
+  { id: 'wheels', wikiKey: 'Wheels & rims', label: 'Wheels & rims', desc: 'Wheel design, alloy construction and rim specifications.' },
+  { id: 'engine', wikiKey: 'Engine', label: 'Engine', desc: 'Engine family, configuration, capacity and technical specification.' },
+  { id: 'transmission', wikiKey: 'Transmission', label: 'Transmission', desc: 'Gearbox type, ratios and drivetrain layout.' },
+  { id: 'brakes', wikiKey: 'Braking system', label: 'Brake discs & calipers', desc: 'Braking system components and stopping technology.' },
+  { id: 'seats', wikiKey: 'Seats & upholstery', label: 'Seats & upholstery', desc: 'Seat design, materials and interior trim.' },
+  { id: 'dashboard', wikiKey: 'Interior & dashboard', label: 'Dashboard', desc: 'Instrument cluster, infotainment and cabin layout.' },
+  { id: 'steering', wikiKey: 'Steering wheel', label: 'Steering wheel', desc: 'Steering controls, materials and adjustment.' },
+  { id: 'headlights', wikiKey: 'Headlights & lighting', label: 'Headlights', desc: 'Front lighting technology and lamp design.' },
+  { id: 'taillights', wikiKey: 'Taillights', label: 'Taillights', desc: 'Rear lamp design and lighting technology.' },
+  { id: 'front bumper', wikiKey: 'Front bumper', label: 'Front bumper', desc: 'Front bodywork, airflow and sensor layout.' },
+  { id: 'rear bumper', wikiKey: 'Rear bumper', label: 'Rear bumper', desc: 'Rear bodywork, diffuser and sensor layout.' },
+  { id: 'body', wikiKey: 'Body design', label: 'Body & exterior', desc: 'Body design, panel construction and exterior finish.' },
+  { id: 'suspension', wikiKey: 'Suspension system', label: 'Suspension', desc: 'Suspension layout, dampers and ride control.' },
+  { id: 'exhaust', wikiKey: 'Exhaust system', label: 'Exhaust system', desc: 'Exhaust layout, materials and outlet design.' },
+  { id: 'battery', wikiKey: 'Battery & electrical', label: 'Battery & electrical', desc: 'Vehicle battery and electrical architecture.' },
+  { id: 'interior', wikiKey: 'Interior & dashboard', label: 'Interior', desc: 'Cabin design, trim and equipment.' },
+  { id: 'air conditioning', wikiKey: 'Air conditioning', label: 'Air conditioning', desc: 'Climate control system and components.' },
+  { id: 'sunroof', wikiKey: 'Sunroof', label: 'Sunroof', desc: 'Roof glazing and opening mechanism.' },
+  { id: 'cameras sensors', wikiKey: 'Cameras & sensors', label: 'Cameras & sensors', desc: 'Camera, parking sensor and driver-assistance hardware.' },
+  { id: 'infotainment', wikiKey: 'Infotainment', label: 'Infotainment system', desc: 'In-car display, media and connected-services technology.' },
+  { id: 'safety', wikiKey: 'Safety systems', label: 'Safety systems', desc: 'Occupant protection, airbags and active safety technology.' },
+];
+const PART_SPEC = { engine: (v) => v.engine, transmission: (v) => v.transmission, body: (v) => v.bodyType };
+const currentParts = [];
+/* Research section: a vehicle-specific heading above two prominent cards.
+ * Wikipedia is the principal card; Google is the discovery companion. */
+function researchHeading(v) {
+  const name = `${v.brand || ''} ${v.model || ''} ${yearText(v)}`.trim();
+  const seed = [...name].reduce((a, c) => a + c.charCodeAt(0), 0);
+  return `${seed % 2 ? 'Explore More About' : 'Read More About'} the ${name}`;
+}
+function researchCard(kind, url, detail, pending) {
+  if (kind === 'wiki') {
+    if (url) return `<a class="research-card wiki" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(detail ? `Wikipedia article: ${detail}` : 'Wikipedia article')}">
+      <span class="rc-logo"><img src="${WIKI_LOGO}" width="46" height="46" alt=""></span>
+      <span class="rc-copy"><span class="rc-title">Wikipedia</span><span class="rc-desc">${esc(detail || 'Reference article for this vehicle')}</span><span class="rc-cta">Read the article <span aria-hidden="true">↗</span></span></span>
+    </a>`;
+    return `<div class="research-card wiki unavailable">
+      <span class="rc-logo"><img src="${WIKI_LOGO}" width="46" height="46" alt=""></span>
+      <span class="rc-copy"><span class="rc-title">Wikipedia</span><span class="rc-desc">${pending ? 'Locating the vehicle article…' : 'Wikipedia article unavailable for this vehicle.'}</span><span class="rc-cta">${pending ? 'Please wait a moment' : 'No article link has been added'}</span></span>
+    </div>`;
+  }
+  return `<a class="research-card google" href="${esc(url)}" target="_blank" rel="noopener noreferrer">
+    <span class="rc-logo"><img src="${GOOGLE_LOGO}" width="40" height="40" alt=""></span>
+    <span class="rc-copy"><span class="rc-title">Google</span><span class="rc-desc">Search current information and sources</span><span class="rc-cta">Open search <span aria-hidden="true">↗</span></span></span>
+  </a>`;
+}
+function researchLink(kind, url) {
+  if (!url) return '';
+  const logo = kind === 'google' ? GOOGLE_LOGO : WIKI_LOGO;
+  return `<a class="research-mini ${kind}" href="${esc(url)}" target="_blank" rel="noopener noreferrer"><img src="${logo}" width="18" height="18" alt=""><span>${kind === 'google' ? 'Google Research' : 'Wikipedia'}</span><span aria-hidden="true">↗</span></a>`;
+}
+async function extractVehicleFrames(url, count = 8) {
+  const el = document.createElement('video');
+  el.crossOrigin = 'anonymous'; el.muted = true; el.playsInline = true; el.preload = 'auto'; el.src = url;
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Video metadata timed out')), 15000);
+    el.onloadedmetadata = () => { clearTimeout(timer); resolve(); };
+    el.onerror = () => { clearTimeout(timer); reject(new Error('Video could not be decoded')); };
+  });
+  const duration = Number(el.duration || 0);
+  if (!duration || !Number.isFinite(duration)) throw new Error('Video has no duration');
+  const frames = [];
+  for (let i = 0; i < count; i++) {
+    const at = Math.max(0.1, Math.min(duration - 0.1, duration * ((i + 0.5) / count)));
+    await new Promise((resolve) => {
+      let done = false; const finish = () => { if (!done) { done = true; resolve(); } };
+      el.onseeked = finish; setTimeout(finish, 1200);
+      try { el.currentTime = at; } catch { finish(); }
+    });
+    const canvas = document.createElement('canvas');
+    const scale = Math.min(1, 640 / (el.videoWidth || 640));
+    canvas.width = Math.max(1, Math.round((el.videoWidth || 640) * scale));
+    canvas.height = Math.max(1, Math.round((el.videoHeight || 360) * scale));
+    canvas.getContext('2d').drawImage(el, 0, 0, canvas.width, canvas.height);
+    try { frames.push({ name: 'frame-' + i, dataBase64: canvas.toDataURL('image/jpeg', 0.65).split(',')[1] }); } catch {}
+  }
+  return frames;
+}
+function googleResearchUrl(v, label) {
+  const bits = [v.brand, v.model, yearText(v), v.trim && v.trim !== 'Not Verified' ? v.trim : '', v.engineCapacity || v.engine || '', String(label)]
+    .map((x) => String(x || '').trim()).filter(Boolean);
+  const seen = new Set(); const unique = bits.filter((x) => (seen.has(x.toLowerCase()) ? false : (seen.add(x.toLowerCase()), true)));
+  return 'https://www.google.com/search?q=' + encodeURIComponent(unique.join(' ') + ' specifications');
+}
+/* ---------------- visual parts gallery ---------------- */
+const blobToBase64 = (blob) => new Promise((res) => {
+  try { const r = new FileReader(); r.onload = () => res(String(r.result || '').split(',')[1] || ''); r.onerror = () => res(''); r.readAsDataURL(blob); }
+  catch { res(''); }
+});
+function partCardHtml(p) {
+  if (!p.image) return '';
+  const badge = p.source === 'vehicle' ? '<span class="pc-badge actual">This vehicle</span>'
+    : '<span class="pc-badge ref">Reference</span>';
+  const sub = p.source === 'vehicle' ? "From this vehicle's video" : 'Component reference photograph';
+  return `<button type="button" class="part-card" data-part="${esc(p.id)}" aria-label="Open ${esc(p.label)} information">
+    <span class="pc-media" style="background-image:url('${esc(p.image)}')">${badge}</span>
+    <span class="pc-body"><span class="pc-name">${esc(p.label)}</span><span class="pc-sub">${sub}</span></span>
+    <span class="pc-arrow" aria-hidden="true">↗</span>
+  </button>`;
+}
+async function loadPartsGallery(v, videoUrl) {
+  const box = $('#partsGallery');
+  if (!box) return;
+  const vehicleWiki = currentWiki.get('vehicle') || {};
+  /* render honest reference cards immediately — never make the customer wait
+   * for video decoding before the gallery becomes usable */
+  const build = (frameMap, blobs) => {
+    currentParts.length = 0;
+    PARTS_GALLERY.forEach((p) => {
+      const fi = frameMap[p.id];
+      let image = '', source = '';
+      if (fi !== undefined && blobs[fi]) {
+        try { image = URL.createObjectURL(blobs[fi]); __frameUrls.push(image); source = 'vehicle'; } catch {}
+      }
+      if (!image) {
+        const h = currentWiki.get(p.wikiKey) || (p.id === 'body' ? vehicleWiki : {});
+        const thumb = h.thumb || (p.id === 'body' ? vehicleWiki.thumb : '');
+        if (thumb) { image = thumb; source = 'reference'; }
+      }
+      if (image) currentParts.push({ ...p, image, source });
+    });
+    box.innerHTML = currentParts.map(partCardHtml).join('');
+  };
+  build({}, []);
+  if (!box.onclick) box.onclick = (e) => { const card = e.target.closest('.part-card'); if (card) partDetailModal(card.dataset.part); };
+
+  /* background upgrade: replace reference images with frames from this exact
+   * vehicle where the AI confirms the component is actually visible */
+  (async () => {
+    try {
+      let blobs = [];
+      /* the background extractor may need longer on a big walkaround video —
+       * poll for its frames instead of giving up after a fixed short wait */
+      for (let i = 0; i < 40 && blobs.length < 3; i++) {
+        blobs = window.__dmFrameBlobs || [];
+        if (blobs.length < 3) await new Promise((r) => setTimeout(r, 500));
+      }
+      if (!blobs.length && videoUrl) { try { blobs = await vfGetFrames(v.id, videoUrl) || []; } catch {} }
+      if (!blobs.length) return;
+      const frames = [];
+      for (let i = 0; i < Math.min(blobs.length, 8); i++) {
+        const dataBase64 = await blobToBase64(blobs[i]);
+        if (dataBase64) frames.push({ name: 'frame-' + i, dataBase64 });
+      }
+      if (!frames.length) return;
+      const payload = JSON.stringify({ frames });
+      const post = () => fetchWithTimeout('/api/vehicle-parts/classify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'DMFetch' },
+        body: payload,
+      }, 45000);
+      let res = await post();
+      if (!res.ok && (res.status === 429 || res.status === 503)) {
+        await new Promise((r) => setTimeout(r, 2500));
+        res = await post();
+      }
+      if (!res.ok) return;
+      const out = await res.json();
+      const frameMap = {};
+      if (out.best && typeof out.best === 'object') {
+        Object.entries(out.best).forEach(([c, info]) => {
+          if (info && String(info.quality || '').toLowerCase() === 'clear' && Number.isInteger(Number(info.index))) frameMap[c] = Number(info.index);
+        });
+      }
+      if (!Object.keys(frameMap).length) {
+        (out.frames || []).forEach((f) => (f.components || []).forEach((c) => {
+          if (frameMap[c] === undefined) frameMap[c] = Number(f.index);
+        }));
+      }
+      if (Object.keys(frameMap).length) build(frameMap, blobs);
+    } catch { /* AI scan unavailable — the honest reference gallery stays */ }
+  })();
+}
+function partDetailModal(id) {
+  const p = currentParts.find((x) => x.id === id) || PARTS_GALLERY.find((x) => x.id === id);
+  if (!p || !p.image) return;
+  const v = currentDetailVehicle || {};
+  const h = currentWiki.get(p.wikiKey) || {};
+  const vehicleName = `${v.brand || ''} ${v.model || ''} ${yearText(v)}`.trim();
+  const specFn = PART_SPEC[p.id];
+  const specVal = specFn ? String(specFn(v) || '').trim() : '';
+  const media = `<span class="pd-media" style="background-image:url('${esc(p.image)}')"><span class="pd-badge ${p.source === 'vehicle' ? 'actual' : 'ref'}">${p.source === 'vehicle' ? 'This vehicle' : 'Reference'}</span></span>`;
+  const source = p.source === 'vehicle'
+    ? 'Photograph: frame from this vehicle’s own walkaround video.'
+    : `Photograph: ${esc(h.title || 'component reference')} · Wikipedia.`;
+  const facts = specVal
+    ? `<div class="pd-facts"><div class="pd-fact"><span>Vehicle record</span><b>${esc(specVal)}</b><small>Recorded in this listing's specification</small></div></div>`
+    : '';
+  const links = [
+    researchLink('google', googleResearchUrl(v, p.label)),
+    h.url ? researchLink('wiki', h.url) : '<span class="research-mini unavailable">Wikipedia article unavailable</span>',
+  ].join('');
+  modal(`<div class="pd-wrap">
+    ${media}
+    <h2>${esc(p.label)}</h2>
+    <p class="pd-for">${esc(vehicleName)} · DM Motor Group</p>
+    <p class="pd-source">${source}</p>
+    <p class="pd-desc">${esc(p.desc)}</p>
+    ${facts}
+    <div class="pd-research"><span>Research this component</span><div class="pd-links">${links}</div></div>
+  </div>`, 'wide');
+}
+function partAnchor(v, label, value, cls = '') {
+  const text = esc(value == null || value === '' ? label : value);
+  if (NON_COMPONENT_ROWS.test(String(label))) return `<span class="${cls}">${text}</span>`;
+  return wikiAnchor(String(label), label, value, cls);
+}
 const title = (t) => { document.title = t; };
 
 /* ---------------- API ---------------- */
@@ -51,12 +348,11 @@ async function api(path, { method = 'GET', body, raw, retry = null } = {}) {
       catch (e2) {
         reportClientError(path, { error: String(e2 && e2.name || e2).slice(0, 60), online: navigator.onLine });
         const offline = !navigator.onLine;
-        throw new Error(offline ? 'You appear to be offline. Check your connection — the page will recover automatically.' : 'The connection took too long to respond. Please try again.');
+        throw new Error('The connection took too long to respond. Please try again.');
       }
     } else {
       reportClientError(path, { error: String(e && e.name || e).slice(0, 60), online: navigator.onLine });
-      const offline = !navigator.onLine;
-      throw new Error(offline ? 'You appear to be offline. Check your connection — the page will recover automatically.' : 'The connection took too long to respond. Please try again.');
+      throw new Error('The connection took too long to respond. Please try again.');
     }
   }
   let data = {};
@@ -66,6 +362,20 @@ async function api(path, { method = 'GET', body, raw, retry = null } = {}) {
   if (res.status === 429) { toast('A lot of requests at once — please wait a moment and try again.', true); throw new Error(data.error || 'Too many requests'); }
   if (!res.ok && data.error) throw new Error(data.error);
   return data;
+}
+/* Fetch EVERY published vehicle. The API caps a page at 100 rows, so we walk
+ * all pages. This is used by the homepage and recommendations — never a limit. */
+async function fetchAllVehicles(params = '') {
+  const all = [];
+  let page = 1, pages = 1;
+  do {
+    const r = await api(`/api/vehicles?per=100&page=${page}${params ? '&' + params : ''}`);
+    const items = r.items || [];
+    all.push(...items);
+    pages = Math.max(1, Number(r.pages || 1));
+    page++;
+  } while (page <= pages && page < 10000);
+  return all;
 }
 function toast(msg, isErr = false) {
   const t = $('#toast'); t.textContent = msg; t.className = isErr ? 'error' : '';
@@ -122,9 +432,13 @@ function markNav() {
  * they scroll into view, which keeps the page fast and the layout stable. */
 const VIDEO_UNAVAILABLE = 'Vehicle video currently unavailable';
 let __vidObserver = null;
-function vidPreview(url, { cls = '', label = '', autoplay = true } = {}) {
-  if (!url) return `<div class="vid-none">${VIDEO_UNAVAILABLE}</div>`;
-  return `<video class="vidprev ${cls}" src="${esc(url)}" muted playsinline loop preload="none"${autoplay ? ' data-autoplay="1"' : ''} disablepictureinpicture controlslist="nodownload noplaybackrate" aria-label="${esc(label || 'Vehicle video')}"></video>`;
+function vidPreview(url, { cls = '', label = '', autoplay = true, poster = '', frame = false } = {}) {
+  if (!url) return `<div class="vid-none vid-poster"${poster ? ` style="background-image:url('${esc(poster)}')"` : ''}>${poster ? '<span class="vid-none-tag">Video unavailable · view photos</span>' : VIDEO_UNAVAILABLE}</div>`;
+  /* A media fragment makes the browser show a real first frame immediately,
+   * even when there is no generated thumbnail. The full file is still played
+   * from the beginning in the viewer (which uses the original, clean URL). */
+  const src = frame && !poster ? `${url}#t=0.1` : url;
+  return `<video class="vidprev ${cls}" src="${esc(src)}"${poster ? ` poster="${esc(poster)}"` : ''} muted playsinline loop preload="${frame ? 'metadata' : 'none'}"${autoplay ? ' data-autoplay="1"' : ''} disablepictureinpicture controlslist="nodownload noplaybackrate" aria-label="${esc(label || 'Vehicle video')}"></video>`;
 }
 function startPreview(v) {
   if (!v || v.dataset.failed) return;
@@ -163,30 +477,34 @@ function watchPreviews(root = document) {
 function vCard(v, opts = {}) {
   const fav = state.favourites.has(v.id);
   const inCmp = cmpList().some((x) => x.slug === v.slug);
-  const drives = v.status === 'reserved' ? `<span class="flag res">Reserved</span>` : v.status === 'sold' ? `<span class="flag sold">Sold</span>` : '';
+  const drives = v.status === 'reserved' ? `<span class="flag res">Reserved</span>` : v.status === 'sold' ? `<span class="flag sold">Sold</span>` : v.status === 'draft' ? `<span class="flag">Preview · verifying details</span>` : '';
+  const filmBadge = v.mainVideo ? '<span class="v-film"><span aria-hidden="true">▶</span> Film</span>' : '';
   return `<article class="vcard reveal" data-vid="${v.id}">
     <div class="ph vidph">
       ${drives || ''}
-      ${v.isFeatured ? '<span class="flags"><span class="flag gold">★ Featured</span></span>' : '<span class="flags"></span>'}
+      <span class="flags">${v.isFeatured ? '<span class="flag gold">★ Featured</span>' : ''}${filmBadge}</span>
       <a class="cover" href="/vehicles/${esc(v.slug)}" aria-label="${esc(v.brand + ' ' + v.model)}"></a>
-      ${vidPreview(v.mainVideo, { cls: 'cardvid', label: `${v.brand} ${v.model} ${v.year} video` })}
+      ${vidPreview(v.mainVideo, { cls: 'cardvid', label: `${v.brand} ${v.model} ${yearText(v)} video`, poster: v.coverFull || v.cover || '' })}
       <div class="acts">
         <button class="mini-btn ${fav ? 'on' : ''}" data-act="fav" title="Save to favourites">${fav ? '♥' : '♡'}</button>
         <button class="mini-btn ${inCmp ? 'on2' : ''}" data-act="cmp" title="Compare">⇄</button>
       </div>
     </div>
     <div class="body">
-      <h3><a href="/vehicles/${esc(v.slug)}">${esc(v.brand)} ${esc(v.model)} <span style="color:var(--ink-faint)">${v.year}</span></a></h3>
-      <div class="vmeta"><span>${esc(v.bodyType || '')}</span><span>${esc(v.location || '')}</span></div>
-      <div class="specs"><span>${v.year}</span><span>${fmtKm(v.mileage)}</span><span>${esc(v.fuel || '—')}</span><span>${esc(v.transmission || '—')}</span></div>
+      <div class="v-title">
+        <h3><a href="/vehicles/${esc(v.slug)}">${esc(v.brand)} ${esc(v.model)}</a></h3>
+        <span class="v-year">${yearText(v)}</span>
+      </div>
+      <div class="vmeta"><span>${esc(v.bodyType || 'Motor vehicle')}</span><span class="v-dot"></span><span>${esc(v.location || 'Location on request')}</span></div>
+      <div class="specs">${[yearText(v), mileageText(v), v.fuel].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join('')}</div>
       <div class="price-row">
         <span class="price">${Number(v.price) > 0 ? `<span class="cur">${esc(v.currency)}</span>${Number(v.price).toLocaleString()}` : 'Price on request'}</span>
         ${v.isFeatured && opts.offer ? '<span class="offer-tag">Special offer</span>' : ''}
       </div>
-      ${opts.offer ? `<div style="color:var(--ink-dim);font-size:12.5px">Offer ends when reserved — ask for the current drive-away price.</div>` : ''}
       <div class="foot">
         <a class="btn btn-ghost sm" href="/vehicles/${esc(v.slug)}">View details</a>
-        <button class="btn btn-gold sm" data-act="enq" data-type="price">Request price</button>
+        <button class="btn btn-gold sm buy-now-btn" data-act="buy" ${Number(v.price) > 0 && !['sold', 'reserved', 'draft'].includes(v.status) ? '' : 'disabled'}
+          title="${v.status === 'sold' ? 'This vehicle has been sold' : v.status === 'reserved' ? 'This vehicle is reserved' : Number(v.price) > 0 ? 'Open secure checkout' : 'Price not set — contact the dealership'}">${Number(v.price) <= 0 ? 'Price on request' : v.status === 'sold' ? 'Sold' : v.status === 'reserved' ? 'Reserved' : 'Buy now'}</button>
       </div>
     </div>
   </article>`;
@@ -199,8 +517,9 @@ function bindCards(root) {
     const v = document.__vidCache[id];
     if (!v) return;
     if (act.dataset.act === 'fav') return toggleFav(v, act);
-    if (act.dataset.act === 'cmp') return void cmpToggle({ slug: v.slug, title: `${v.brand} ${v.model} ${v.year}`, cover: v.cover }, e);
-    if (act.dataset.act === 'enq') return enquiryModal({ vehicleId: id, vehicleTitle: `${v.brand} ${v.model} ${v.year}`, type: act.dataset.type || 'price' });
+    if (act.dataset.act === 'cmp') return void cmpToggle({ slug: v.slug, title: `${v.brand} ${v.model} ${yearText(v)}`, cover: v.cover }, e);
+    if (act.dataset.act === 'enq') return enquiryModal({ vehicleId: id, vehicleTitle: `${v.brand} ${v.model} ${yearText(v)}`, type: act.dataset.type || 'price' });
+    if (act.dataset.act === 'buy' && v.slug) return route('/checkout/' + encodeURIComponent(v.slug));
   }));
 }
 function cacheVehicles(list) { (document.__vidCache = document.__vidCache || {}); list.forEach((v) => (document.__vidCache[v.id] = v)); }
@@ -219,8 +538,10 @@ async function toggleFav(v, btn) {
 
 /* ---------------- enquiry modal ---------------- */
 function enquiryModal({ vehicleId, vehicleTitle = 'General enquiry', type = 'question' } = {}) {
-  if (type === 'inspection') return inspectionModal({ vehicleId, vehicleTitle });
-  const types = [['price', 'Request selling price'], ['question', 'Ask a question'], ['pictures', 'Request more photos'], ['videos', 'Request more videos'], ['inspection', 'Book an inspection'], ['testdrive', 'Arrange a test drive'], ['delivery', 'Request delivery information'], ['purchase', 'Submit a purchase enquiry']];
+  const msg = type === 'delivery'
+    ? `Please send me the delivery information for the ${vehicleTitle} — timing and cost details I need.`
+    : (vehicleTitle !== 'General enquiry' ? `Please send me the full details and drive-away price for the ${vehicleTitle}.` : 'Hello DM Motor Group, I would like to enquire about…');
+  const types = [['price', 'Request selling price'], ['question', 'Ask a question'], ['delivery', 'Request delivery information']];
   modal(`
     <h3>${esc(type === 'whatsapp' ? 'WhatsApp enquiry' : 'Vehicle enquiry')}</h3>
     <p class="sub">${esc(vehicleTitle)} — our team replies by email. We never ask for deposits by text or messaging apps.</p>
@@ -231,7 +552,7 @@ function enquiryModal({ vehicleId, vehicleTitle = 'General enquiry', type = 'que
       <div class="form-grid">
         <div class="field"><label>Full name *</label><input name="name" required minlength="2" value="${esc(state.user?.name || '')}"></div>
         <div class="field"><label>Email *</label><input name="email" type="email" required value="${esc(state.user?.email || '')}"></div>
-        <div class="field full"><label>Your message *</label><textarea name="message" required>${esc(vehicleTitle !== 'General enquiry' ? `Please send me the full details and drive-away price for the ${vehicleTitle}.` : 'Hello DM Motor Group, I would like to enquire about…')}</textarea></div>
+        <div class="field full"><label>Your message *</label><textarea name="message" required>${esc(msg)}</textarea></div>
       </div>
       <!-- honeypot -->
       <input type="text" name="website" style="position:absolute;left:-9000px" tabindex="-1" autocomplete="off">
@@ -248,48 +569,6 @@ function enquiryModal({ vehicleId, vehicleTitle = 'General enquiry', type = 'que
   });
 }
 
-/* ---------------- book an inspection (email only, no phone) ---------------- */
-function inspectionModal({ vehicleId, vehicleTitle = 'Vehicle of interest' } = {}) {
-  const today = new Date().toISOString().slice(0, 10);
-  const times = ['09:00', '10:00', '11:00', '12:00', '14:00', '15:00', '16:00', '17:00', '18:00', 'Flexible'];
-  modal(`
-    <h3>Book an inspection</h3>
-    <p class="sub">${esc(vehicleTitle)} — request an appointment. Our team confirms every inspection by email. We never ask for a phone number.</p>
-    <form id="inspForm">
-      <div class="form-grid">
-        <div class="field"><label>Full name *</label><input name="name" required minlength="2" value="${esc(state.user?.name || '')}"></div>
-        <div class="field"><label>Email *</label><input name="email" type="email" required value="${esc(state.user?.email || '')}"></div>
-        <div class="field full"><label>Vehicle of interest</label><input name="vehicle" value="${esc(vehicleTitle)}" readonly></div>
-        <div class="field"><label>Preferred inspection date</label><input name="preferredDate" type="date" min="${today}"></div>
-        <div class="field"><label>Preferred inspection time</label><select name="preferredTime">${times.map((t) => `<option value="${t}">${t === 'Flexible' ? 'Flexible / contact me' : t}</option>`).join('')}</select></div>
-        <div class="field full"><label>Customer message</label><textarea name="message" placeholder="Tell us anything specific you would like checked, or any questions about the vehicle…"></textarea></div>
-      </div>
-      <input type="text" name="website" style="position:absolute;left:-9000px" tabindex="-1" autocomplete="off">
-      <p style="color:var(--ink-faint);font-size:12.5px;margin:10px 0 14px">This is a request, not a confirmed appointment. You will receive an email confirming the date and time.</p>
-      <button class="btn btn-gold wide" type="submit">Request inspection</button>
-    </form>`);
-  $('#inspForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const f = new FormData(e.target);
-    const btn = e.target.querySelector('button[type=submit]');
-    btn.disabled = true; btn.textContent = 'Sending…';
-    try {
-      const r = await api('/api/inspections', { method: 'POST', body: {
-        vehicleId,
-        name: f.get('name'),
-        email: f.get('email'),
-        preferredDate: f.get('preferredDate'),
-        preferredTime: f.get('preferredTime'),
-        message: f.get('message'),
-        website: f.get('website'),
-      } });
-      $('#modal .modal-card').innerHTML = `<h3>Inspection requested ✓</h3>
-        <p class="sub">${esc(r.message || 'Your inspection request has been received. Our team will email you to confirm the appointment.')}</p>
-        <p class="sub">A confirmation will be sent to <b>${esc(String(f.get('email') || ''))}</b>. No phone number is needed — everything happens by email.</p>
-        <button class="btn btn-gold wide" onclick="closeModal()">Close</button>`;
-    } catch (err) { btn.disabled = false; btn.textContent = 'Request inspection'; toast(err.message, true); }
-  });
-}
 function modal(html, extraClass = '') {
   const m = $('#modal'); m.hidden = false;
   m.innerHTML = `<div class="backdrop" onclick="closeModal()"></div><div class="modal-card ${extraClass}">${html}<button class="x" style="position:absolute;top:14px;right:14px" onclick="closeModal()">✕</button></div>`;
@@ -365,7 +644,7 @@ function videoPlayer(url, poster, { caption = '', autoPlay = false, loop = false
 }
 function videoCard(video) {
   return `<div class="vidcard" data-vid="${video.id}" data-slug="${esc(video.slug)}">
-    ${vidPreview(video.url, { cls: 'cardvid', label: `${video.title || 'Vehicle'} video` })}
+    ${vidPreview(video.url, { cls: 'cardvid', label: `${video.title || 'Vehicle'} video`, poster: video.thumbUrl || '', frame: true })}
     <div class="play"><i>▶</i></div><div class="cap">${esc(video.caption || video.title)}</div>
   </div>`;
 }
@@ -468,25 +747,19 @@ const INFO_PAGES = {
       h2('Who we are') + p(`<b>${infoSettings.legal_company_name}</b> is a${infoSettings.legal_entity_form === '[your legal entity type]' ? '' : ' ' + infoSettings.legal_entity_form} international automobile dealership. We buy and sell hand-selected cars - classics, performance cars, luxury SUVs and modern electric vehicles - for buyers in more than one country.`) + p(`Every vehicle in our catalogue is presented with its own full-length video rather than a set of flattering photographs. You can watch the walk-around, the engine bay and the interior before you travel, call or transfer anything.`),
       h2('How we work') + ul([
         '<b>Video first.</b> The video attached to each listing is of the vehicle described on that page. Where it was supplied to us by another dealer we say so in the listing.',
-        '<b>Verified or not verified.</b> Every specification on a vehicle page is either confirmed by the video and the documents, or clearly marked as not verified. We never fill a gap with a guess.',
-        '<b>One price, in writing.</b> The asking price is shown on the page, the payment instructions are yours, and the final drive-away figure is confirmed in writing before any money moves.',
-        '<b>Human payment checks.</b> A bank transfer is never confirmed from a screenshot. Our accounts team checks the money in our bank account and then confirms your order by hand.',
+        '<b>Evidence-led specifications.</b> We publish specifications supported by the vehicle video, manufacturer data or supplied documents. Details we cannot establish are omitted rather than guessed.',
+        '<b>One price, in writing.</b> The asking price is shown on the page and the final figure is confirmed in writing before you commit.',
+        '<b>Records you can keep.</b> Your enquiry, reservation and order history stay in your account, with the details of the vehicle you chose.',
       ]),
       h2('Buying from another country') + p('Most of our buyers are in a different country from the car. We handle the paperwork, the payment and the transport, and we keep you updated at every stage from enquiry to delivery. Your contract, the invoice and the receipt are issued in the currency you pay in.'),
-      h2('What we will not claim') + p('We do not attach invented inspection badges, we do not publish reviews we have not received, and we do not describe a car as "mint" when the video shows otherwise. Where something is unknown we write "not verified" and tell you exactly what we would need to confirm it.'),
-      h2('Talk to us') + p(`Use the <a href="/contact">contact page</a>, WhatsApp or email ${esc(state.settings?.email_sales || 'sales@dmmotorgroup.com')}. Support hours: ${infoSettings.support_hours}.`),
+      h2('What we will not claim') + p('We do not attach invented inspection badges, we do not publish reviews we have not received, and we do not describe a car as "mint" when the video shows otherwise. Listings are held back from the showroom until their essential details are supported by evidence.'),
+      h2('Talk to us') + p(`Use the <a href="/contact">contact page</a> or email ${esc(state.settings?.email_sales || 'sales@dmmotorgroup.com')}. Support hours: ${infoSettings.support_hours}.`),
     ],
   },
   faq: {
     title: 'Frequently asked questions',
     lede: 'The questions our buyers ask most, answered plainly.',
     blocks: [
-      h2('Paying for a vehicle') + ul([
-        '<b>How do I pay?</b> By bank transfer to one of our company accounts. On the vehicle page, choose "Pay by bank transfer": you enter your name, email and the amount, pick the account for your currency and receive a unique transaction reference.',
-        '<b>Which currency can I pay in?</b> Any currency we hold an active account for. We currently support USD, GBP, EUR, NGN and a wide list of other currencies - the exact list is shown when you start a payment.',
-        '<b>When is my payment confirmed?</b> After we have seen the funds arrive in our bank account. A receipt is not proof of payment; our accounts team checks the account itself, usually within one working day.',
-        '<b>Do you accept card payment?</b> Card and online payment methods can be enabled per transaction by the dealership. Until a provider is configured for your region, bank transfer is the route we can offer.',
-      ]),
       h2('Reservations and deposits') + ul([
         '<b>Can I reserve a car?</b> Yes. Submit a reservation enquiry for the vehicle and we will hold it for you once the reservation terms are accepted and the deposit is paid.',
         '<b>Is the deposit refundable?</b> Yes, if the sale does not complete for a reason on our side, or if you cancel within the refund window stated on the reservation. The conditions are shown before you pay anything.',
@@ -494,7 +767,7 @@ const INFO_PAGES = {
       ]),
       h2('The vehicle itself') + ul([
         '<b>Why is there no photograph gallery?</b> Because we would rather show you the real vehicle in motion. The video plays inline on every page and in the showroom.',
-        '<b>What does "not verified" mean?</b> That the detail could not be confirmed from the video or the documents - for example the odometer reading or the VIN. Ask us and we will tell you exactly what we need to confirm it.',
+        '<b>How do you handle missing details?</b> Essential vehicle details are researched before a listing goes live. If a detail cannot be established, it is omitted from the listing and the vehicle is held for review rather than published with a guess.',
         '<b>Can I see the car before I pay?</b> Yes. Request a viewing or a test drive, or ask for an independent inspection. On some vehicles the video is the only footage we hold.',
       ]),
       h2('Delivery and paperwork') + ul([
@@ -502,25 +775,25 @@ const INFO_PAGES = {
         '<b>Who arranges transport?</b> We do, unless you would rather use your own carrier. The cost is confirmed in writing before dispatch.',
         '<b>Which documents do I receive?</b> The purchase agreement, the invoice, the payment receipt and the vehicle documents, all in the currency of the transaction.',
       ]),
-      h2('Contact') + p(`Support hours are ${infoSettings.support_hours} and we aim to reply within ${infoSettings.support_response_hours} hours. Use the <a href="/contact">contact page</a> or the WhatsApp button on any vehicle page.`),
+      h2('Contact') + p(`Support hours are ${infoSettings.support_hours} and we aim to reply within ${infoSettings.support_response_hours} hours. Use the <a href="/contact">contact page</a> or the messaging button on any vehicle page.`),
     ],
   },
   terms: {
     title: 'Terms and conditions of sale',
-    lede: `These terms apply to every vehicle listed by ${infoSettings.legal_company_name}.`,
+    lede: 'These terms apply to every vehicle listed by DM Motor Group.',
     blocks: [
-      h2('1. Who you are contracting with') + p(`The seller is ${infoSettings.legal_company_name}${infoSettings.legal_registration_no && !infoSettings.legal_registration_no.startsWith('[') ? ', registration number ' + esc(infoSettings.legal_registration_no) : ''}, of ${esc(infoSettings.legal_address)}. These terms govern the sale of vehicles and the use of this website.`),
-      h2('2. Vehicle information and video') + p('Each listing describes one vehicle. The video attached to a listing is supplied with it. Information taken from the video is marked as such; information that has not been independently confirmed is marked "not verified". Photographs are not used in place of video. We may correct a listing at any time, and a correction is not a change to these terms.'),
+      h2('1. Who you are contracting with') + p('The seller is DM Motor Group. These terms govern the sale of vehicles and the use of this website. Registered business details are available from our contact page before you enter into a sale.'),
+      h2('2. Vehicle information and video') + p('Each listing describes one vehicle. The video attached to a listing is supplied with it. Information is drawn from the video, manufacturer data and any supplied documents. Details that cannot be established are omitted, and vehicles with unresolved essential details are not published. Photographs are not used in place of video. We may correct a listing at any time, and a correction is not a change to these terms.'),
       h2('3. Prices, currency and taxes') + p('The asking price is shown in the currency stated on the listing. Where you pay in a currency other than the listing currency, the amount you must transfer is calculated at the rate confirmed to you in writing. Registration, import duty, taxes, transport, insurance and any third-party inspection costs are not included unless we say so in writing.'),
       h2('4. Reservations and deposits') + p(`A reservation holds a vehicle once we have accepted the reservation terms in writing and received the agreed deposit (normally ${infoSettings.policy_deposit_percent} of the purchase price). The deposit is held against the purchase price and is refundable in the circumstances described in our refund and cancellation policy. A vehicle may carry only one live reservation.`),
-      h2('5. Payment') + p('Payments are made by bank transfer to a company account of ours, or by a payment provider enabled by the dealership. You must quote your transaction reference so that we can identify your payment. A payment is only accepted once the funds have been verified in our bank account or confirmed by the payment provider. We never accept payment details through messaging apps and we never ask you to send card numbers to us.'),
+      h2('5. Confirmation and records') + p('Your order, reservation and enquiry history are recorded in your account. The agreed price, vehicle details and any deposit terms are confirmed in writing before the sale proceeds. We never ask you to send card numbers or passwords through messages.'),
       h2('6. Delivery, risk and insurance') + p(`Delivery or transport is arranged by agreement in writing. Risk passes to you when the vehicle is handed over or, where the vehicle is shipped, when it is loaded for carriage unless the parties agree otherwise in writing. Insurance during transit is arranged for the vehicle's value unless we agree a different amount with you.`),
       h2('7. Title, documents and condition') + p('The vehicle is sold with the documents listed on the invoice. Ownership history, service records and inspection reports are provided where they are held and are marked as verified or unverified. Where a document has not been independently verified we say so. Vehicles are sold in the condition shown in the video and at handover, not as a representation of a condition we have not inspected.'),
       h2('8. Warranties and liability') + p('No warranty is given as to the condition, suitability or fitness of a vehicle except as required by law or as expressly set out in the purchase agreement. Nothing in these terms limits your statutory rights or our liability for fraud or for anything that cannot lawfully be limited.'),
       h2('9. Your account and the website') + p('You are responsible for keeping your account credentials confidential. You may not use the website to upload unlawful content, to interfere with its operation, or to scrape vehicle data for commercial republication.'),
-      h2('10. Governing law') + p(`These terms are governed by the laws of ${infoSettings.legal_governing_law}, and the courts of that place have jurisdiction. If any part of these terms is found to be unenforceable, the rest continues to apply.`),
+      h2('10. Governing law') + p('These terms are governed by the law of the place where the seller is established. If any part of these terms is found to be unenforceable, the rest continues to apply.'),
       h2('11. Changes') + p('We may update these terms. The version in force at the time of your purchase is the version that applies to that purchase.'),
-      h2('12. How to contact us') + p(`Enquiries about these terms: ${esc(state.settings?.email_sales || 'sales@dmmotorgroup.com')} or the <a href="/contact">contact page</a>. Please quote your transaction reference where you are writing about a payment.`),
+      h2('12. How to contact us') + p(`Enquiries about these terms: ${esc(state.settings?.email_sales || 'sales@dmmotorgroup.com')} or the <a href="/contact">contact page</a>.`),
     ],
   },
   privacy: {
@@ -529,7 +802,7 @@ const INFO_PAGES = {
     blocks: [
       h2('What we collect') + ul([
         '<b>Enquiry and account information</b> - your name, email address, telephone number, the vehicles you are interested in and the messages you send us.',
-        '<b>Payment information</b> - the amount, currency, the bank account you paid from, your transaction reference and the receipt you upload. We never receive or store card numbers; card payments are handled by the payment provider.',
+        '<b>Order information</b> - the vehicle, amount, reference and any documents you provide about an order.',
         '<b>Website information</b> - the pages you view and the vehicle videos you play, so that we can show you more of what you are interested in and keep the site secure.',
       ]),
       h2('Why we use it') + ul([
@@ -556,10 +829,9 @@ const INFO_PAGES = {
         `<b>Cancellation by you</b> inside the refund window stated on your reservation is refunded in full; outside it, the deposit may be retained against the costs we have already committed to you. The exact position is written into your reservation terms before you pay.`,
         '<b>Non-refundable situations</b> - a deposit is not refundable once the vehicle has been shipped or handed over, or where the cancellation was caused by a change in your circumstances after the reservation terms were accepted. We will always explain the position before you pay.',
       ]),
-      h2('Vehicle payments') + p('If a sale does not complete after full payment has been received and verified, the full amount is refunded by the same method it was paid, normally within 10 working days of the cancellation, less any amount you have agreed in writing that we may keep (for example transport costs already incurred).'),
-      h2('Overpayments and duplicate transfers') + p('If we receive more than the amount due, or two transfers for the same reference, we contact you and refund the difference. Please quote your transaction reference with every transfer - an untraceable transfer can take longer to return.'),
-      h2('Card and online payments') + p('Refunds for card payments are made by the payment provider to the same card. Your bank or card issuer may take a few days to show the credit. We do not charge a refund fee on bank transfers.'),
-      h2('How to claim') + p(`Email ${esc(state.settings?.email_sales || 'sales@dmmotorgroup.com')} or use the <a href="/contact">contact page</a> with your transaction reference, the date of payment and the reason for the cancellation. We acknowledge every claim within ${infoSettings.support_response_hours} hours.`),
+      h2('Paid orders') + p('If a sale does not complete after payment has been received, the amount paid is refunded, normally within 10 working days of the cancellation, less any amount you have agreed in writing that we may keep (for example transport costs already incurred).'),
+      h2('Duplicate amounts') + p('If we receive more than the amount due, we contact you and refund the difference.'),
+      h2('How to claim') + p(`Email ${esc(state.settings?.email_sales || 'sales@dmmotorgroup.com')} or use the <a href="/contact">contact page</a> with your order reference, the date and the reason for the cancellation. We acknowledge every claim within ${infoSettings.support_response_hours} hours.`),
     ],
   },
   delivery: {
@@ -581,7 +853,7 @@ const INFO_PAGES = {
       h2('What we need from you') + ul(['Proof of identity and address for the purchase agreement.', 'A confirmed payment reference.', 'Your delivery address and the consignee details for the documents.', 'Any agreed inspection report.']),
       h2('Timing, cost and insurance') + p(`Typical lead time is ${infoSettings.policy_delivery_lead_time}. Transport and insurance are quoted in writing before dispatch and depend on the route, the vehicle and the level of cover. The vehicle is insured for its agreed value while in transit unless we agree otherwise with you.`),
       h2('Acceptance at delivery') + p('Please check the vehicle against the delivery list with the driver: mileage, keys, documents, tools and any existing damage. Note anything that differs from the agreed condition on the handover sheet, before the vehicle is accepted.'),
-      h2('Tracking') + p('You can see the current stage of your order on your account page. We notify you at each stage, and you can ask for an update at any time through the contact page or WhatsApp.'),
+      h2('Tracking') + p('You can see the current stage of your order on your account page. We notify you at each stage, and you can ask for an update at any time through the contact page.'),
     ],
   },
   support: {
@@ -590,7 +862,7 @@ const INFO_PAGES = {
     blocks: [
       h2('How to reach us') + ul([
         `<b>Email</b> - ${esc(state.settings?.email_sales || 'sales@dmmotorgroup.com')}.`,
-        `<b>WhatsApp</b> - the button on any vehicle page, or ${esc(state.settings?.phone_main || '+971 4 584 2200')}.`,
+        '<b>Messaging room</b> - ask DM Motor Group about any vehicle on any page; we reply by email with your questions, prices and availability details.',
         '<b>Contact form</b> - the <a href="/contact">contact page</a>, which reaches the sales desk directly.',
         '<b>Your account</b> - the <a href="/account">customer dashboard</a> shows your enquiries, reservations, invoices and payments in one place.',
       ]),
@@ -625,6 +897,7 @@ const routes = [
   { re: /^\/$/, view: viewHome, titlev: () => 'DM Motor Group — Premium International Automobile Dealership' },
   { re: /^\/vehicles$/, view: viewShowroom, title: 'Vehicle Showroom — DM Motor Group' },
   { re: /^\/vehicles\/([a-z0-9-]+)\/?$/, view: viewVehicle, title: 'Vehicle Details — DM Motor Group' },
+  { re: /^\/checkout\/([a-z0-9-]+)\/?$/, view: viewCheckout, title: 'Secure Checkout — DM Motor Group' },
   { re: /^\/videos\/?$/, view: viewVideos, title: 'Video Showroom — Full-length vehicle presentations | DM Motor Group' },
   { re: /^\/compare\/?$/, view: viewCompare, title: 'Compare Vehicles — DM Motor Group' },
   { re: /^\/account\/?$/, view: viewAccount, title: 'Customer Account — DM Motor Group' },
@@ -636,29 +909,102 @@ const routes = [
   { re: /^\/refund\/?$/, view: () => viewInfo('refund'), title: 'Refund and Cancellation Policy — DM Motor Group' },
   { re: /^\/delivery\/?$/, view: () => viewInfo('delivery'), title: 'Delivery Information — DM Motor Group' },
   { re: /^\/support\/?$/, view: () => viewInfo('support'), title: 'Customer Support — DM Motor Group' },
+  { re: /^\/verification\/?$/, view: viewVerification, title: 'Business Verification — DM Motor Group' },
 ];
 
-async function navigate() { window.scrollTo({ top: 0 }); await route(location.pathname + location.search, true); }
+/* ---- Back navigation & exit guard ---- */
+let backBusy = false;
+let exitWarnTimeout = null;
+let lastBackAtHome = 0;
+
+function goBack() {
+  if (backBusy) return;
+  if (!exitWarnTimeout) {
+    /* app Back button: go one step back, or confirm exit on homepage */
+    const path = location.pathname;
+    if (path === '/' || path === '/vehicles' || path === '') {
+      /* home-level pages — confirm exit */
+      if (Date.now() - lastBackAtHome < 2000 && exitWarnTimeout) return;
+      lastBackAtHome = Date.now();
+      exitWarnTimeout = setTimeout(() => { exitWarnTimeout = null; }, 2000);
+      toast('Press again to exit the app.', false);
+    } else {
+      backBusy = true;
+      history.back();
+      setTimeout(() => { backBusy = false; }, 400);
+    }
+  }
+}
+window.goBack = goBack;
+
+function updateBackButton() {
+  const btn = $('#btnBack');
+  if (!btn) return;
+  const p = location.pathname;
+  const isHome = p === '/' || p === '' || p === '/vehicles';
+  btn.hidden = isHome;
+  /* Android system back confirmation */
+  if (exitWarnTimeout) { clearTimeout(exitWarnTimeout); exitWarnTimeout = null; }
+}
+
+/* Android hardware Back: use popstate, add exit warning on homepage */
+let androidBackCtr = 0;
+window.addEventListener('popstate', () => {
+  updateBackButton();
+  const p = location.pathname;
+  const isHome = p === '/' || p === '' || p === '/vehicles';
+  if (isHome) {
+    androidBackCtr++;
+    if (androidBackCtr >= 2) { /* Android exits via a second popstate — close is handled by Android */ }
+  } else {
+    androidBackCtr = 0;
+  }
+});
+
+/* ===================== Back navigation =====================
+ * Root cause: doRoute() always calls history.pushState() — including when
+ * the popstate handler fires for the browser Back button. That adds a new
+ * entry every time you go back, so Back appears to skip screens or jump
+ * around. The fix: skip pushState when handling popstate, preserve the
+ * previous page's scroll position and form state in history.state, add an
+ * app-level Back button, and prevent double-back while navigating.
+ */
+let lastScrollMap = new Map(); // pathname -> scroll Y
+
+function saveScroll(path) { lastScrollMap.set(path, app.scrollTop); }
+function restoreScroll(path) { try { app.scrollTop = lastScrollMap.get(path) || 0; } catch {} }
 
 let routeBusyPublic = false, routeQueuedPublic = false;
-async function route(path, initial = false) {
+async function route(path, initial = false, fromPopState = false) {
   if (routeBusyPublic) { routeQueuedPublic = true; return; }
+  saveScroll(location.pathname);
   do {
     routeQueuedPublic = false;
     routeBusyPublic = true;
-    try { await doRoute(path, initial); } finally { routeBusyPublic = false; }
+    try { await doRoute(path, initial, fromPopState); }
+    finally { routeBusyPublic = false; }
     path = location.pathname + location.search;
   } while (routeQueuedPublic);
 }
-async function doRoute(path, initial = false) {
+async function doRoute(path, initial = false, fromPopState = false) {
   const url = new URL(path, location.origin);
   const match = routes.find((r) => r.re.test(url.pathname));
   markNav();
   if (match) {
     match.re.test(url.pathname); const m = url.pathname.match(match.re);
     match.title && title(match.title);
-    app.innerHTML = `<div class="page-head"><div><span class="crumb">Loading…</span></div></div><div class="skeleton" style="height:340px;border-radius:14px"></div>`;
-    try { await match.view(m, url.searchParams); }
+    app.innerHTML = `<div class="dm-loader" role="status" aria-live="polite">
+      <div class="dm-loader-mark">DM</div>
+      <div class="dm-loader-label">DM MOTOR GROUP</div>
+      <div class="dm-loader-bar"><span></span></div>
+      <div class="dm-loader-lines"><i></i><i></i><i></i></div>
+    </div>`;
+    try {
+      await match.view(m, url.searchParams);
+      if (typeof app.animate === 'function' && !match.noTransition) {
+        app.animate([{ opacity: .35, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.22,1,.36,1)' });
+      }
+    }
     catch (e) {
       console.error(e);
       reportClientError(path, { error: String(e && (e.message || e)).slice(0, 80), online: navigator.onLine });
@@ -674,13 +1020,29 @@ async function doRoute(path, initial = false) {
       const retry = $('#errRetry');
       if (retry) retry.onclick = () => route(path);
     }
+    /* restore scroll for back navigation */
+    if (fromPopState) setTimeout(() => restoreScroll(url.pathname), 30);
+    else restoreScroll(url.pathname);
   } else {
     title('Page not found — DM Motor Group');
     app.innerHTML = `<div class="empty" style="margin-top:40px"><b>Page not found</b>Check the address, or return to the showroom.<a class="btn btn-gold" href="/">Homepage</a></div>`;
   }
   hdrCount();
   watchPreviews(app);
-  if (!initial) history.pushState({}, '', path);
+  updateBackButton();
+  const btnBack = $('#btnBack');
+  if (btnBack) btnBack.onclick = goBack;
+  if (!initial && !fromPopState) {
+    /* push only for new forward navigations, never for browser back */
+    history.pushState({ _dmPath: url.pathname }, '', path);
+  } else if (fromPopState) {
+    /* popstate — URL is already updated by browser, just adjust history state */
+    if (history.state && history.state._dmPath === url.pathname) {
+      /* good, already correct */
+    } else {
+      history.replaceState({ _dmPath: url.pathname }, '', path);
+    }
+  }
 }
 document.addEventListener('click', (e) => {
   const a = e.target.closest('a[href]');
@@ -689,7 +1051,12 @@ document.addEventListener('click', (e) => {
   if (!href || !(href === '/' || href.startsWith('/')) || a.target) return;
   e.preventDefault(); route(href);
 });
-window.addEventListener('popstate', () => route(location.pathname + location.search));
+
+/* -------- Back button: browser + Android -------- */
+window.addEventListener('popstate', () => {
+  // history.length < 2 → we are already at the deepest point
+  route(location.pathname + location.search, false, true);
+});
 window.route = route;
 
 /* ---------------- section helpers ---------------- */
@@ -876,6 +1243,7 @@ async function vfGetFrames(vehicleId, url) {
 
 async function decorateVehicleWithFrames(vehicleId, url, serverFrames) {
   vfRevoke();
+  window.__dmFrameBlobs = null;
   try {
     let urls = [];
     if (Array.isArray(serverFrames) && serverFrames.length >= 3) {
@@ -888,6 +1256,7 @@ async function decorateVehicleWithFrames(vehicleId, url, serverFrames) {
        * in the visitor's browser (cached per device), or do nothing → CSS fallback */
       const blobs = await vfGetFrames(vehicleId, url);
       if (!blobs || blobs.length < 3) return;
+      window.__dmFrameBlobs = blobs;
       urls = blobs.map((b) => { const u = URL.createObjectURL(b); __frameUrls.push(u); return u; });
       if (window.__vfLast && window.__vfLast.vehicleId === vehicleId) window.__vfLast.fromServer = false;
       else window.__vfLast = { vehicleId, fromServer: false, fromCache: false, frames: urls.length };
@@ -914,19 +1283,18 @@ async function decorateVehicleWithFrames(vehicleId, url, serverFrames) {
 }
 
 /* ============================================================ HOME */
+const arr = (v) => (Array.isArray(v) ? v : []);
 async function viewHome() {
-  const data = await api('/api/home');
-  state.settings = data.settings || {}; applySettings(data);
-  const cats = (state.meta && state.meta.categories) || [];
-  const catLabels = Object.fromEntries(cats.map((c) => [c.key, c.label]));
-  const catList = (key) => (data.byCategory[key] || []);
-  const rails = ['luxury', 'suv', 'sedan', 'sports', 'electric', 'truck', 'family'];
-  const offers = (data.featured || []).filter((v) => v.status === 'published');
+  const [data, allVehicles] = await Promise.all([api('/api/home'), fetchAllVehicles('scope=collection')]);
+  const home = data || {};
+  const banners = arr(home.banners), testimonials = arr(home.testimonials), homeVideos = arr(home.videos);
+  const vehicles = arr(allVehicles);
+  state.settings = home.settings || {}; applySettings(home);
 
   app.innerHTML = `
   <section class="hero hero-lux" id="hero">
     <div class="hero-texture" aria-hidden="true"></div>
-    ${data.banners.length ? `<div class="hero-backdrop" aria-hidden="true"><img src="${esc(data.banners[0].image)}" alt="" fetchpriority="high"></div>` : ''}
+    ${banners.length ? `<div class="hero-backdrop" aria-hidden="true"><img src="${esc(banners[0].image)}" alt="" fetchpriority="high"></div>` : ''}
     <div class="hero-copy"><div class="wrap">
       <div class="hero-kicker"><span class="hk-rule" aria-hidden="true"></span>International Automobile Dealership<span class="hk-rule" aria-hidden="true"></span></div>
       <h1 class="hero-title">DM Motor Group</h1>
@@ -942,35 +1310,30 @@ async function viewHome() {
     <div class="searchpanel" id="searchPanel"></div>
   </div>
 
-  <div class="wrap"><section class="section" id="secVideos">
-    ${secHead('Vehicle presentations', 'full-length · original quality', '/videos')}
-    <div class="media-grid-vids rail" id="railVideos" style="display:flex;overflow-x:auto;display:flex">${data.videos.map(videoCard).join('')}</div>
+  <div class="wrap"><section class="concierge-strip">
+    <div class="concierge-mark" aria-hidden="true">DM</div>
+    <div class="concierge-copy">
+      <h3>Need a hand choosing?</h3>
+      <p>Ask about any vehicle, price, availability, delivery or booking — our team answers right here in the messaging room.</p>
+    </div>
+    <button class="btn btn-gold" id="btnConciergeChat">Message our team</button>
   </section></div>
 
-  <div class="wrap"><section class="section" id="secFeatured">
-    ${secHead('The collection', 'selected by the dealership', '/vehicles?category=featured')}
-    <div class="grid" id="gridFeatured">${data.featured.map((v) => vCard(v)).join('') || `<div class="empty"><b>No featured vehicles yet</b>The dealership pins its hand-picked stock here.</div>`}</div>
+  <div class="wrap"><section class="section" id="allInventory">
+    <div class="showroom-intro">
+      <span class="si-eyebrow">THE COLLECTION</span>
+      <h2>Discover Your Next Drive</h2>
+      <p>Explore an exceptional collection of automobiles, discover the details, and experience every vehicle through its own presentation.</p>
+      <span class="si-rule" aria-hidden="true"></span>
+    </div>
+    <div class="grid inventory-grid" id="inventoryGrid">
+      ${vehicles.map((v) => vCard(v)).join('') || '<div class="empty" style="grid-column:1/-1"><b>No vehicles yet</b>New listings appear here as soon as they are added.</div>'}
+    </div>
   </section></div>
-
-  <div class="wrap"><section class="section" id="secOffers">
-    ${secHead('Current offers', 'presented by the dealership', '/vehicles?sort=price_asc')}
-    <div class="rail" id="railOffers">${offers.slice(0, 6).map((v) => vCard(v, { offer: true })).join('')}</div>
-  </section></div>
-
-  <div class="wrap"><section class="section" id="secLatest">
-    ${secHead('Newly arrived', 'recently added to the collection', '/vehicles?sort=newest')}
-    <div class="grid">${data.latest.map((v) => vCard(v)).join('')}</div>
-  </section></div>
-
-  ${rails.map((k) => catList(k).length ? `
-  <div class="wrap"><section class="section">
-    ${secHead(catLabels[k] || k, '', '/vehicles?category=' + k)}
-    <div class="rail">${catList(k).map((v) => vCard(v)).join('')}</div>
-  </section></div>` : '').join('')}
 
   <div class="wrap"><section class="section">
     ${secHead('What our customers say', 'collected by the dealership')}
-    <div class="tcards">${data.testimonials.map((t) => `<div class="tcard reveal"><div class="stars">${'★'.repeat(t.rating)}${'☆'.repeat(5 - t.rating)}</div><p>“${esc(t.text)}”</p><b>${esc(t.name)}</b><span>${esc(t.location)}</span></div>`).join('') || '<div class="empty" style="grid-column:1/-1"><b>No published testimonials yet</b>Reviews appear here only after the dealership adds verified customer feedback.</div>'}</div>
+    <div class="tcards">${testimonials.map((t) => `<div class="tcard reveal"><div class="stars">${'★'.repeat(t.rating)}${'☆'.repeat(5 - t.rating)}</div><p>“${esc(t.text)}”</p><b>${esc(t.name)}</b><span>${esc(t.location)}</span></div>`).join('') || '<div class="empty" style="grid-column:1/-1"><b>No published testimonials yet</b>Reviews appear here only after the dealership adds verified customer feedback.</div>'}</div>
   </section></div>
 
   <div class="wrap"><section class="section" id="about">
@@ -979,15 +1342,12 @@ async function viewHome() {
       <div>
         <p class="detail-desc" style="font-size:16px">DM Motor Group is an independently owned international motor company built on a simple principle: <b style="color:var(--gold2)">the vehicle is presented exactly as it is.</b> Every listing carries full-length video presentations, complete specification information and clear pricing. We supply inspection documentation where it exists and label every figure as dealership-supplied so you can judge for yourself.</p>
         <p class="detail-desc" style="margin-top:14px">Our showrooms serve private buyers, families and trade customers, with logistics partners for worldwide delivery and a purchasing desk that answers every enquiry within one business day.</p>
-        <div class="note" style="margin-top:18px"><b>Buying with confidence.</b> ${esc(state.settings.payment_info || 'Payments are made by bank transfer against a written purchase agreement, and our accounts team confirms every transfer personally before an order is completed.')} We never ask for card details or deposits through messaging apps, and availability is confirmed by our team — not by enquiry volume.</div>
+        <div class="note" style="margin-top:18px"><b>Buying with confidence.</b> Every listing is supported by its own video and the details we hold. Availability is confirmed by our team — not by enquiry volume.</div>
       </div>
       <div class="panel">
         <h3 style="margin-bottom:10px">Contact information</h3>
         <div class="info-rows">
-          ${state.settings.phone_sales ? `<div><span>Sales telephone</span><a href="tel:${esc(state.settings.phone_sales.replace(/\s/g, ''))}">${esc(state.settings.phone_sales)}</a></div>` : ''}
-          ${state.settings.phone_main ? `<div><span>Main line</span><a href="tel:${esc(state.settings.phone_main.replace(/\s/g, ''))}">${esc(state.settings.phone_main)}</a></div>` : ''}
           ${state.settings.email_sales ? `<div><span>Email</span><a href="mailto:${esc(state.settings.email_sales)}">${esc(state.settings.email_sales)}</a></div>` : ''}
-          ${state.wa ? '<div><span>WhatsApp</span><a id="waHref" href="#" target="_blank" rel="noopener">Sales desk</a></div>' : ''}
           ${state.settings.address_primary ? `<div><span>Showroom</span><span>${esc(state.settings.address_primary)}</span></div>` : ''}
           ${state.settings.address_secondary ? `<div><span>Qatar office</span><span>${esc(state.settings.address_secondary)}</span></div>` : ''}
           ${state.settings.hours ? `<div><span>Opening hours</span><span>${esc(state.settings.hours)}</span></div>` : ''}
@@ -998,9 +1358,11 @@ async function viewHome() {
   </section></div>`;
 
   buildSearchPanel($('#searchPanel'));
-  cacheVehicles([...data.featured, ...data.latest, ...offers, ...rails.flatMap(catList)]);
+  cacheVehicles(vehicles);
   bindCards(app);
-  bindSectionVideos(app, data.videos);
+  bindSectionVideos(app, homeVideos);
+  const concierge = $('#btnConciergeChat');
+  if (concierge) concierge.onclick = () => openVehicleChat(null);
 }
 function applySettings(data) {
   const s = state.settings;
@@ -1008,11 +1370,33 @@ function applySettings(data) {
    * the dealership through the built-in messaging room and enquiries instead. */
   state.wa = '';
   $$('.wa-float, #waHref, #waHref2, #ft-wa, #btnWa').forEach((e) => e.remove());
+  /* Company identity and search metadata saved in Admin → Settings */
+  if (s.company_name) $$('.logo-text').forEach((el) => { el.textContent = s.company_name; });
+  if (s.company_logo && /^(\/|https:\/\/)/.test(s.company_logo)) {
+    $$('.logo-text').forEach((el) => {
+      if (el.parentNode.querySelector('.brand-logo')) return;
+      const img = document.createElement('img');
+      img.className = 'brand-logo'; img.src = s.company_logo; img.alt = s.company_name || 'DM Motor Group';
+      el.parentNode.insertBefore(img, el);
+    });
+  }
+  if (s.seo_description) metaDesc(s.seo_description);
+  const kw = $('meta[name=keywords]');
+  if (kw && s.seo_keywords) kw.content = s.seo_keywords;
+  if (s.seo_title && /^DM Motor Group/.test(document.title)) {
+    document.title = document.title.replace('DM Motor Group', s.seo_title);
+  }
   if (s.tagline) $('#ft-tagline').textContent = s.tagline;
   if (s.address_primary) $('#ft-address').textContent = s.address_primary;
-  if (s.phone_main) { $('#ft-phone').textContent = s.phone_main; $('#ft-phone').href = 'tel:' + s.phone_main.replace(/\s/g, ''); $('#tb-phone').textContent = s.phone_main; $('#tb-phone').href = 'tel:' + s.phone_main.replace(/\s/g, ''); }
+  /* the business phone number is not displayed on the website — contact is
+   * by email, through the enquiry channels and the DM Motor Group messaging room */
   if (s.hours) $('#tb-hours').textContent = s.hours;
   if (s.email_sales) $('#ft-email').textContent = s.email_sales;
+  /* blue verification badge: shown only when the verified status is active
+   * and the company's legal identity is on record */
+  const verBadge = (el) => { if (el) el.hidden = !(s.verification_status === 'verified'); };
+  verBadge($('#headerVerBadge'));
+  verBadge($('#footerVerBadge'));
   $('#ft-year').textContent = new Date().getFullYear();
   $('#foot-social').innerHTML = [s.social_instagram && ['Instagram', s.social_instagram], s.social_facebook && ['Facebook', s.social_facebook], s.social_youtube && ['YouTube', s.social_youtube], s.social_linkedin && ['LinkedIn', s.social_linkedin]].filter(Boolean).map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${n}</a>`).join('');
   void data;
@@ -1026,7 +1410,13 @@ function heroCarousel(sel) {
   dots.forEach((d) => d.onclick = () => { go(+d.dataset.i); clearInterval(timer); timer = setInterval(() => go(i + 1), 5200); });
 }
 async function getMeta() {
-  if (!state.meta) state.meta = await api('/api/meta');
+  if (!state.meta) {
+    const m = await api('/api/meta').catch(() => ({}));
+    state.meta = m || {};
+    for (const k of ['brands', 'models', 'locations', 'transmissions', 'fuels', 'bodyTypes', 'categories']) {
+      if (!Array.isArray(state.meta[k])) state.meta[k] = [];
+    }
+  }
   return state.meta;
 }
 function buildQuickSearch(host) {
@@ -1305,32 +1695,32 @@ async function viewShowroom(_, sp) {
           <option value="year_asc">Year: oldest</option><option value="mileage_asc">Lowest mileage</option>
         </select>
       </div>
-      <div class="grid" id="resGrid" style="margin-bottom:14px"></div>
-      <div style="text-align:center"><button class="btn btn-ghost" id="loadMore" hidden>Show more vehicles</button></div>
-      <div class="pager" id="pager"></div>
+      <div class="grid showroom-grid" id="resGrid" style="margin-bottom:14px"></div>
     </div>
   </div>`;
   buildFilters($('#filters'), curFilters, state.meta);
   $('#sortSel').value = curFilters.sort || 'newest';
   $('#catChips').onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return; const p = new URLSearchParams(location.search); if (b.dataset.cat) p.set('category', b.dataset.cat); else p.delete('category'); p.delete('page'); route('/vehicles' + (p.toString() ? '?' + p : '')); };
-  const grid = $('#resGrid'); let page = +(curFilters.page || 1); const per = 12;
-  const qs = () => { const p = new URLSearchParams(sp); p.set('per', per); return p; };
-  let total = 0, pages = 1;
-  async function loadQuery(append, _q) {
-    const res = await api('/api/vehicles?' + _q.toString());
-    cacheVehicles(res.items);
-    total = res.total; pages = res.pages;
-    $('#resCount').textContent = `${total} vehicle${total === 1 ? '' : 's'} found${total ? ' · showing ' + ((res.page - 1) * res.per + 1) + '–' + Math.min(res.page * res.per, total) : ''}`;
+  const grid = $('#resGrid');
+  /* The showroom is the whole collection view: include every car we hold, not
+   * just the currently buyable ones, so customers can browse all of them. */
+  const qs = () => { const p = new URLSearchParams(sp); p.delete('page'); p.delete('per'); p.set('scope', 'collection'); return p; };
+  async function loadQuery(_q) {
+    const allItems = []; let pageNo = 1, pages = 1, total = 0;
+    do {
+      const p = new URLSearchParams(_q); p.set('per', '100'); p.set('page', String(pageNo));
+      const res = await api('/api/vehicles?' + p.toString());
+      allItems.push(...(res.items || []));
+      pages = Math.max(1, Number(res.pages || 1)); total = Number(res.total || allItems.length);
+      pageNo++;
+    } while (pageNo <= pages && pageNo < 10000);
+    cacheVehicles(allItems);
+    $('#resCount').textContent = `${total} vehicle${total === 1 ? '' : 's'} found · showing all`;
     $('#sortSel').value = _q.get('sort') || 'newest';
-    if (!append) grid.innerHTML = '';
-    grid.insertAdjacentHTML('beforeend', res.items.map((v) => vCard(v, { offer: curFilters.sort === 'price_asc' })).join('') || `<div class="empty" style="grid-column:1/-1"><b>No vehicles match this search</b>Try widening your filters — or tell us exactly what you are looking for and we can source it.<a class="btn btn-gold" href="/contact">Request a vehicle search</a></div>`);
+    grid.innerHTML = allItems.map((v) => vCard(v, { offer: curFilters.sort === 'price_asc' })).join('') || `<div class="empty" style="grid-column:1/-1"><b>No vehicles match this search</b>Try widening your filters — or tell us exactly what you are looking for and we can source it.<a class="btn btn-gold" href="/contact">Request a vehicle search</a></div>`;
     bindCards(grid);
-    $('#loadMore').hidden = !(res.page < res.pages);
-    $('#loadMore').textContent = `Show more vehicles (${total - res.page * res.per > 0 ? (total - res.page * res.per) + ' more' : ''})`;
-    return res;
   }
-  await loadQuery(false, qs());
-  $('#loadMore').onclick = () => { const p = qs(); p.set('page', page + 1); page++; loadQuery(true, p); };
+  await loadQuery(qs());
   $('#sortSel').onchange = () => { const p = new URLSearchParams(sp); p.set('sort', $('#sortSel').value); p.delete('page'); p.delete('per'); route('/vehicles?' + p); };
 }
 function buildFilters(host, cur, m) {
@@ -1374,14 +1764,19 @@ async function loadDetails() {
   } catch (e) { __DETAILS = { vehicles: {} }; }
   return __DETAILS;
 }
-const nvCell = (x) => {
-  const s = String(x == null || x === '' ? 'Not verified' : x);
-  const isNv = /not verified/i.test(s);
-  return `<span class="${isNv ? 'chip chip-nv' : 'chip'}">${esc(s)}</span>`;
+const isUnknownSpec = (x) => x == null || String(x).trim() === '' || /^(not verified|not available|unknown|n\/a)$/i.test(String(x).trim());
+const cleanSpec = (x) => String(x == null ? '' : x)
+  .replace(/\s*\(([^)]*)\)/g, (m, inner) => (/not (legible|visible|confirmed|verified)|footage|unknown/i.test(inner) ? '' : m))
+  .replace(/\s*[-–]\s*(?:shown in the footage|per listing)/gi, '').trim();
+const realSpec = (x) => (isUnknownSpec(x) ? '' : cleanSpec(x));
+const cleanText = (x) => String(x == null ? '' : x).replace(/\bnot verified\s*:?[^.\n]*/gi, '').replace(/\s{2,}/g, ' ').trim();
+const nvCell = (x) => `<span class="chip">${esc(String(x))}</span>`;
+const dRow = (k, x) => {
+  const val = cleanSpec(x);
+  return isUnknownSpec(val) ? '' : `<tr><td>${esc(k)}</td><td>${currentDetailVehicle ? partAnchor(currentDetailVehicle, k, val, 'chip') : nvCell(val)}</td></tr>`;
 };
-const dRow = (k, x) => `<tr><td>${esc(k)}</td><td>${nvCell(x)}</td></tr>`;
 function detailsBlock(d, v) {
-  if (!d) return `<div class="note"><b>Details file not available for this listing.</b> The complete vehicle file could not be loaded. Please contact the showroom for verified specifications.</div>`;
+  if (!d) return '';
   /* the dealer's own values (saved in the admin dashboard) win over the
    * generated defaults, field by field */
   const spec = Object.assign({}, d.spec || {}, (v && v.spec) || {});
@@ -1391,7 +1786,7 @@ function detailsBlock(d, v) {
   const asking = d.market.askingPrice
     ? `<span class="cur">${esc(d.market.currency)}</span>${Number(d.market.askingPrice).toLocaleString()}`
     : '<b>Price on request</b>';
-  const conf = { high: 'Strong', medium: 'Moderate', low: 'Weak', none: 'No verified figure' }[d.market.confidence] || d.market.confidence;
+  const conf = { high: 'Strong', medium: 'Moderate', low: 'Indicative' }[d.market.confidence] || '';
   return `
   ${d.mediaNotice ? `<div class="d-warn"><b>Attention - please read.</b> ${esc(d.mediaNotice)}</div>` : ''}
   <div class="d-meta">
@@ -1457,7 +1852,7 @@ function detailsBlock(d, v) {
     <div class="d-cols">
       <div>
         <h4>Confirmed in the footage</h4>
-        ${d.features.confirmed.length ? `<ul class="feat-cols">${d.features.confirmed.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : '<p class="d-muted">No interior detail could be confirmed from the supplied footage.</p>'}
+        ${d.features.confirmed.length ? `<ul class="feat-cols">${d.features.confirmed.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
         ${d.features.listing.length ? `<h4 style="margin-top:16px">Listing equipment</h4><ul class="feat-cols">${d.features.listing.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
       </div>
       <div>
@@ -1486,25 +1881,18 @@ function detailsBlock(d, v) {
     <h3><span class="d-num">6</span> Market value and our asking price</h3>
     <div class="d-price">
       <div class="d-ask"><span>Our asking price</span><b>${asking}</b><small>${d.market.askingPrice && d.market.pricePosition ? `Sits ${esc(d.market.pricePosition)} the published market band` : 'final figure confirmed in writing before any payment'}</small></div>
-      <div class="d-est"><span>Estimated market range</span><b>${esc(d.market.estimatedRange)}</b><small>${esc(d.market.bandLabel)} · Confidence: ${esc(conf)} · Source: ${esc(d.market.source)}</small></div>
+      ${d.market.estimatedRange && d.market.bandLabel && !/no verified/i.test(d.market.bandLabel)
+        ? `<div class="d-est"><span>Independent market range</span><b>${esc(d.market.estimatedRange)}</b><small>${esc(d.market.bandLabel)}${conf ? ' · ' + esc(conf) : ''}${d.market.source ? ' · Source: ' + esc(d.market.source) : ''}</small></div>` : ''}
     </div>
-    ${d.market.recommendedAskingPrice ? `<div class="d-rec"><span>Recommended asking price (our suggestion, pending your approval)</span><b>${esc(d.market.currency)} ${Number(d.market.recommendedAskingPrice).toLocaleString()}</b><small>${esc(d.market.recommendedNote)}</small></div>` : (d.market.recommendedNote ? `<p class="d-muted"><b>No recommended price can be given.</b> ${esc(d.market.recommendedNote)}</p>` : '')}
-    <p class="d-muted"><b>How this estimate was reached.</b> ${esc(d.market.basis)}</p>
-    <p class="d-muted">${esc(d.market.statement)} ${esc(d.market.note)}</p>
+    ${d.market.recommendedAskingPrice ? `<div class="d-rec"><span>Recommended asking price</span><b>${esc(d.market.currency)} ${Number(d.market.recommendedAskingPrice).toLocaleString()}</b></div>` : ''}
+    ${d.market.basis ? `<p class="d-muted"><b>Market source.</b> ${esc(d.market.basis)}</p>` : ''}
   </div>
 
   <div class="d-sec dv-customer">
     <h3><span class="d-num">7</span> Customer information</h3>
-    ${d.description ? `<p class="detail-desc">${esc(d.description)}</p>` : ''}
-    ${d.disclosures.length ? `<div class="d-disclose"><b>Known facts and disclosures</b><ul>${d.disclosures.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '<div class="d-disclose ok"><b>No adverse findings were identified in the footage review.</b> Items marked "Not verified" above still require physical inspection.</div>'}
-    <div class="d-cta">
-      <button class="btn btn-gold" data-enq="price">Request price &amp; full documentation</button>
-      <button class="btn btn-ghost" data-enq="inspection">Book an independent inspection</button>
-      <button class="btn btn-ghost" data-enq="testdrive">Request a viewing / test drive</button>
-    </div>
-  </div>
-
-  <p class="d-foot">${esc(d.verification.method)} ${d.verification.limitations.map((l) => esc(l)).join(' ')}</p>`;
+    ${cleanText(d.description) ? `<p class="detail-desc">${esc(cleanText(d.description))}</p>` : ''}
+    ${d.disclosures.length ? `<div class="d-disclose"><b>Known facts and disclosures</b><ul>${d.disclosures.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+  </div>`;
 }
 async function renderVehicleDetails(slug, v) {
   const box = $('#detailsBody');
@@ -1512,56 +1900,20 @@ async function renderVehicleDetails(slug, v) {
   const data = await loadDetails();
   const d = data.vehicles && data.vehicles[slug];
   box.innerHTML = detailsBlock(d, v);
-  $$('#detailsBody [data-enq]').forEach((b) => b.onclick = () => enquiryModal({ vehicleId: v.id, vehicleTitle: `${v.brand} ${v.model} ${v.year}`, type: b.dataset.enq }));
 }
 
-/* ---------------- vehicle reservation request ---------------- */
+/* ---------------- vehicle reservation request (new: uses purchase system) ---------------- */
 async function reserveModal(vehicle) {
   const v = vehicle;
-  const price = Number(v.price || 0);
-  modal(`<h2>Reserve this vehicle</h2>
-    <p style="color:var(--ink-dim)">Ask us to hold the <b>${esc(v.brand)} ${esc(v.model)} ${v.year}</b> for you. We will send the reservation agreement and the deposit instructions, and the vehicle stays available while we confirm.</p>
-    <div class="fgrid" style="margin-top:12px">
-      <div><label>Your name *</label><input id="rsName" type="text" autocomplete="name"></div>
-      <div><label>Email *</label><input id="rsEmail" type="email" autocomplete="email"></div>
-      <div><label>Phone</label><input id="rsPhone" type="tel" autocomplete="tel"></div>
-      <div><label>Deposit you can send</label><input id="rsDeposit" type="number" min="0" step="0.01" value="${price > 0 ? Math.round(price * 0.1) : ''}"></div>
-      <div class="full"><label>Anything we should know</label><textarea id="rsMsg" rows="2" style="width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:11px 12px;color:var(--ink);font-size:16px"></textarea></div>
-    </div>
-    <div id="rsTerms" style="margin-top:16px"></div>
-    <button class="btn btn-gold wide" id="rsGo" style="margin-top:14px">Request the reservation</button>
-    <div class="note" style="margin-top:14px"><b>One vehicle, one live reservation.</b> If someone else is already holding this car we will tell you straight away and you can join the next enquiry.</div>`, 'wide');
+  modal(`<h2>Reserve or buy this vehicle</h2>
+    <p style="color:var(--ink-dim)">Continue with this vehicle through our secure purchase flow.</p>
+    <div class="note" style="margin-top:14px"><b>One vehicle, one live purchase.</b> Your order is recorded and confirmed by our team.</div>
+    <div style="margin-top:14px"><button class="btn btn-gold wide" id="rsGo" ${!v.id ? 'disabled' : ''}>Continue</button></div>`, 'wide');
 
   $('#rsGo').onclick = async () => {
-    const name = $('#rsName').value.trim();
-    const email = $('#rsEmail').value.trim();
-    if (!name || !email) { toast('Please give your name and email address.', true); return; }
-    $('#rsGo').disabled = true;
-    $('#rsGo').textContent = 'Sending…';
-    try {
-      const r = await api('/api/reservations', {
-        method: 'POST',
-        body: {
-          vehicleId: v.id, name, email, phone: $('#rsPhone').value.trim(),
-          deposit: $('#rsDeposit').value, message: $('#rsMsg').value.trim(),
-        },
-      });
-      closeModal();
-      modal(`<h2>Reservation request received</h2>
-        <p style="color:var(--ink-dim)">Thank you. We have your request for the <b>${esc(v.brand)} ${esc(v.model)} ${v.year}</b>.</p>
-        <div style="border:1px solid var(--gold);border-radius:12px;padding:14px;margin:14px 0">
-          <div style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-faint)">Your reservation reference</div>
-          <div style="font-size:20px;font-weight:700;color:var(--gold2)">${esc(r.reference)}</div>
-          ${r.deposit ? `<div style="font-size:13.5px;color:var(--ink-dim);margin-top:6px">Deposit ${esc(r.currency)} ${Number(r.deposit).toLocaleString()}</div>` : ''}
-        </div>
-        <h4 style="margin:16px 0 8px;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--gold2)">Reservation terms</h4>
-        <ul class="feat-cols">${(r.terms || []).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
-        <p style="color:var(--ink-faint);font-size:13px;margin-top:14px">We will email the reservation agreement and the payment instructions for the deposit. You can check the status any time from your account page with your reference.</p>`);
-    } catch (err) {
-      toast(err.message, true);
-      $('#rsGo').disabled = false;
-      $('#rsGo').textContent = 'Request the reservation';
-    }
+    if (!state.user) { closeModal(); buyNowModal(v); return; }
+    closeModal();
+    await checkoutModal(v);
   };
 }
 
@@ -1570,8 +1922,8 @@ async function bankTransferModal(vehicle) {
   const v = vehicle;
   const price = Number(v.price || 0);
   const cur = v.currency || 'USD';
-  modal(`<h2>Pay by bank transfer</h2>
-    <p style="color:var(--ink-dim)">Pay for <b>${esc(v.brand)} ${esc(v.model)} ${v.year}</b> by transferring to one of our company bank accounts. You will receive a unique transaction reference and can upload your transfer receipt here.</p>
+  modal(`<h2>Payment details</h2>
+    <p style="color:var(--ink-dim)">Continue with <b>${esc(v.brand)} ${esc(v.model)} ${yearText(v)}</b>. Follow the instructions shown after you generate your reference.</p>
     <div id="btLookup" style="margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:12px 14px">
       <label style="font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:var(--ink-faint);display:block;margin-bottom:6px">Already sent a transfer? Check its status</label>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -1592,7 +1944,8 @@ async function bankTransferModal(vehicle) {
       <div id="btAccounts" style="margin-top:16px"></div>
     </div>
     <div id="btStep2" hidden></div>
-    <div class="note" style="margin-top:16px"><b>How it works.</b> We never confirm a payment automatically. Our accounts team checks the money in our bank account by hand and then confirms your order - usually within one working day. Keep your transaction reference for your records.</div>`, 'wide');
+    <div class="note" style="margin-top:16px"><b>How it works.</b> We never confirm a payment automatically. Our accounts team checks the money in our bank account by hand and then confirms your order - usually within one working day. Keep your transaction reference for your records.</div>
+    <div id="btCard" style="margin-top:16px" hidden></div>`, 'wide');
 
   const step1 = $('#btStep1'), step2 = $('#btStep2');
 
@@ -1608,7 +1961,7 @@ async function bankTransferModal(vehicle) {
       const r = await fetch('/api/payments/lookup?reference=' + encodeURIComponent(ref), { signal: ctrl.signal });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { out.innerHTML = `<span class="muted">${esc(j.error || 'We could not find that reference.')}</span>`; return; }
-      const tone = j.status === 'confirmed' ? 'var(--green)' : j.status === 'rejected' ? 'var(--red)' : 'var(--gold2)';
+      const tone = j.status === 'confirmed' ? 'var(--green)' : j.status === 'rejected' || j.status === 'failed' ? 'var(--red)' : 'var(--gold2)';
       out.innerHTML = `<div style="border:1px solid var(--line2);border-radius:10px;padding:12px">
         <div style="font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:var(--ink-faint)">Reference ${esc(j.reference)}</div>
         <div style="font-size:16px;font-weight:700;color:${tone};margin-top:4px">${esc(j.statusLabel)}</div>
@@ -1683,6 +2036,11 @@ async function bankTransferModal(vehicle) {
           <div style="font-size:21px;font-weight:700;color:var(--gold2);letter-spacing:1px">${esc(r.reference)}</div>
           <button type="button" class="btn btn-ghost sm" id="btCopyRef" style="margin-top:8px">Copy reference</button>
         </div>
+        <div style="border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:14px;background:var(--panel2)">
+          <div style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-faint);margin-bottom:4px">Status</div>
+          <div style="font-size:14px;font-weight:700;color:var(--gold2)">Awaiting Bank Transfer Verification</div>
+          <div style="font-size:12px;color:var(--ink-dim);margin-top:2px">Our accounts team checks the money in our bank account and confirms your order by hand. We never confirm payments automatically.</div>
+        </div>
         <h4 style="margin-top:18px;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--gold2)">Bank account</h4>
         <div style="font-size:14px;line-height:1.8">
           <div>Bank: <b>${esc(r.account.bankName)}</b>${r.account.branch ? ` · ${esc(r.account.branch)}` : ''}</div>
@@ -1715,7 +2073,7 @@ async function bankTransferModal(vehicle) {
           step2.innerHTML = `<div style="text-align:center;padding:18px 6px">
             <div style="font-size:40px">✅</div>
             <h3 style="margin:8px 0">Receipt received</h3>
-            <p style="color:var(--ink-dim)">Your reference <b>${esc(r.reference)}</b> is now <b>${esc(out.statusLabel || 'Payment Submitted')}</b>. Our accounts team will verify the transfer in our bank account and confirm your order by email.</p>
+            <p style="color:var(--ink-dim)">Your reference <b>${esc(r.reference)}</b> is now <b>${esc(out.statusLabel || 'Awaiting Bank Transfer Verification')}</b>. Our accounts team will verify the transfer in our bank account and confirm your order by email.</p>
             <p style="color:var(--ink-faint);font-size:13px">Amount to transfer: ${esc(r.currency)} ${Number(r.amount).toLocaleString()} · ${esc(r.account.bankName)}</p>
           </div>`;
         } catch (err) {
@@ -1728,19 +2086,360 @@ async function bankTransferModal(vehicle) {
   };
 }
 
+/* ---------------- buy now: direct vehicle purchase ---------------- */
+async function buyNowModal(vehicle) {
+  const v = vehicle;
+  if (!state.user) {
+    modal(`<h2>Sign in to buy</h2>
+      <p style="color:var(--ink-dim);margin-bottom:16px">Create a customer account or sign in to start your purchase of <b>${esc(v.brand)} ${esc(v.model)} ${yearText(v)}</b>.</p>
+      <div class="fgrid" style="margin-top:12px">
+        <div><label>Full name *</label><input id="bnName" type="text" autocomplete="name"></div>
+        <div><label>Email *</label><input id="bnEmail" type="email" autocomplete="email"></div>
+        <div><label>Password (min 8) *</label><input id="bnPw" type="password" autocomplete="new-password"></div>
+        <div><label>Phone</label><input id="bnPhone" type="tel" autocomplete="tel"></div>
+      </div>
+      <div style="margin-top:14px"><button class="btn btn-gold wide" id="bnGo">Create account &amp; continue</button></div>
+      <p class="muted" style="margin-top:10px">Already have an account? <a href="#" id="bnSignin" style="color:var(--gold2);text-decoration:underline">Sign in</a></p>`, 'wide');
+
+    $('#bnGo').onclick = async () => {
+      const name = $('#bnName').value.trim();
+      const email = $('#bnEmail').value.trim().toLowerCase();
+      const pw = $('#bnPw').value;
+      if (!name || !email || !pw) { toast('Please fill in all required fields.', true); return; }
+      if (pw.length < 8) { toast('Password must be at least 8 characters.', true); return; }
+      try {
+        const r = await api('/api/auth/register', { method: 'POST', body: { name, email, password: pw, phone: $('#bnPhone').value.trim() } });
+        const l = await api('/api/auth/login', { method: 'POST', body: { email, password: pw } });
+        if (l.token) { localStorage.setItem('dm_token', l.token); state.user = l.user; }
+        closeModal();
+        await checkoutModal(v);
+      } catch (e) {
+        /* if email exists, try login instead */
+        try {
+          const l = await api('/api/auth/login', { method: 'POST', body: { email, password: pw } });
+          if (l.token) { localStorage.setItem('dm_token', l.token); state.user = l.user; }
+          closeModal();
+          await checkoutModal(v);
+        } catch (e2) { toast(e2.message || 'Sign up failed. Please try again.', true); }
+      }
+    };
+    $('#bnSignin') && ($('#bnSignin').onclick = (e) => { e.preventDefault(); closeModal(); });
+    return;
+  }
+
+  await checkoutModal(v);
+}
+
+/* ---------------- checkout: the two payment methods ----------------
+   Only two payment methods are offered anywhere on the website:
+   1. Flutterwave — online card payments (when the website is configured for
+      it): the browser goes to Flutterwave's secure checkout page, and the
+      payment is confirmed through the Flutterwave API — we never mark an
+      order paid on the strength of the redirect alone.
+   2. Manual bank transfer — our verified company accounts. The customer
+      transfers and uploads a receipt; the status becomes "Awaiting Bank
+      Transfer Verification" and only our accounts team can mark it paid.
+*/
+async function checkoutModal(v) {
+  /* A buyer can open checkout directly from a detail page, where the home-page
+   * settings request may still be in flight. Load it before choosing which
+   * payment methods to show so the options never depend on timing. */
+  if (!state.settings || !Object.keys(state.settings).length) {
+    try { const h = await api('/api/home'); state.settings = (h && h.settings) || {}; } catch {}
+  }
+  const price = Number(v.price || 0);
+  const cur = v.currency || 'USD';
+  const flutterwaveOn = !!(state.settings && state.settings.payment_provider === 'flutterwave');
+
+  /* active accounts for this currency — the bank-transfer method is offered
+   * only when there is a real account to pay into */
+  let bankAccounts = [];
+  try {
+    const r = await fetch('/api/payment-methods/bank-accounts?currency=' + encodeURIComponent(cur));
+    const j = await r.json().catch(() => ({}));
+    bankAccounts = j.accounts || [];
+  } catch (e) { /* none available */ }
+
+  modal(`<h2>Buy ${esc(v.brand)} ${esc(v.model)} ${yearText(v)}</h2>
+    <div class="bn-vehicle" style="display:flex;gap:14px;align-items:center;margin-bottom:16px">
+      <div style="width:88px;height:66px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;overflow:hidden;flex:none">
+        ${v.cover ? `<img src="${esc(v.cover)}" style="width:100%;height:100%;object-fit:cover">` : `<div style="width:100%;height:100%;display:grid;place-items:center;color:var(--ink-faint);font-size:11px">No photo</div>`}
+      </div>
+      <div>
+        <div style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-faint)">Vehicle</div>
+        <div style="font-size:16px;font-weight:700">${esc(v.brand)} ${esc(v.model)} ${yearText(v)}</div>
+        <div style="font-size:13px;color:var(--ink-dim)">VIN: ${esc(v.vin || '—')}</div>
+      </div>
+    </div>
+
+    <div style="border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px;background:var(--panel2)">
+      <div style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-faint);margin-bottom:8px">Vehicle price</div>
+      <div style="font-size:24px;font-weight:800;letter-spacing:1px">${fmtMoney(price, cur)}</div>
+    </div>
+
+    <div class="pay-methods">
+      ${flutterwaveOn ? `<label class="pay-method pay-method-on" id="pmFlutterwave">
+        <span class="pm-dot">✓</span>
+        <div class="pm-body">
+          <b>Secure checkout</b>
+        </div>
+        <button class="btn btn-gold" id="pmFlutterwavePay">Pay ${fmtMoney(price, cur)} now</button>
+      </label>` : ''}
+      <label class="pay-method" id="pmBank">
+        <span class="pm-dot"></span>
+        <div class="pm-body">
+          <b>Transfer</b>
+        </div>
+        <button class="btn btn-ghost" id="pmBankPay">${bankAccounts.length ? 'Continue' : 'Details on request'}</button>
+      </label>
+    </div>`, 'wide');
+
+  /* online payment — when the website is configured for Flutterwave */
+  $('#pmFlutterwavePay') && ($('#pmFlutterwavePay').onclick = async () => {
+    const btn = $('#pmFlutterwavePay');
+    btn.disabled = true;
+    btn.textContent = 'Preparing payment…';
+    try {
+      const r = await api('/api/payments/online', {
+        method: 'POST',
+        body: {
+          vehicleId: v.id,
+          name: state.user ? String(state.user.name || '') : '',
+          email: state.user ? String(state.user.email || '') : '',
+          phone: state.user ? String(state.user.phone || '') : '',
+          currency: cur,
+          amount: price,
+        },
+      });
+      location.assign(r.redirectUrl);
+    } catch (e) {
+      toast(e.message || 'Could not start the payment.', true);
+      btn.disabled = false;
+      btn.textContent = 'Pay now';
+    }
+  });
+
+  /* manual bank transfer — accounts, reference, receipt upload, status */
+  $('#pmBankPay') && ($('#pmBankPay').onclick = () => { closeModal(); bankTransferModal(v); });
+}
+
+function renderOrderConfirmation(out, { reference, vehicle, amount, currency, confirmed }) {
+  out.innerHTML = `<div class="order-confirm">
+    <div class="oc-check">✓</div>
+    <h3>${confirmed ? 'Payment confirmed' : 'Order received'}</h3>
+    <p>${confirmed ? 'Thank you. Your payment has been verified and your purchase is recorded.' : 'Your order is recorded. We will confirm it as soon as the payment provider verifies the transaction.'}</p>
+    <div class="oc-line"><span>Order number</span><b>${esc(reference || '—')}</b></div>
+    <div class="oc-line"><span>Vehicle</span><b>${esc(vehicle || '—')}</b></div>
+    <div class="oc-line"><span>Amount</span><b>${fmtMoney(amount || 0, currency || 'USD')}</b></div>
+    <div class="oc-line"><span>Status</span><b>${confirmed ? 'Paid — verified' : 'Pending verification'}</b></div>
+    <p class="muted">Keep your order number. You can track this purchase in <a href="/account">My Account</a>. Our team will contact you about paperwork and delivery.</p>
+  </div>`;
+}
+
+/* =====================================================================
+   SECURE CHECKOUT — a real page, tied to the exact vehicle record.
+   No amount, vehicle or status is invented here: everything comes from
+   /api/vehicles/:slug and the price comes from the vehicle record itself.
+   ===================================================================== */
+async function viewCheckout(m) {
+  title('Secure Checkout — DM Motor Group');
+  const slug = String(m[1] || '');
+  let v;
+  try { v = await api('/api/vehicles/' + encodeURIComponent(slug)); }
+  catch (e) {
+    app.innerHTML = `<div class="wrap" style="padding:60px 0"><div class="err-card"><h2>We could not open checkout</h2><p>${esc(e.message || 'Vehicle not found')}</p><a class="btn btn-gold" href="/vehicles">Back to showroom</a></div></div>`;
+    return;
+  }
+  const price = Number(v.price || 0);
+  const cur = String(v.currency || 'USD');
+  const unavailable = v.status === 'sold' || v.status === 'reserved' || v.status === 'draft';
+  if (unavailable || !(price > 0) || !v.id) {
+    const reason = v.status === 'sold' ? 'This vehicle has been sold.' : v.status === 'reserved' ? 'This vehicle is reserved for another buyer.' : !(price > 0) ? 'The selling price has not been confirmed yet — our team will provide it before any payment is taken.' : 'This vehicle is not available for online purchase.';
+    app.innerHTML = `<div class="wrap" style="padding:60px 0"><div class="err-card">
+      <h2>Checkout unavailable</h2><p>${esc(reason)}</p>
+      <p class="muted">Vehicle: ${esc(v.brand)} ${esc(v.model)} ${esc(yearText(v))}</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">
+        <a class="btn btn-ghost" href="/vehicles/${esc(v.slug)}">Back to vehicle</a>
+        <a class="btn btn-gold" href="/contact">Contact the dealership</a>
+      </div></div></div>`;
+    return;
+  }
+  /* The app shell loads settings in the background; checkout must wait for
+   * the real configuration before deciding which payment methods exist. */
+  try { const home = await api('/api/home'); state.settings = (home && home.settings) || state.settings || {}; } catch {}
+  const flutterwaveOn = !!(state.settings && state.settings.payment_provider === 'flutterwave');
+  let bankAccounts = [];
+  try { bankAccounts = (await api('/api/payment-methods/bank-accounts?currency=' + encodeURIComponent(cur))).accounts || []; } catch { bankAccounts = []; }
+  const photos = (v.media || []).filter((x) => x.type === 'image').map((x) => x.thumbUrl || x.url).filter(Boolean);
+  const cover = v.coverFull || v.cover || photos[0] || '';
+  const videoUrl = v.mainVideo || ((v.media || []).find((m) => m.type === 'video') || {}).url || '';
+  const u = state.user || {};
+  const canPay = flutterwaveOn || bankAccounts.length > 0;
+
+  app.innerHTML = `
+  <div class="wrap-page checkout-page">
+    <a class="checkout-back" href="/vehicles/${esc(v.slug)}">← Back to vehicle</a>
+    <div class="checkout-head"><div><span class="crumb">SECURE PURCHASE</span><h1>Checkout</h1>
+      <p>Review the vehicle, add your contact and delivery details, then choose how you would like to pay.</p></div>
+      <div class="checkout-steps"><span class="on">1 Review</span><span>2 Details</span><span>3 Payment</span></div></div>
+
+    <div class="checkout-grid">
+      <div>
+        <section class="checkout-card">
+          <h2>Vehicle you are buying</h2>
+          <div class="co-vehicle">
+            <div class="co-photo">${cover ? `<img src="${esc(cover)}" alt="${esc(v.brand)} ${esc(v.model)}">` : '<span>No photo available</span>'}</div>
+            <div class="co-vehicle-info">
+              <span class="status ${esc(v.status)}">${v.status === 'published' ? 'Available now' : esc(v.status)}</span>
+              <h3>${esc(v.brand)} ${esc(v.model)} ${esc(yearText(v))}</h3>
+              <dl>
+                <div><dt>Make / model</dt><dd>${esc(v.brand)} ${esc(v.model)}</dd></div>
+                <div><dt>Year</dt><dd>${esc(yearText(v))}</dd></div>
+                <div><dt>VIN</dt><dd>${esc(v.vin || 'Not supplied')}</dd></div>
+                ${mileageText(v) ? `<div><dt>Mileage</dt><dd>${mileageText(v)}</dd></div>` : ''}
+                <div><dt>Location</dt><dd>${esc(v.location || 'Not supplied')}</dd></div>
+              </dl>
+            </div>
+          </div>
+          ${photos.length > 1 ? `<div class="co-thumbs">${photos.slice(0, 6).map((p) => `<img src="${esc(p)}" alt="">`).join('')}</div>` : ''}
+          ${videoUrl ? `<div class="co-video"><video controls playsinline preload="metadata" src="${esc(videoUrl)}"></video><p class="muted">Watch the original vehicle presentation before you pay.</p></div>` : ''}
+        </section>
+
+        <section class="checkout-card">
+          <h2>Your contact & delivery details</h2>
+          <form id="coForm"><div class="fgrid">
+            <div><label>Full name *</label><input name="name" id="coName" autocomplete="name" required value="${esc(u.name || '')}"></div>
+            <div><label>Email address *</label><input name="email" id="coEmail" type="email" autocomplete="email" required value="${esc(u.email || '')}"></div>
+            <div><label>Telephone</label><input name="phone" autocomplete="tel" value="${esc(u.phone || '')}"></div>
+            <div><label>Country</label><input name="country" autocomplete="country-name" placeholder="e.g. United Arab Emirates"></div>
+            <div><label>City</label><input name="city" autocomplete="address-level2"></div>
+            <div class="full"><label>Delivery address</label><input name="address" autocomplete="street-address" placeholder="Street, building, area"></div>
+            <div class="full"><label>Delivery notes (optional)</label><textarea name="deliveryNotes" rows="2" placeholder="Anything our team should know about delivery or collection"></textarea></div>
+          </div></form>
+        </section>
+
+        <section class="checkout-card">
+          <h2>Secure checkout</h2>
+          <div class="co-methods">
+            ${flutterwaveOn ? `<label class="co-method"><input type="radio" name="payMethod" value="flutterwave" checked><div><b>Continue securely</b></div></label>` : ''}
+            ${bankAccounts.length ? `<label class="co-method"><input type="radio" name="payMethod" value="bank" ${flutterwaveOn ? '' : 'checked'}><div><b>Transfer option</b></div></label>` : ''}
+          </div>
+          ${!canPay ? '<div class="note">Checkout is not available right now. Please <a href="/contact">contact the dealership</a> to complete this purchase.</div>' : ''}
+          <button class="btn btn-gold wide checkout-submit" id="coSubmit" ${canPay ? '' : 'disabled'}>${flutterwaveOn ? 'Continue to secure payment' : bankAccounts.length ? 'Continue' : 'Unavailable'}</button>
+        </section>
+      </div>
+
+      <aside class="checkout-card checkout-summary">
+        <h2>Order summary</h2>
+        <div class="co-line"><span>Vehicle price</span><b>${fmtMoney(price, cur)}</b></div>
+        <div class="co-line"><span>Processing fees</span><b>${fmtMoney(0, cur)}</b></div>
+        <div class="co-line total"><span>Total payable</span><b>${fmtMoney(price, cur)}</b></div>
+        <p class="muted">The price above is taken from the vehicle record. No extra amount is added by this website.</p>
+        <div id="coResult"></div>
+      </aside>
+    </div>
+  </div>`;
+
+  $('#coSubmit').onclick = async () => {
+    const form = $('#coForm');
+    if (!form.reportValidity()) return;
+    const fd = Object.fromEntries(new FormData(form));
+    const name = String(fd.name || '').trim(), email = String(fd.email || '').trim().toLowerCase();
+    if (!name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast('Please enter your name and a valid email address.', true); return; }
+    const method = (document.querySelector('input[name=payMethod]:checked') || {}).value || (flutterwaveOn ? 'flutterwave' : 'bank');
+    const btn = $('#coSubmit'); btn.disabled = true;
+    const out = $('#coResult');
+    out.innerHTML = '<div class="verdict">Creating your order…</div>';
+    const base = { vehicleId: v.id, slug: v.slug, name, email, phone: fd.phone || '', currency: cur, amount: price, address: fd.address || '', city: fd.city || '', country: fd.country || '', deliveryNotes: fd.deliveryNotes || '' };
+    try {
+      if (method === 'flutterwave') {
+        const r = await api('/api/payments/online', { method: 'POST', body: base });
+        out.innerHTML = r.alreadyPaid
+          ? `<div class="verdict ok">Order <b>${esc(r.reference)}</b> has already been paid and verified — no duplicate order was created.</div>`
+          : `<div class="verdict ok">Order <b>${esc(r.reference)}</b> created for ${esc(r.vehicle ? `${r.vehicle.brand} ${r.vehicle.model} ${r.vehicle.year}` : `${v.brand} ${v.model} ${yearText(v)}`)} — ${fmtMoney(r.amount, r.currency)}. Opening secure card checkout…</div>`;
+        sessionStorage.setItem('dm_checkout_reference', r.reference);
+        if (!r.alreadyPaid && r.redirectUrl) location.assign(r.redirectUrl);
+      } else {
+        const accountId = bankAccounts[0] && bankAccounts[0].id;
+        if (!accountId) throw new Error('No active bank account is available for this currency.');
+        const r = await api('/api/payments', { method: 'POST', body: { ...base, accountId } });
+        out.innerHTML = `<div class="verdict ok"><b>Order ${esc(r.reference)} created.</b><br>Transfer ${fmtMoney(r.amount, r.currency)} to ${esc(r.account.bankName)} · ${esc(r.account.accountName)} · ${esc(r.account.accountNumber)}<br>Status: Awaiting Bank Transfer Verification. Our team confirms after checking the funds.</div>`;
+        btn.disabled = false;
+      }
+    } catch (e) {
+      out.innerHTML = `<div class="verdict bad">${esc(e.message || 'Could not start the order.')}</div>`;
+      toast(e.message || 'Could not start the order.', true);
+      btn.disabled = false;
+    }
+  };
+
+  /* Returning from Flutterwave: verify on the server, never trust the redirect. */
+  const ref = new URLSearchParams(location.search).get('dm_paid');
+  if (ref) {
+    const out = $('#coResult');
+    out.innerHTML = '<div class="verdict">Verifying your payment with the payment provider…</div>';
+    try {
+      const r = await api('/api/payments/flutterwave/verify', { method: 'POST', body: { reference: ref } });
+      const ok = r.status === 'confirmed';
+      if (ok) renderOrderConfirmation(out, { reference: ref, vehicle: `${v.brand} ${v.model} ${yearText(v)}`, amount: r.amount || price, currency: r.currency || cur, confirmed: true });
+      else out.innerHTML = `<div class="verdict">Order <b>${esc(ref)}</b> is still being processed. We will confirm it once the payment provider verifies the transaction.</div>`;
+    } catch (e) { out.innerHTML = `<div class="verdict bad">${esc(e.message || 'Verification failed')}</div>`; }
+  }
+}
+
 async function viewVehicle(m) {
   return (async () => {
-    const v = await api(`/api/vehicles/${m[1]}`);
-    title(`${v.brand} ${v.model} ${v.year} — DM Motor Group`);
-    metaDesc(v.description ? v.description.slice(0, 180) : `View the ${v.brand} ${v.model} ${v.year} at DM Motor Group.`);
+    const [v, all] = await Promise.all([api(`/api/vehicles/${m[1]}`), fetchAllVehicles()]);
+    currentDetailVehicle = v; /* lets specification rows generate Wikipedia links */
+    currentWiki = new Map();
+    const wikiReady = prepareWikiLinks(v);
+    const others = all.filter((x) => x.id !== v.id && x.slug !== v.slug);
+    const score = (x) => {
+      let s = 0;
+      if (String(x.brand).toLowerCase() === String(v.brand).toLowerCase()) s += 5;
+      if (String(x.model).toLowerCase() === String(v.model).toLowerCase()) s += 3;
+      if (String(x.bodyType || '').toLowerCase() === String(v.bodyType || '').toLowerCase() && v.bodyType) s += 2;
+      if (String(x.category || '').toLowerCase() === String(v.category || '').toLowerCase()) s += 1;
+      const a = Number(x.price || 0), b = Number(v.price || 0);
+      if (a > 0 && b > 0 && Math.abs(a - b) / Math.max(b, 1) < 0.35) s += 3;
+      return s;
+    };
+    const similarCars = others.filter((x) => score(x) >= 3).sort((a, b) => score(b) - score(a)).slice(0, 8);
+    const similarIds = new Set(similarCars.map((x) => x.id));
+    const moreCars = others.filter((x) => !similarIds.has(x.id)).sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))).slice(0, 12);
+
+    /* return from the online payment — Flutterwave redirects back with ?dm_paid=<reference> */
+    const dmPaidRef = new URLSearchParams(location.search).get('dm_paid');
+    if (dmPaidRef) {
+      (async () => {
+        try {
+          const r = await api('/api/payments/flutterwave/verify', { method: 'POST', body: { reference: dmPaidRef } });
+          const confirmed = r.status === 'confirmed';
+          const pending = !confirmed && r.status === 'pending';
+          modal(`<h2>Purchase received ✓</h2>
+            <p style="color:var(--ink-dim)">Thank you. Your purchase of <b>${esc(v.brand)} ${esc(v.model)} ${yearText(v)}</b> is being recorded.</p>
+            <div style="border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0;background:var(--panel2)">
+              <div style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-faint)">Reference</div>
+              <div style="font-size:20px;font-weight:700;color:${confirmed ? 'var(--green)' : 'var(--gold2)'};letter-spacing:1px">${esc(dmPaidRef)}</div>
+              <div style="font-size:13px;color:var(--ink-dim);margin-top:6px">Status: <b>${confirmed ? 'Paid' : (pending ? 'Still completing — check again in a moment' : esc(r.status || 'Pending'))}</b></div>
+            </div>
+            <p class="muted" style="margin-top:14px">You can track your order in <b>My Vehicle Purchases</b> on your account page.</p>
+            <button class="btn btn-gold wide" onclick="closeModal()">Go to my purchases</button>`, 'wide');
+        } catch (e) {
+          toast(e.message || 'Could not confirm the payment.', true);
+        }
+      })();
+    }
+    title(`${v.brand} ${v.model} ${yearText(v)} — DM Motor Group`);
+    metaDesc(cleanText(v.description) ? cleanText(v.description).slice(0, 180) : `View the ${v.brand} ${v.model} ${yearText(v)} at DM Motor Group.`);
     const videos = (v.media || []).filter((x) => x.type === 'video');
     const inCmp = cmpList().some((x) => x.slug === v.slug);
-    const avail = v.status === 'published' ? ['Available now', ''] : v.status === 'reserved' ? ['Reserved — deposit under agreement', 'r'] : ['Sold — archived listing', 's'];
+    const avail = v.status === 'published' ? ['Available now', ''] : v.status === 'reserved' ? ['Reserved — deposit under agreement', 'r'] : v.status === 'draft' ? ['Preview — details being verified', ''] : ['Sold — archived listing', 's'];
     app.innerHTML = `
-    <div class="crumb"><a href="/">Home</a> → <a href="/vehicles">Showroom</a> → ${esc(v.brand)} ${esc(v.model)} ${v.year}</div>
+    <div class="crumb"><a href="/">Home</a> → <a href="/vehicles">Showroom</a> → ${esc(v.brand)} ${esc(v.model)} ${yearText(v)}</div>
     <div class="detail-top">
       <div class="videoshow" id="videoshow">
-        <div class="videoMain" id="videoMain">${videos.length ? '' : `<div class="vid-none">${VIDEO_UNAVAILABLE}</div>`}</div>
+        <div class="videoMain" id="videoMain">${videos.length ? '' : `<div class="vid-none vid-poster"${(v.coverFull || v.cover) ? ` style="background-image:url('${esc(v.coverFull || v.cover)}')"` : ''}>${(v.coverFull || v.cover) ? '<span class="vid-none-tag">Video unavailable · view photos below</span>' : VIDEO_UNAVAILABLE}</div>`}</div>
         ${videos.length > 1 ? `<div class="videoList" id="videoList">${videos.map((x, i) => `<button class="vchip${i === 0 ? ' on' : ''}" data-vi="${i}">▶ Video ${i + 1}${x.caption ? ' · ' + esc(x.caption) : ''}</button>`).join('')}</div>` : ''}
       </div>
       <div class="detail-info">
@@ -1749,37 +2448,42 @@ async function viewVehicle(m) {
           ${v.isFeatured ? '<span class="flag gold">★ Featured</span>' : ''}
           ${v.inspectionStatus !== 'none' ? `<span class="badge-verified">${esc(v.inspectionStatus === 'third_party_inspected' ? 'Third-party inspected' : 'Dealership inspected')}</span>` : ''}
         </div>
-        <h1>${esc(v.brand)} ${esc(v.model)} <span style="color:var(--ink-faint)">${v.year}</span></h1>
+        <h1>${esc(v.brand)} ${esc(v.model)} <span style="color:var(--ink-faint)">${yearText(v)}</span></h1>
         <div class="price-line">
           <span class="price">${Number(v.price) > 0 ? `<span class="cur">${esc(v.currency)}</span>${Number(v.price).toLocaleString()}` : 'Price on request'}</span>
           <span style="color:var(--ink-faint);font-size:13px">Transparent pricing · the final drive-away figure is confirmed in writing before any payment.</span>
         </div>
         <div class="cta-stack">
           ${v.status !== 'sold' ? `
-            <button class="btn btn-gold wide" id="btnEnqMain">Request information & price</button>
+            <button class="btn btn-gold wide buy-now-btn" id="btnBuyNow" ${Number(v.price) > 0 && v.status !== 'reserved' ? '' : 'disabled'}>${Number(v.price) <= 0 ? 'Price on request — contact us' : v.status === 'reserved' ? 'Reserved — not available' : `Buy now · ${fmtMoney(Number(v.price), v.currency || 'USD')}`}</button>
+            ${Number(v.price) <= 0 ? '<p class="note" style="text-align:center">Selling price not confirmed yet — our team will provide it before any payment is taken.</p>' : ''}
+            <div class="research-section">
+              <h2 class="research-heading">${esc(researchHeading(v))}</h2>
+              <div class="research-card-grid" id="researchRow">
+                ${researchCard('wiki', null, '', true)}
+                ${researchCard('google', googleResearchUrl(v, ''))}
+              </div>
+            </div>
+            <button class="btn btn-ghost wide" id="btnEnqMain">Request information & price</button>
             <button class="btn btn-gold wide" id="btnChatVehicle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;flex:none"><path d="M4 5.5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 13h5"/></svg> Message DM Motor Group about this vehicle</button>
             <div class="cta-2">
-              <button class="btn btn-ghost" data-enq="inspection">Book an inspection</button>
-              <button class="btn btn-ghost" data-enq="testdrive">Request a viewing / test drive</button>
-              <button class="btn btn-ghost" data-enq="purchase">Submit a purchase enquiry</button>
-              <button class="btn btn-ghost" data-enq="delivery">Request delivery information</button>
-              <button class="btn btn-ghost" id="btnPayBank">🏦 Pay by bank transfer</button>
+              <button class="btn btn-ghost" id="btnDelivery">Request delivery information</button>
               <button class="btn btn-ghost" id="btnReserve">Reserve this vehicle</button>
-            </div>` : `
-            <div class="note"><b>This vehicle has been sold.</b> Archived listings stay on the site for transparency of our sales history. Ask us about similar stock${v.similar.length ? ' — see the selection below' : ''}.</div>
-            <a class="btn btn-gold wide" href="/contact">Contact the dealership</a>`}
-          <div class="cta-2">
-            <button class="btn btn-ghost" id="btnFavD">${state.favourites.has(v.id) ? '♥ Saved to favourites' : '♡ Save to favourites'}</button>
-            <button class="btn btn-ghost" id="btnCmpD">${inCmp ? '✓ In comparison' : '⇄ Compare this vehicle'}</button>
-            <button class="btn btn-ghost" id="btnShare">↗ Share vehicle</button>
-            <button class="btn btn-ghost" data-enq="pictures">Request more photos & videos</button>
-          </div>
+            </div>
+            <div class="cta-2">
+              <button class="btn btn-ghost" id="btnFavD">${state.favourites.has(v.id) ? '♥ Saved to favourites' : '♡ Save to favourites'}</button>
+              <button class="btn btn-ghost" id="btnCmpD">${inCmp ? '✓ In comparison' : '⇄ Compare this vehicle'}</button>
+              <button class="btn btn-ghost" id="btnShare">↗ Share vehicle</button>
+            </div>
+            ${v.status === 'draft' ? `<p class="note" style="margin-top:10px;text-align:center">Preview listing — specifications are still being verified. Contact our team for confirmed details.</p>` : v.status !== 'reserved' ? `<p class="note" style="margin-top:10px;text-align:center">Available for purchase. Contact our team if we have any questions about this vehicle.</p>` : ''}` : `
+            <div class="note" style="text-align:center"><b>This vehicle has been sold.</b><br>We keep sold listings on the site for transparency of our sales history.</div>
+            <a class="btn btn-gold wide" href="/contact" style="margin-top:12px">Contact the dealership</a>`}
         </div>
         <div class="keyfacts">
-          <div><span><i class="kfi" aria-hidden="true">${KFI.year}</i>Year</span><b>${v.year}</b></div><div><span><i class="kfi" aria-hidden="true">${KFI.mileage}</i>Mileage</span><b>${fmtKm(v.mileage)}</b></div>
-          <div><span><i class="kfi" aria-hidden="true">${KFI.engine}</i>Engine</span><b>${esc(v.engine || '—')}</b></div><div><span><i class="kfi" aria-hidden="true">${KFI.trans}</i>Transmission</span><b>${esc(v.transmission || '—')}</b></div>
-          <div><span><i class="kfi" aria-hidden="true">${KFI.fuel}</i>Fuel</span><b>${esc(v.fuel || '—')}</b></div><div><span><i class="kfi" aria-hidden="true">${KFI.body}</i>Body</span><b>${esc(v.bodyType || '—')}</b></div>
-          <div><span><i class="kfi" aria-hidden="true">${KFI.cond}</i>Condition</span><b>${esc(v.condition || '—')}</b></div><div><span><i class="kfi" aria-hidden="true">${KFI.loc}</i>Location</span><b>${esc(v.location || '—')}</b></div>
+          ${yearText(v) ? `<div><span><i class="kfi" aria-hidden="true">${KFI.year}</i>Year</span><b>${yearText(v)}</b></div>` : ''}${mileageText(v) ? `<div><span><i class="kfi" aria-hidden="true">${KFI.mileage}</i>Mileage</span><b>${mileageText(v)}</b></div>` : ''}
+          ${[['engine', KFI.engine, 'Engine', v.engine], ['transmission', KFI.trans, 'Transmission', v.transmission], ['fuel', KFI.fuel, 'Fuel', v.fuel], ['bodyType', KFI.body, 'Body', v.bodyType], ['condition', KFI.cond, 'Condition', v.condition], ['location', KFI.loc, 'Location', v.location]]
+            .filter(([, , , val]) => realSpec(val))
+            .map(([, icon, label, val]) => `<div><span><i class="kfi" aria-hidden="true">${icon}</i>${label}</span><b>${esc(realSpec(val))}</b></div>`).join('')}
         </div>
       </div>
     </div>
@@ -1789,13 +2493,13 @@ async function viewVehicle(m) {
         <div><table class="spec-table">${
           [
             ['Manufacturer', v.brand], ['Model', v.model], ['Year', v.year], ['Selling price', priceText(v.price, v.currency)],
-            ['Mileage', fmtKm(v.mileage)], ['Engine', v.engine], ['Transmission', v.transmission], ['Fuel type', v.fuel],
+            ['Mileage', mileageText(v)], ['Engine', v.engine], ['Transmission', v.transmission], ['Fuel type', v.fuel],
             ['Body type', v.bodyType], ['Exterior colour', v.exteriorColor], ['Interior colour', v.interiorColor],
             ['VIN', v.vin], ['Condition', v.condition], ['Registration', v.registration], ['Location', v.location],
-          ].filter(([, x]) => x != null && x !== '').map(([k, x]) => `<tr><td>${k}</td><td>${esc(x)}</td></tr>`).join('')
+          ].map(([k, x]) => [k, realSpec(x)]).filter(([, x]) => x !== '').map(([k, x]) => `<tr><td>${esc(k)}</td><td>${partAnchor(v, k, x)}</td></tr>`).join('')
         }</table></div>
         <div>
-          ${v.vin ? `<div class="note" style="margin-top:0"><b>VIN ${esc(v.vin)}</b> <button class="btn btn-ghost sm" id="copyVin" style="border:0;padding:2px 8px">copy</button><br>Copy the VIN and check it with any official history provider — our documentation matches it.</div>` : ''}
+          ${realSpec(v.vin) ? `<div class="note" style="margin-top:0"><b>VIN ${esc(realSpec(v.vin))}</b> <button class="btn btn-ghost sm" id="copyVin" style="border:0;padding:2px 8px">copy</button><br>Copy the VIN and check it with any official history provider — our documentation matches it.</div>` : ''}
           <table class="spec-table">
             <tr><td>Ownership</td><td>${esc(v.ownershipInfo || 'Available on request')}</td></tr>
             <tr><td>Inspection</td><td>${esc(v.inspectionStatus === 'none' ? 'Report available on request' : (v.inspectionStatus === 'third_party_inspected' ? 'Third-party inspected' : 'Dealership 150-point inspected'))}</td></tr>
@@ -1805,28 +2509,36 @@ async function viewVehicle(m) {
       </div>
     </section>
 
+    <section class="section sec-parts">${dBanner('search', 'Explore the components', 'Vehicle parts gallery', 'tap any component for details and research')}
+      <p class="muted" style="margin:-4px 0 16px">Explore the components of this <b>${esc(v.brand)} ${esc(v.model)} ${esc(yearText(v))}</b>. Photographs marked <b>This vehicle</b> are frames from its own walkaround video; photographs marked <b>Reference</b> are component images from Wikipedia.</p>
+      <div id="partsGallery" class="parts-gallery"><div class="parts-loading">Preparing the component gallery…</div></div>
+      <p class="muted" style="margin-top:12px">Tap a component for details and research links. Research opens in a new tab — this page stays open so you can return to Buy Now.</p>
+    </section>
+
     <section class="section sec-details" id="vehicleDetails">${dBanner('file', 'Verification file', 'Complete vehicle details', 'every specification, what is verified and what is not')}
       <div id="detailsBody"><div class="note">Loading the complete vehicle file…</div></div>
     </section>
 
     <section class="section sec-desc">${dBanner('quote', 'The dealership\u2019s word', 'Vehicle description')}
-      <div class="desc-card"><p class="detail-desc">${esc(v.description)}</p></div>
-      <div class="note"><b>Information notice.</b> Specifications, history and pricing are supplied by DM Motor Group and kept in our registration files. Verified information (VIN checks, third-party inspection) is labelled as verified above; all other figures come from the dealership record.</div>
+      <div class="desc-card"><p class="detail-desc">${esc(cleanText(v.description))}</p></div>
+      <div class="note">Specifications and history shown here come from this vehicle's registration file and dealership record.</div>
     </section>
 
     ${v.features?.length || v.safetyFeatures?.length ? `
     <section class="section sec-equip">${dBanner('shield', 'Comfort & protection', 'Equipment', 'features & safety')}
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:34px" class="spec-2col">
-        <div><h4 style="font-family:var(--sans);font-size:13px;letter-spacing:1px;text-transform:uppercase;color:var(--gold2);margin-bottom:10px">Comfort & features</h4><ul class="feat-cols">${v.features.map((f) => `<li>${esc(f)}</li>`).join('') || ''}</ul></div>
-        <div><h4 style="font-family:var(--sans);font-size:13px;letter-spacing:1px;text-transform:uppercase;color:var(--gold2);margin-bottom:10px">Safety features</h4><ul class="feat-cols">${v.safetyFeatures.map((f) => `<li>${esc(f)}</li>`).join('') || ''}</ul></div>
+        <div><h4 style="font-family:var(--sans);font-size:13px;letter-spacing:1px;text-transform:uppercase;color:var(--gold2);margin-bottom:10px">Comfort & features</h4><ul class="feat-cols">${v.features.map((f) => `<li>${partAnchor(v, 'feature:' + f, f)}</li>`).join('') || ''}</ul></div>
+        <div><h4 style="font-family:var(--sans);font-size:13px;letter-spacing:1px;text-transform:uppercase;color:var(--gold2);margin-bottom:10px">Safety features</h4><ul class="feat-cols">${v.safetyFeatures.map((f) => `<li>${partAnchor(v, 'feature:' + f, f)}</li>`).join('') || ''}</ul></div>
       </div>
     </section>` : ''}
 
-    ${v.similar?.length ? `<section class="section sec-similar">${dBanner('wheel', 'Continue exploring', 'Similar vehicles you may like', '', '/vehicles?category=' + v.category)}
-      <div class="grid">${v.similar.map((x) => vCard(x)).join('')}</div></section>` : ''}`;
+    <section class="section sec-similar">${dBanner('wheel', 'Continue exploring', 'Similar Cars You May Like', '', '/vehicles')}
+      <div class="grid">${similarCars.map((x) => vCard(x)).join('') || '<div class="empty" style="grid-column:1/-1"><b>No close matches right now</b>Browse the full inventory below for more cars.</div>'}</div></section>
+    <section class="section">${dBanner('wheel', 'Keep discovering', 'More Cars You May Like', '', '/vehicles')}
+      <div class="grid">${moreCars.map((x) => vCard(x)).join('') || '<div class="empty" style="grid-column:1/-1"><b>No other vehicles available</b>You have seen the whole inventory.</div>'}</div></section>`;
 
     /* video playlist: the vehicle's videos are the only media on this page */
-    cacheVehicles(v.similar || []);
+    cacheVehicles([...similarCars, ...moreCars]);
     const mountVideo = (i) => {
       const vid = videos[i];
       if (!vid) return;
@@ -1847,27 +2559,38 @@ async function viewVehicle(m) {
     if (videos.length) mountVideo(0);
     /* decorative frames from THIS vehicle's own video — runs in the background
      * after render; on any failure the CSS banners simply stay as they are */
-    if (videos.length && videos[0] && videos[0].url) decorateVehicleWithFrames(v.id, videos[0].url, v.frames);
+    window.__dmDecoratePromise = (videos.length && videos[0] && videos[0].url)
+      ? decorateVehicleWithFrames(v.id, videos[0].url, v.frames) : Promise.resolve();
     const vlist = $('#videoList');
     if (vlist) vlist.onclick = (e) => { const b = e.target.closest('.vchip'); if (b) mountVideo(+b.dataset.vi); };
     bindCards(app);
     renderVehicleDetails(v.slug, v);
     /* CTAs */
-    $$('#app [data-enq]').forEach((b) => b.onclick = () => enquiryModal({ vehicleId: v.id, vehicleTitle: `${v.brand} ${v.model} ${v.year}`, type: b.dataset.enq }));
-    $('#btnEnqMain') && ($('#btnEnqMain').onclick = () => enquiryModal({ vehicleId: v.id, vehicleTitle: `${v.brand} ${v.model} ${v.year}`, type: 'question' }));
-    $('#btnPayBank') && ($('#btnPayBank').onclick = () => bankTransferModal(v));
-    $('#btnReserve') && ($('#btnReserve').onclick = () => reserveModal(v));
+    $('#btnEnqMain') && ($('#btnEnqMain').onclick = () => enquiryModal({ vehicleId: v.id, vehicleTitle: `${v.brand} ${v.model} ${yearText(v)}`, type: 'question' }));
     $('#btnChatVehicle') && ($('#btnChatVehicle').onclick = () => openVehicleChat(v));
+    $('#btnDelivery') && ($('#btnDelivery').onclick = () => enquiryModal({ vehicleId: v.id, vehicleTitle: `${v.brand} ${v.model} ${yearText(v)}`, type: 'delivery' }));
+    $('#btnBuyNow') && ($('#btnBuyNow').onclick = () => route('/checkout/' + encodeURIComponent(v.slug)));
+    $('#btnReserve') && ($('#btnReserve').onclick = () => reserveModal(v));
     $('#btnFavD').onclick = async () => { await toggleFav(v); $('#btnFavD').textContent = state.favourites.has(v.id) ? '♥ Saved to favourites' : '♡ Save to favourites'; };
-    $('#btnCmpD').onclick = (e) => { const add = cmpToggle({ slug: v.slug, title: `${v.brand} ${v.model} ${v.year}`, cover: v.cover }, e); $('#btnCmpD').textContent = cmpList().some((x) => x.slug === v.slug) ? '✓ In comparison' : '⇄ Compare this vehicle'; };
+    $('#btnCmpD').onclick = (e) => { cmpToggle({ slug: v.slug, title: `${v.brand} ${v.model} ${yearText(v)}`, cover: v.cover }, e); $('#btnCmpD').textContent = cmpList().some((x) => x.slug === v.slug) ? '✓ In comparison' : '⇄ Compare this vehicle'; };
     $('#btnShare').onclick = async () => {
-      const url = location.origin + '/vehicles/' + v.slug, text = `${v.brand} ${v.model} ${v.year} — ${priceText(v.price, v.currency)} at DM Motor Group`;
+      const url = location.origin + '/vehicles/' + v.slug, text = `${v.brand} ${v.model} ${yearText(v)} — ${priceText(v.price, v.currency)} at DM Motor Group`;
       try { if (navigator.share) await navigator.share({ title: text, text, url }); else { await navigator.clipboard.writeText(url); toast('Link copied — share it anywhere.'); } } catch {}
     };
     $('#copyVin') && ($('#copyVin').onclick = async () => { await navigator.clipboard.writeText(v.vin); toast('VIN copied.'); });
     $$('.spec-2col').forEach((el) => {
       if (window.innerWidth < 760) { el.style.gridTemplateColumns = '1fr'; el.style.gap = '18px'; }
     });
+    /* the visual component gallery is built after every CTA is bound, so Buy Now
+     * and checkout stay usable even while article data and video frames resolve */
+    await Promise.race([wikiReady, new Promise((r) => setTimeout(r, 6000))]).catch(() => {});
+    const rr = $('#researchRow');
+    if (rr) {
+      const article = currentWiki.get('vehicle') || {};
+      rr.innerHTML = researchCard('wiki', article.url || '', article.title, false)
+        + researchCard('google', googleResearchUrl(v, ''));
+    }
+    await loadPartsGallery(v, videos[0] && videos[0].url);
   })();
 }
 function cacheMediaGalleries(all) {
@@ -1879,26 +2602,46 @@ function metaDesc(d) { $$('meta[name=description]').forEach((m) => (m.content = 
 /* ============================================================ VIDEOS PAGE */
 async function viewVideos() {
   title('Video Showroom — Full-length vehicle presentations | DM Motor Group');
-  const res = await api('/api/videos?per=18');
-  cacheVehiclesFromVideos(res.items);
+  /* Load every published video, not just one small numbered page. The API caps
+   * a single request at 50 rows, so walk the remaining pages when needed. */
+  /* Show every film in the collection, not only available stock. */
+  const first = await api('/api/videos?per=50&scope=collection');
+  const items = (first.items || []).slice();
+  for (let p = 2; p <= (first.pages || 1); p++) {
+    try { const r = await api(`/api/videos?per=50&scope=collection&page=${p}`); items.push(...(r.items || [])); } catch { /* keep what loaded */ }
+  }
+  cacheVehiclesFromVideos(items);
+  const STEP = 12;
+  let shown = Math.min(STEP, items.length);
   app.innerHTML = `
   <div class="page-head"><div>
     <span class="crumb"><a href="/">Home</a> → Videos</span>
     <h1>Video presentations</h1>
     <p style="color:var(--ink-dim);max-width:70ch">Every film here is the complete, original presentation as recorded by our team — never split into short clips and never cropped to hide part of the vehicle. Press play to watch in full with sound, and use ⛶ for full-screen. Portrait and landscape recordings supported.</p>
   </div></div>
-  <div class="vidpage-grid">${res.items.map(videoCard).join('') || '<div class="empty" style="grid-column:1/-1"><b>No videos published yet</b>Videos uploaded through the admin dashboard appear here and on vehicle pages automatically.</div>'}</div>
-  <div class="pager" style="margin-top:26px">${res.pages > 1 ? Array.from({ length: res.pages }, (_, i) => `<button ${i + 1 === res.page ? 'class="on"' : ''} data-p="${i + 1}">${i + 1}</button>`).join('') : ''}</div>`;
-  const grid = $('.vidpage-grid');
-  $$('#app .pager button').forEach((b) => b.onclick = async () => {
-    const r = await api(`/api/videos?per=18&page=${b.dataset.p}`);
-    cacheVehiclesFromVideos(r.items);
-    grid.innerHTML = r.items.map(videoCard).join('');
-    bindVidCards(grid); /* fresh cards need their click handlers re-attached */
-    watchPreviews(grid);
-    window.scrollTo({ top: 0 });
-  });
+  <div class="vid-count" id="vidCount">Showing ${shown} of ${items.length} video${items.length === 1 ? '' : 's'}</div>
+  <div class="vidpage-grid" id="vidGrid">${items.slice(0, shown).map(videoCard).join('') || '<div class="empty" style="grid-column:1/-1"><b>No videos published yet</b>Videos uploaded through the admin dashboard appear here and on vehicle pages automatically.</div>'}</div>
+  ${shown < items.length ? `<div class="vid-more" id="vidSentinel"><button class="btn btn-ghost wide" id="vidMore">Load more videos ↓</button></div>` : ''}`;
+  const grid = $('#vidGrid');
   bindVidCards(grid);
+  const reveal = () => {
+    const next = Math.min(shown + STEP, items.length);
+    if (next <= shown) return;
+    grid.insertAdjacentHTML('beforeend', items.slice(shown, next).map(videoCard).join(''));
+    shown = next;
+    bindVidCards(grid);   /* fresh cards need their click handlers re-attached */
+    watchPreviews(grid);
+    const label = $('#vidCount');
+    if (label) label.textContent = `Showing ${shown} of ${items.length} videos`;
+    if (shown >= items.length) { const s = $('#vidSentinel'); if (s) s.remove(); }
+  };
+  const more = $('#vidMore');
+  if (more) more.onclick = reveal;
+  const sentinel = $('#vidSentinel');
+  if (sentinel && 'IntersectionObserver' in window) {
+    const io = new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) reveal(); }, { rootMargin: '300px' });
+    io.observe(sentinel);
+  }
 }
 
 /* ============================================================ COMPARE */
@@ -1919,11 +2662,11 @@ function cmpTable(vs) {
   const row = (label, get, cls = '') => `<tr><th>${label}</th>${vs.map((v) => `<td class="${cls}">${get(v)}</td>`).join('')}</tr>`;
   const has = (v, f) => v.features?.includes(f) ? '<span class="feat-check">✓</span>' : '<span class="feat-none">—</span>';
   return `<div class="cmp-table-wrap"><table class="cmp">
-    <thead><tr><th></th>${vs.map((v) => `<th><div class="cmp-hero"><span class="cmp-tile">${esc(v.brand + ' ' + v.model)}</span><b><a href="/vehicles/${esc(v.slug)}" style="color:var(--gold2)">${esc(v.brand)} ${esc(v.model)}</a></b><span style="color:var(--ink-faint);font-size:13px">${v.year} · ${esc(v.bodyType || '')}</span><button class="btn btn-ghost sm rm-cmp" data-slug="${esc(v.slug)}">Remove</button></div></th>`).join('')}</tr></thead>
+    <thead><tr><th></th>${vs.map((v) => `<th><div class="cmp-hero"><span class="cmp-tile">${esc(v.brand + ' ' + v.model)}</span><b><a href="/vehicles/${esc(v.slug)}" style="color:var(--gold2)">${esc(v.brand)} ${esc(v.model)}</a></b><span style="color:var(--ink-faint);font-size:13px">${yearText(v)} · ${esc(v.bodyType || '')}</span><button class="btn btn-ghost sm rm-cmp" data-slug="${esc(v.slug)}">Remove</button></div></th>`).join('')}</tr></thead>
     <tbody>
       ${row('Selling price', (v) => `<b class="price">${priceText(v.price, v.currency)}</b>`)}
       ${row('Year', (v) => v.year)}
-      ${row('Mileage', (v) => fmtKm(v.mileage))}
+      ${row('Mileage', (v) => mileageText(v))}
       ${row('Engine', (v) => esc(v.engine || '—'))}
       ${row('Transmission', (v) => esc(v.transmission || '—'))}
       ${row('Fuel type', (v) => esc(v.fuel || '—'))}
@@ -1944,10 +2687,13 @@ function cmpTable(vs) {
 /* ============================================================ ACCOUNT */
 async function viewAccount(_m, sp) {
   title('Customer Account — DM Motor Group');
+  /* A saved link or a page refresh can open this view before boot's auth call
+   * resolves. Wait for the session so a signed-in customer sees their data. */
+  if (!state.user && localStorage.getItem(TOKEN_KEY)) await loadMe();
   const tab = sp.get('tab') || (state.user ? 'overview' : 'signin');
   if (!state.user) return renderAuthPage(tab);
   const tabs = [['overview', 'My account', ''], ['orders', 'Orders & delivery', ''], ['reservations', 'Reservations', ''],
-    ['payments', 'Payments & invoices', ''], ['favourites', 'Favourites', state.favourites.size],
+    ['purchases', 'My Vehicle Purchases', ''], ['payments', 'Payments & invoices', ''], ['favourites', 'Favourites', state.favourites.size],
     ['enquiries', 'Enquiry history', ''], ['notifications', 'Notifications', state.unread], ['profile', 'Profile & security', '']];
   let body = '';
   const STAGE_LIST = [
@@ -1973,7 +2719,12 @@ async function viewAccount(_m, sp) {
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px">
       <a class="btn btn-gold" href="/vehicles">Browse the showroom</a>
       <a class="btn btn-ghost" href="/account?tab=orders">Track my order</a>
-    </div></div>`;
+    </div></div>
+    <div class="panel" style="margin-top:14px">
+      <h3 style="margin-bottom:8px">Your customer care desk</h3>
+      <p class="detail-desc" style="font-size:14px">Questions about a vehicle, a price, delivery or your order? Send a message to our team — the conversation stays here in your app, with its full history.</p>
+      <button class="btn btn-gold" id="btnAccountChat" style="margin-top:14px">Message DM Motor Group</button>
+    </div>`;
   if (tab === 'orders') {
     const orders = await api('/api/my/orders');
     state.ovOrders = orders.length;
@@ -2003,6 +2754,86 @@ async function viewAccount(_m, sp) {
         ${r.reservation && r.reservation.terms ? `<ul class="feat-cols" style="margin-top:10px">${r.reservation.terms.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
       </div>`).join('') : `<div class="empty"><b>No reservations yet</b>Use “Reserve this vehicle” on any vehicle page. A vehicle can hold one live reservation at a time.</div>`;
   }
+    // PURCHASES_TAB_INSERTION_POINT
+  if (tab === 'purchases') {
+    /* Production stores purchases as `orders`; the old local-only
+     * /api/purchases/mine endpoint does not exist on the live API. */
+    const rawOrders = await api('/api/my/orders');
+    const pur = await Promise.all(rawOrders.filter((o) => o.type === 'purchase').map(async (o) => {
+      let detail = {};
+      if (o.vehicleSlug) { try { detail = await api('/api/vehicles/' + encodeURIComponent(o.vehicleSlug)); } catch {} }
+      const pay = o.payment || {};
+      const confirmed = pay.status === 'confirmed';
+      return {
+        id: o.id,
+        status: confirmed ? 'paid' : (o.status === 'cancelled' ? 'cancelled' : 'payment_awaiting'),
+        vehicle: detail, vehicle_price: o.amount, total_paid: confirmed ? o.amount : 0,
+        currency: o.currency, balance: confirmed ? 0 : o.amount, fullyPaid: confirmed,
+        paymentPercent: confirmed ? 100 : 0, purchase_reference: pay.reference || '',
+        payments: [{
+          payment_type: pay.method === 'flutterwave' ? 'ATM Card Payment' : 'Bank transfer',
+          created_at: o.createdAt, amount: o.amount, status: confirmed ? 'verified' : (pay.status || 'pending'),
+        }],
+      };
+    }));
+    if (pur.length) {
+      body = pur.map((p) => {
+        const v = p.vehicle || {};
+        const pct = p.paymentPercent || 0;
+        const balance = p.balance || 0;
+        const fullyPaid = p.fullyPaid || false;
+        const statusLabel = p.status.charAt(0).toUpperCase() + p.status.slice(1).replace('_', ' ');
+        const payments = (p.payments || []).reverse();
+        const payList = payments.map((pm) => `
+          <div style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px">
+            <span style="color:var(--ink-dim)">${esc(pm.payment_type)} · ${esc(String(pm.created_at).slice(0, 10))}</span>
+            <span style="font-weight:700;color:${pm.status === 'verified' ? 'var(--green)' : pm.status === 'pending' ? 'var(--gold2)' : 'var(--red)'}">${fmtMoney(pm.amount, p.currency)} · ${esc(pm.status)}</span>
+          </div>`).join('');
+        return `
+        <div class="panel" style="margin-bottom:16px">
+          <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:14px">
+            <div>
+              <b style="font-size:16px">${esc(v.brand || 'Vehicle')} ${esc(v.model || '')} ${v.year ? v.year : ''}</b>
+              ${realSpec(v.vin) ? `<div style="font-size:12px;color:var(--ink-faint)">VIN ${esc(realSpec(v.vin))} · ${esc(v.slug || '')}</div>` : ''}
+            </div>
+            <span class="status-pill ${p.status === 'completed' || p.status === 'paid' ? 'published' : 'draft'}">${statusLabel}</span>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center;margin-bottom:14px">
+            <div style="flex:1;min-width:200px">
+              <div style="font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:var(--ink-faint);margin-bottom:6px">Payment progress</div>
+              <div style="background:rgba(0,0,0,.15);border-radius:8px;height:10px;width:100%;overflow:hidden">
+                <div style="background:linear-gradient(90deg,var(--gold),var(--gold2));height:100%;width:${pct}%;border-radius:8px;transition:width .6s ease"></div>
+              </div>
+              <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--ink-faint);margin-top:4px">
+                <span>${fmtMoney(p.total_paid || 0, p.currency)} paid</span><span>${fmtMoney(balance, p.currency)} outstanding</span>
+              </div>
+            </div>
+            <div style="text-align:right;min-width:110px">
+              <div style="font-size:22px;font-weight:800;color:var(--gold2)">${pct}%</div>
+              <div style="font-size:11px;color:var(--ink-faint)">of vehicle price</div>
+            </div>
+          </div>
+          <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--ink-dim);margin-bottom:12px">
+            <div>Vehicle price: <b>${fmtMoney(p.vehicle_price || 0, p.currency)}</b></div>
+            <div>Total paid: <b>${fmtMoney(p.total_paid || 0, p.currency)}</b></div>
+            <div>Balance: <b>${fullyPaid ? 'FULLY PAID' : fmtMoney(balance, p.currency)}</b></div>
+            <div>Status: <b style="color:${fullyPaid ? 'var(--green)' : 'var(--gold2)'}">${fullyPaid ? 'FULLY PAID' : statusLabel}</b></div>
+          </div>
+          <div style="font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:var(--ink-faint);margin-bottom:8px">Payment history</div>
+          <div style="background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:14px">
+            ${payList.length ? payList : '<div style="color:var(--ink-faint);font-size:13px">No payments recorded yet.</div>'}
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <a class="btn btn-ghost sm" href="/vehicles/${esc(v.slug || '')}">View vehicle</a>
+            ${!fullyPaid && balance > 0 ? '<button class="btn btn-gold sm" onclick="location.href=\'/account?tab=purchases\'">Make a payment</button>' : ''}
+          </div>
+        </div>`;
+      }).join('');
+    } else {
+      body = `<div class="empty"><b>No vehicle purchases yet</b>Choose a vehicle and press BUY NOW to start your purchase. Your payment progress, history and receipts appear here.</div>`;
+    }
+  }
+
   if (tab === 'payments') {
     const orders = await api('/api/my/orders');
     const pays = orders.filter((o) => o.payment);
@@ -2010,7 +2841,7 @@ async function viewAccount(_m, sp) {
       <div class="panel">
         <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline">
           <b>${esc(o.vehicleTitle || 'Vehicle')}</b><span class="status-pill">${esc(o.payment.statusLabel || o.payment.status)}</span></div>
-        <div style="color:var(--ink-faint);font-size:12.5px;margin-top:6px">Reference ${esc(o.payment.reference || '')} · ${esc(o.currency)} ${Number(o.amount).toLocaleString()} · method: manual bank transfer${o.payment.bankName ? ` · ${esc(o.payment.bankName)}` : ''}</div>
+        <div style="color:var(--ink-faint);font-size:12.5px;margin-top:6px">Reference ${esc(o.payment.reference || '')} · ${esc(o.currency)} ${Number(o.amount).toLocaleString()}${o.transactionReference ? ` · tx ${esc(o.transactionReference)}` : ''}</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
           <a class="btn btn-ghost sm" href="/api/my/orders/${o.id}/invoice.pdf" target="_blank" rel="noopener">Invoice (PDF)</a>
           ${o.payment.status === 'confirmed' ? `<a class="btn btn-gold sm" href="/api/my/orders/${o.id}/invoice.pdf" target="_blank" rel="noopener">Receipt (PDF)</a>` : '<span class="muted">The receipt is issued once our accounts team has verified the funds in our bank account.</span>'}
@@ -2058,6 +2889,7 @@ async function viewAccount(_m, sp) {
     <div>${body}</div>
   </div>`;
   $('#btnLogout').onclick = async () => { try { await api('/api/auth/logout', { method: 'POST' }); } catch {} localStorage.removeItem(TOKEN_KEY); state.user = null; state.favourites.clear(); state.unread = 0; hdrCount(); toast('Signed out.'); route('/account'); };
+  $('#btnAccountChat') && ($('#btnAccountChat').onclick = () => openVehicleChat(null));
   $('#pvGo') && ($('#pvGo').onclick = async () => {
     const ref = $('#pvRef').value.trim();
     const out = $('#pvOut');
@@ -2128,6 +2960,38 @@ function renderAuthPage(tab) {
   window.innerWidth < 780 && $$('.auth-2col').forEach((el) => (el.style.gridTemplateColumns = '1fr'));
 }
 
+/* ============================================================ VERIFICATION */
+async function viewVerification() {
+  title('Business Verification — DM Motor Group');
+  const s = (await api('/api/home').then((h) => h && h.settings)) || state.settings || {};
+  const verified = s.verification_status === 'verified';
+  app.innerHTML = `
+  <div class="wrap">
+    <div class="page-head"><div><span class="crumb"><a href="/">Home</a> → Business Verification</span>
+      <h1>DM Motor Group</h1>
+      <p style="color:var(--ink-dim);max-width:70ch">Company details published by DM Motor Group.</p>
+    </div></div>
+    ${verified ? `<div class="panel">
+      <h3>Business verification</h3>
+      <p class="detail-desc">DM Motor Group's company name and registration details have been checked against business registers and supporting documentation.</p>
+    </div>` : ''}
+    <div class="panel">
+      <h3 style="margin-bottom:10px">Company details</h3>
+      <div class="info-rows" style="margin-top:0">
+        ${verified ? '<div><span>Verification status</span><b>Verified — DM Motor Group</b></div>' : ''}
+        ${(s.verification_legal_name || s.legal_company_name) ? `<div><span>Company legal name</span><b>${esc(s.verification_legal_name || s.legal_company_name)}</b></div>` : ''}
+        ${(s.verification_registration_no || s.legal_registration_no) ? `<div><span>Company registration number</span><b>${esc(s.verification_registration_no || s.legal_registration_no)}</b></div>` : ''}
+        ${s.verification_verified_at ? `<div><span>Verified on</span><b>${esc(s.verification_verified_at)}</b></div>` : ''}
+        ${s.email_sales ? `<div><span>Official email</span><b><a href="mailto:${esc(s.email_sales)}">${esc(s.email_sales)}</a></b></div>` : ''}
+        ${s.verification_note ? `<div><span>Verification note</span><b>${esc(s.verification_note)}</b></div>` : ''}
+      </div>
+    </div>
+    <div class="panel"><h3 style="margin-bottom:10px">Contact us by email</h3>
+      <p class="detail-desc"><a href="mailto:${esc(s.email_sales || '')}">${esc(s.email_sales || 'sales@dmmotorgroup.com')}</a> — every message reaches our team.</p>
+    </div>
+  </div>`;
+}
+
 /* ============================================================ CONTACT */
 async function viewContact() {
   title('Contact & Purchasing — DM Motor Group');
@@ -2142,7 +3006,7 @@ async function viewContact() {
         <div class="form-grid">
           <div class="field"><label>Your name *</label><input name="name" required></div>
           <div class="field"><label>Email *</label><input name="email" type="email" required></div>
-          <div class="field"><label>Enquiry type</label><select name="type">${[['price', 'Request a selling price'], ['question', 'Ask a question'], ['inspection', 'Book an inspection'], ['testdrive', 'Arrange a test drive / viewing'], ['delivery', 'Request delivery information'], ['purchase', 'Submit a purchase enquiry']].map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div>
+          <div class="field"><label>Enquiry type</label><select name="type">${[['price', 'Request a selling price'], ['question', 'Ask a question'], ['pictures', 'Request more photos'], ['videos', 'Request more videos'], ['delivery', 'Request delivery information'], ['purchase', 'Submit a purchase enquiry'], ['livevideo', 'Request a live video presentation']].map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div>
           <div class="field full"><label>Message *</label><textarea name="message" required placeholder="Tell us what you are looking for (brand, model, budget) or ask about a specific vehicle…"></textarea></div>
         </div>
         <input type="text" name="website" style="position:absolute;left:-9000px" tabindex="-1" autocomplete="off">
@@ -2152,20 +3016,16 @@ async function viewContact() {
     <div>
       <div class="panel" style="margin-bottom:16px"><h3 style="margin-bottom:10px">DM Motor Group</h3>
         <div class="info-rows">
-          ${s.phone_sales ? `<div><span>Sales</span><a href="tel:${esc(s.phone_sales.replace(/\s/g, ''))}">${esc(s.phone_sales)}</a></div>` : ''}
-          ${s.phone_main ? `<div><span>Main</span><a href="tel:${esc(s.phone_main.replace(/\s/g, ''))}">${esc(s.phone_main)}</a></div>` : ''}
           ${s.email_sales ? `<div><span>Email</span><a href="mailto:${esc(s.email_sales)}">${esc(s.email_sales)}</a></div>` : ''}
-          ${state.wa ? `<div><span>WhatsApp</span><a href="https://wa.me/${esc(state.wa)}" target="_blank" rel="noopener">Open chat</a></div>` : ''}
           ${s.address_primary ? `<div><span>Dubai showroom</span><span>${esc(s.address_primary)}</span></div>` : ''}
           ${s.address_secondary ? `<div><span>Doha office</span><span>${esc(s.address_secondary)}</span></div>` : ''}
           ${s.hours ? `<div><span>Hours</span><span>${esc(s.hours)}</span></div>` : ''}
           ${s.trade_license ? `<div><span>Licence</span><span>${esc(s.trade_license)}</span></div>` : ''}
         </div>
-        ${!s.phone_sales && !s.phone_main && !s.email_sales ? '<p class="detail-desc" style="font-size:13.5px;margin-top:10px">Use the enquiry form to reach the sales desk. Every message is answered by email.</p>' : ''}
+        ${!s.email_sales ? '<p class="detail-desc" style="font-size:13.5px;margin-top:10px">Use the enquiry form to reach the sales desk. Every message is answered by email.</p>' : ''}
       </div>
-      <div class="panel"><h3 style="margin-bottom:10px">Payment & security</h3>
-        <p class="detail-desc" style="font-size:14px">${esc(s.payment_info || '')}</p>
-        <p class="detail-desc" style="font-size:14px;margin-top:10px">${esc(s.inspection_note || '')}</p>
+      <div class="panel"><h3 style="margin-bottom:10px">Vehicle information</h3>
+        <p class="detail-desc" style="font-size:14px">${esc(s.inspection_note || '')}</p>
       </div>
     </div>
   </div>`;
@@ -2200,15 +3060,21 @@ async function buildQuickSearchFields() {
 }
 
 /* ---------------- boot ---------------- */
-async function syncMe() {
+async function loadMe() {
   try { const me = await api('/api/auth/me'); state.user = me.user; state.favourites = new Set(me.favourites || []); state.unread = me.unread || 0; }
   catch { state.user = null; }
   hdrCount();
 }
+async function syncMe() {
+  await loadMe();
+  /* A direct load or refresh of an account page renders before the session is
+   * known. Re-run the route once auth resolves so saved vehicles, enquiries and
+   * reservations are shown instead of the sign-in form. */
+  if (state.user && location.pathname === '/account') route(location.pathname + location.search, true);
+}
 /* ---------------- connectivity resilience ---------------- */
-const updateNetPill = () => { const p = $('#netPill'); if (p) p.hidden = navigator.onLine; };
-window.addEventListener('online', () => { updateNetPill(); toast('Back online.'); route(location.pathname + location.search).catch(() => {}); });
-window.addEventListener('offline', () => { updateNetPill(); reportClientError('network', { error: 'went_offline' }); });
+window.addEventListener('online', () => { toast('Back online.'); route(location.pathname + location.search).catch(() => {}); });
+window.addEventListener('offline', () => { reportClientError('network', { error: 'went_offline' }); });
 window.addEventListener('unhandledrejection', (e) => { try { reportClientError('unhandled', { error: String((e && e.reason && (e.reason.message || e.reason)) || 'rejection').slice(0, 100), online: navigator.onLine }); } catch {} });
 window.addEventListener('error', (e) => { try { if (e && e.message) reportClientError('js', { error: String(e.message).slice(0, 100), online: navigator.onLine }); } catch {} });
 
@@ -2221,8 +3087,7 @@ window.addEventListener('pageshow', () => {});
   getMeta().catch(() => {});
   api('/api/home').then((h) => { state.settings = (h && h.settings) || {}; applySettings(h); }).catch(() => {});
   await route(location.pathname + location.search, true);
-  updateNetPill();
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=46').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=90').catch(() => {});
 })();
 /* Android app installation (Chrome "Add to Home screen" flow) */
 window.__pwaPrompt = null;
@@ -2243,10 +3108,13 @@ window.addEventListener('beforeinstallprompt', (e) => {
 /* ==================================================================
    DM MOTOR GROUP — CUSTOMER COMMUNICATION (messaging room)
    A real conversation with the dealership: persistent server storage,
-   AI-assisted replies with hard honesty rules, human takeover on demand.
+   direct team replies. The room is a premium, modern messaging
+   experience: professional header, brand, clean bubbles with
+   timestamps, read receipts, typing indicators, smooth animations,
+   auto-scroll and responsive layout (mobile, tablet, desktop).
    ================================================================== */
 const CHAT_AVATAR = 'https://dmmotorgroup.com/assets/icon.svg';
-const chatState = { open: false, vehicleId: null, conversationId: null, token: null, lastMessageId: 0, pollTimer: null, sending: false };
+const chatState = { open: false, vehicleId: null, conversationId: null, token: null, lastMessageId: 0, pollTimer: null, sending: false, typing: false, renderedIds: new Set(), optimistic: null, pollFailures: 0, pollBackoffUntil: 0 };
 
 async function chatGuestToken() {
   let t = localStorage.getItem('dm_chat_guest');
@@ -2259,6 +3127,32 @@ function chatVehicleLabel(v) {
   return v ? `${v.brand} ${v.model}${v.year ? ' ' + v.year : ''}`.trim() : 'General enquiry';
 }
 
+/* ---------- animation helpers ---------- */
+function chatTypeLine() { return document.getElementById('chatTyping') || null; }
+function chatShowTyping(on) {
+  const t = chatTypeLine();
+  if (!t) return; t.hidden = !on;
+  if (on) chatState.typing = true;
+  else if (chatState.typing) { chatState.typing = false; setTimeout(() => { if (!chatState.typing) { t.hidden = true; } }, 1200); }
+}
+/* A single, persistent connection note — never one new message per failed poll. */
+function chatShowErrorLine(err) {
+  const box = document.getElementById('chatBody'); if (!box) return;
+  let note = document.getElementById('chatPollError');
+  if (!note) {
+    note = document.createElement('div');
+    note.id = 'chatPollError';
+    note.className = 'chat-event';
+    note.setAttribute('role', 'status');
+    box.appendChild(note);
+  }
+  note.textContent = 'Reconnecting to the dealership…';
+  box.scrollTop = box.scrollHeight;
+}
+function chatClearErrorLine() {
+  const note = document.getElementById('chatPollError');
+  if (note && note.parentNode) note.parentNode.removeChild(note);
+}
 function chatEnsureRoom() {
   let room = document.getElementById('chatRoom');
   if (room) return room;
@@ -2274,40 +3168,37 @@ function chatEnsureRoom() {
           <span class="chat-avatar"><img src="${CHAT_AVATAR}" alt="DM Motor Group"></span>
           <div class="chat-id-text">
             <b>DM Motor Group</b>
-            <span id="chatPresence">Customer care — virtual assistant · replies instantly</span>
+            <span id="chatPresence">Typically replies in minutes</span>
           </div>
         </div>
         <div class="chat-head-actions">
-          <button class="chat-iconbtn" id="chatHumanBtn" title="Speak with our team" aria-label="Request a human representative">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
-          </button>
           <button class="chat-iconbtn" id="chatMinimise" title="Close conversation" aria-label="Close conversation"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button>
         </div>
       </header>
       <div class="chat-vehicle" id="chatVehicle"><span class="chat-vehicle-k">Discussing</span><b id="chatVehicleName">—</b></div>
-      <div class="chat-human-note" id="chatHumanNote" hidden>Our dealership team has been notified — a representative will take over this conversation personally.</div>
       <div class="chat-body" id="chatBody" aria-live="polite"></div>
+      <div class="chat-typing" id="chatTyping" hidden><span class="chat-typing-dot"></span><span class="chat-typing-dot"></span><span class="chat-typing-dot"></span><span class="chat-typing-label">Our team is typing…</span></div>
       <form class="chat-composer" id="chatComposer" autocomplete="off">
         <button type="button" class="chat-iconbtn attach" id="chatAttachBtn" title="Attach a photo or video" aria-label="Attach a photo or video">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5l5 5L8 21a4.24 4.24 0 0 1-6-6L13.5 3.5a2.83 2.83 0 0 1 4 4L6.5 15.5" transform="rotate(-14 12 12)"/><path d="M4 20h5.5"/></svg>
         </button>
         <input type="file" id="chatFile" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" hidden multiple>
-        <textarea id="chatText" rows="1" placeholder="Write your message…" aria-label="Write your message"></textarea>
+        <textarea id="chatText" rows="1" placeholder="Message DM Motor Group — vehicles, prices, availability, delivery, payments, bookings…" aria-label="Write your message"></textarea>
         <button type="submit" class="chat-send" id="chatSendBtn" aria-label="Send message">
-          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 11.2L20.6 3.2c.9-.4 1.7.8 1.1 1.6l-6.7 15.6c-.6 1.3-2.4 1.1-2.7-.3l-1.5-5.6a.9.9 0 0 0-.6-.6l-5.6-1.4c-1.3-.4-1.6-2.3-.3-2.9z"/></svg>
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2.4 11.2L21.4 3.2a1.3 1.3 0 0 1 2.1 1.2v0l-7.8 17.9c-.6 1.3-2.3 1.1-2.7-.2L10.9 12.8a.8.8 0 0 0-.7-.7l-5.7-1.4c-1.3-.3-1.5-2.3-.3-2.8z"/><circle cx="2.4" cy="11.2" r="0.1" fill="none"/></svg>
+          <span class="chat-send-pulse" hidden></span>
         </button>
       </form>
       <div class="chat-previews" id="chatPreviews" hidden></div>
-      <p class="chat-legal">DM Motor Group virtual assistant · Conversation stored for dealership service. Never share passwords or card details here.</p>
+      <p class="chat-legal">Conversations are stored for dealership service. Never share passwords or card details here.</p>
     </section>`;
   document.body.appendChild(room);
   room.querySelector('[data-close-chat]').onclick = closeVehicleChat;
   room.querySelector('#chatMinimise').onclick = closeVehicleChat;
-  room.querySelector('#chatHumanBtn').onclick = requestHumanChat;
   room.querySelector('#chatAttachBtn').onclick = () => room.querySelector('#chatFile').click();
   room.querySelector('#chatFile').addEventListener('change', onChatFilesChosen);
   const ta = room.querySelector('#chatText');
-  ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 140) + 'px'; });
+  ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 140) + 'px'; if (!ta.value) chatShowTyping(false); });
   ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); room.querySelector('#chatComposer').requestSubmit(); } });
   room.querySelector('#chatComposer').addEventListener('submit', onChatSend);
   return room;
@@ -2323,6 +3214,13 @@ function closeVehicleChat() {
 }
 window.closeVehicleChat = closeVehicleChat;
 
+/* pause polling in background tabs; poll immediately when the customer returns */
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !chatState.open || !chatState.conversationId) return;
+  chatState.pollBackoffUntil = 0;
+  chatPollOnce();
+});
+
 const CHAT_TICK_SENT = '<svg viewBox="0 0 16 11" width="15" height="11" fill="none"><path d="M1 6.2l3.6 3.6L11.4 1.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const CHAT_TICK_DELIVERED = '<svg viewBox="0 0 22 11" width="21" height="11" fill="none"><path d="M1 6.2l3.6 3.6L11.4 1.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 6.2l3.6 3.6L18.4 1.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const chatTime = (iso) => { try { return new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); } catch { return ''; } };
@@ -2330,82 +3228,157 @@ const chatDay = (iso) => { try { const d = new Date(iso); const today = new Date
 
 function chatRenderMessage(m) {
   const mine = m.direction === 'inbound';
+  const body = document.getElementById('chatBody'); if (!body) return null;
+  const key = String(m.id);
+  if (chatState.renderedIds.has(key)) return null; /* dedupe: same message already rendered */
+  chatState.renderedIds.add(key);
+  /* optimistic-row reconciliation: the real server message replaces the optimistic bubble
+     (remove the optimistic row, but still render the confirmed message below) */
+  const opt = (chatState._optimisticRows || []).find((o) => !o._done && o.direction === m.direction && (m.body || '').trim() === (o.text || '').trim());
+  if (opt) { opt._done = true; const el = opt.el; if (el && el.parentNode) el.parentNode.removeChild(el); }
+  /* receipts on the customer's own messages: sent (✓) → delivered (✓✓) → read (✓✓ gold/green) */
+  const confirmed = m.status === 'read' || m.status === 'delivered';
   const bubble = document.createElement('div');
   bubble.className = 'chat-row ' + (mine ? 'mine' : 'theirs');
   bubble.dataset.mid = m.id;
+  const ticks = mine ? `<span class="chat-ticks${m.status === 'read' ? ' on read' : confirmed ? ' on' : ''}">${confirmed ? CHAT_TICK_DELIVERED : CHAT_TICK_SENT}</span>` : '';
   const attachments = Array.isArray(m.attachments) ? m.attachments : [];
   const attachHtml = attachments.map((a) => {
-    if (a.kind === 'image') return `<a class="chat-attach" href="${esc(a.url)}" target="_blank" rel="noopener"><img src="${esc(a.url)}" alt="${esc(a.name || 'attachment')}" loading="lazy"></a>`;
+    if (a.kind === 'image') return `<a class="chat-attach" href="${esc(a.url || '#')}" target="_blank" rel="noopener"><img src="${esc(a.url)}" alt="${esc(a.name || 'attachment')}" loading="lazy"></a>`;
     return `<video class="chat-attach vid" controls preload="metadata" src="${esc(a.url)}"></video>`;
   }).join('');
-  const ticks = mine ? `<span class="chat-ticks on">${m.status === 'delivered' ? CHAT_TICK_DELIVERED : CHAT_TICK_SENT}</span>` : '';
+  const para = m.body ? `<p>${esc(m.body)}</p>` : '';
   bubble.innerHTML = `<div class="chat-bubble ${mine ? 'mine' : 'theirs'}">
       ${attachHtml}
-      ${m.body ? `<p>${esc(m.body)}</p>` : ''}
+      ${para}
       <span class="chat-meta"><time>${esc(chatTime(m.createdAt))}</time>${ticks}</span>
     </div>`;
+  requestAnimationFrame(() => { bubble.classList.add('in'); });
   return bubble;
 }
 
-function chatRenderAll(messages, afterId = 0) {
+function chatAppendDay(body, d) {
+  if (body._lastDay === d) return;
+  const s = document.createElement('div'); s.className = 'chat-day'; s.textContent = d; body.appendChild(s);
+  body._lastDay = d;
+}
+
+function chatRenderAll(messages) {
   const body = document.getElementById('chatBody');
-  if (!body) return;
-  if (!afterId) body.innerHTML = '';
-  const fresh = afterId ? messages.filter((x) => x.id > afterId) : messages;
-  let lastDay = body._lastDay || '';
-  for (const m of fresh) {
+  if (!body) return [];
+  const fresh = [];
+  for (const m of (messages || [])) {
+    if (chatState.renderedIds.has(String(m.id))) continue;
+    const bubble = chatRenderMessage(m);
+    if (!bubble) continue;
     const d = chatDay(m.createdAt);
-    if (d && d !== lastDay) { const sep = document.createElement('div'); sep.className = 'chat-day'; sep.textContent = d; body.appendChild(sep); lastDay = d; }
-    body.appendChild(chatRenderMessage(m));
+    if (d) chatAppendDay(body, d);
+    body.appendChild(bubble);
+    fresh.push(m);
   }
-  body._lastDay = lastDay;
-  body.scrollTop = body.scrollHeight;
+  chatScrollToBottom();
+  return fresh;
+}
+
+function chatScrollToBottom() {
+  const body = document.getElementById('chatBody');
+  if (!body) return; body.scrollTop = body.scrollHeight;
+}
+
+function chatInsertOptimistic(text) {
+  const body = document.getElementById('chatBody'); if (!body) return null;
+  const bubble = document.createElement('div');
+  bubble.className = 'chat-row mine optimistic';
+  bubble.innerHTML = `<div class="chat-bubble mine"><p>${esc(text)}</p><span class="chat-meta"><time>${chatTime(new Date().toISOString())}</time><span class="chat-ticks on">${CHAT_TICK_SENT}</span></span></div>`;
+  body.appendChild(bubble);
+  const row = { direction: 'inbound', text, el: bubble, _done: false };
+  chatState._optimisticRows = chatState._optimisticRows || [];
+  chatState._optimisticRows.push(row);
+  chatScrollToBottom();
+  return bubble;
+}
+
+function chatApplyMeta() {
+  const room = document.getElementById('chatRoom');
+  if (!room) return;
+  const presence = room.querySelector('#chatPresence');
+  if (presence) presence.textContent = 'Customer care · typically replies in minutes';
+}
+
+function chatApplyReadState(j) {
+  /* readThrough = the newest customer message the dealership team has opened */
+  const through = +((j && j.readThrough) || 0);
+  if (!through) return;
+  for (const b of $$('.chat-row.mine:not(.optimistic)')) {
+    if (+b.dataset.mid <= through) b.querySelectorAll('.chat-ticks').forEach((t) => { t.classList.add('on', 'read'); t.innerHTML = CHAT_TICK_DELIVERED; });
+  }
 }
 
 async function chatLoadHistory() {
   const body = document.getElementById('chatBody');
   if (!body) return;
   body.innerHTML = '<div class="chat-skeleton"><span></span><span></span><span></span></div>';
-  try {
-    const r = await fetch('/api/chat/poll?conversationId=' + encodeURIComponent(chatState.conversationId) + (chatState.token ? '&token=' + encodeURIComponent(chatState.token) : '') + '&after=0', { headers: chatHeaders() });
-    if (!r.ok) throw new Error('Conversation unavailable');
-    const j = await r.json();
-    chatState.lastMessageId = j.messages && j.messages.length ? j.messages[j.messages.length - 1].id : 0;
-    body._lastDay = '';
-    chatRenderAll(j.messages || []);
-    chatApplyMeta(j);
-  } catch (e) {
-    body.innerHTML = '<div class="chat-error"><b>We could not load your conversation.</b><p>Please check your connection and try again.</p><button class="btn btn-ghost sm" id="chatRetry">Retry</button></div>';
-    const btn = body.querySelector('#chatRetry'); if (btn) btn.onclick = chatLoadHistory;
-  }
-}
-
-function chatApplyMeta(j) {
-  const room = document.getElementById('chatRoom');
-  if (!room || !j) return;
-  const presence = room.querySelector('#chatPresence');
-  const note = room.querySelector('#chatHumanNote');
-  if (j.humanTakeover || j.escalated) {
-    if (presence) presence.textContent = 'Connected with our dealership team';
-    if (note) note.hidden = false;
-  } else {
-    if (presence) presence.textContent = 'Customer care — virtual assistant · replies instantly';
-    if (note) note.hidden = true;
+  const attempts = [0, 1, 2];
+  for (const i of attempts) {
+    try {
+      const r = await fetch('/api/chat/poll?conversationId=' + encodeURIComponent(chatState.conversationId) + (chatState.token ? '&token=' + encodeURIComponent(chatState.token) : '') + '&after=0', { headers: chatHeaders(), cache: 'no-store' });
+      if (r.status === 429) { /* rate limited — wait out the window before retrying */
+        chatState.pollBackoffUntil = Date.now() + 60000;
+        if (i < attempts[attempts.length - 1]) { await new Promise((res) => setTimeout(res, 6000 * (i + 1))); continue; }
+        throw new Error('Service is busy');
+      }
+      if (!r.ok) throw new Error('Conversation unavailable');
+      const j = await r.json();
+      chatState.renderedIds = new Set();
+      chatState._optimisticRows = [];
+      body._lastDay = '';
+      chatState.lastMessageId = j.messages && j.messages.length ? j.messages[j.messages.length - 1].id : 0;
+      chatRenderAll(j.messages || []);
+      chatApplyReadState(j);
+      chatApplyMeta(j);
+      chatShowTyping(false);
+      return;
+    } catch (e) {
+      if (i === attempts[attempts.length - 1]) {
+        body.innerHTML = `<div class="chat-error"><b>We could not load your conversation.</b><p>Please check your connection and try again.</p><button class="chat-error-btn" id="chatRetry">Retry</button></div>`;
+        const btn = body.querySelector('#chatRetry'); if (btn) btn.onclick = chatLoadHistory;
+        reportClientError('chat_history_load', { error: String(e && e.message || 'load').slice(0, 80), online: navigator.onLine });
+      } else {
+        await new Promise((res) => setTimeout(res, 800 * (i + 1)));
+      }
+    }
   }
 }
 
 async function chatPollOnce() {
-  if (!chatState.open || !chatState.conversationId) return;
+  if (!chatState.open || !chatState.conversationId || document.hidden) return;
+  /* back off after a rate limit or a transport failure instead of hammering the API */
+  if (chatState.pollBackoffUntil && Date.now() < chatState.pollBackoffUntil) return;
   try {
-    const r = await fetch('/api/chat/poll?conversationId=' + encodeURIComponent(chatState.conversationId) + (chatState.token ? '&token=' + encodeURIComponent(chatState.token) : '') + '&after=' + chatState.lastMessageId, { headers: chatHeaders() });
-    if (!r.ok) return;
+    const r = await fetch('/api/chat/poll?conversationId=' + encodeURIComponent(chatState.conversationId) + (chatState.token ? '&token=' + encodeURIComponent(chatState.token) : '') + '&after=' + chatState.lastMessageId, { headers: chatHeaders(), cache: 'no-store' });
+    if (r.status === 429) {
+      chatState.pollBackoffUntil = Date.now() + 60000; /* respect the server's 10-minute window */
+      chatState.pollFailures = 1;
+      chatShowErrorLine({ rateLimited: true });
+      return;
+    }
+    if (!r.ok) throw new Error('Poll failed');
     const j = await r.json();
+    chatState.pollFailures = 0;
+    chatState.pollBackoffUntil = 0;
+    chatClearErrorLine();
+    const fresh = chatRenderAll(j.messages || []);
     if (j.messages && j.messages.length) {
       chatState.lastMessageId = j.messages[j.messages.length - 1].id;
-      chatRenderAll(j.messages, chatState.lastMessageId - j.messages.length);
+      if (fresh.length) chatShowTyping(false);
     }
+    chatApplyReadState(j);
     chatApplyMeta(j);
-  } catch { /* silent — next poll retries */ }
+  } catch (e) {
+    chatState.pollFailures = (chatState.pollFailures || 0) + 1;
+    chatState.pollBackoffUntil = Date.now() + Math.min(5000 * chatState.pollFailures, 30000);
+    if (navigator.onLine) chatShowErrorLine(e);
+  }
 }
 
 function onChatFilesChosen(e) {
@@ -2464,27 +3437,24 @@ async function onChatSend(e) {
   const room = document.getElementById('chatRoom');
   const ta = room.querySelector('#chatText');
   const sendBtn = room.querySelector('#chatSendBtn');
+  const body = room.querySelector('#chatBody');
   const text = ta.value.trim();
   const files = (room._pendingFiles || []).slice();
   if (!text && !files.length) return;
+  if (chatState.sending) return; /* duplicate-send guard */
   /* sending before the conversation is ready: stash it and auto-send once connected */
   if (!chatState.conversationId) {
     chatState._pendingSend = { text, files };
     ta.value = ''; ta.style.height = 'auto';
     return;
   }
-  if (chatState.sending) return;
   chatState.sending = true;
-  sendBtn.disabled = true;
-  ta.value = '';
-  ta.style.height = 'auto';
-  const pending = document.createElement('div');
-  pending.className = 'chat-row mine';
-  pending.innerHTML = `<div class="chat-bubble mine"><p>${esc(text || '…')}</p><span class="chat-meta"><time>now</time></span></div>`;
-  room.querySelector('#chatBody').appendChild(pending);
-  room.querySelector('#chatBody').scrollTop = room.querySelector('#chatBody').scrollHeight;
+  sendBtn.classList.add('busy');
+  const optimistic = chatInsertOptimistic(text || (files.length ? '…' : ''));
+  ta.value = ''; ta.style.height = 'auto'; ta.focus();
+  chatShowTyping(true);
   try {
-    const attachments = [];
+    let attachments = [];
     for (const f of files) attachments.push(await uploadChatFile(f, chatState.conversationId));
     const r = await fetch('/api/chat/message', {
       method: 'POST', headers: { 'content-type': 'application/json', ...chatHeaders() },
@@ -2494,49 +3464,34 @@ async function onChatSend(e) {
     if (!r.ok) throw new Error(j.error || 'Message could not be sent.');
     room._pendingFiles = [];
     const previews = room.querySelector('#chatPreviews');
-    previews.hidden = true;
-    previews.innerHTML = '';
-    const poll = await fetch('/api/chat/poll?conversationId=' + encodeURIComponent(chatState.conversationId) + (chatState.token ? '&token=' + encodeURIComponent(chatState.token) : '') + '&after=0', { headers: chatHeaders() });
+    previews.hidden = true; previews.innerHTML = '';
+    /* fetch the canonical history: the real message replaces the optimistic bubble */
+    const poll = await fetch('/api/chat/poll?conversationId=' + encodeURIComponent(chatState.conversationId) + (chatState.token ? '&token=' + encodeURIComponent(chatState.token) : '') + '&after=0', { headers: chatHeaders(), cache: 'no-store' });
     const pj = await poll.json().catch(() => null);
     if (pj && pj.messages) {
-      chatState.lastMessageId = pj.messages.length ? pj.messages[pj.messages.length - 1].id : chatState.lastMessageId;
-      room.querySelector('#chatBody')._lastDay = '';
+      const lastId = pj.messages.length ? pj.messages[pj.messages.length - 1].id : chatState.lastMessageId;
+      chatState.lastMessageId = Math.max(chatState.lastMessageId, +lastId || 0);
       chatRenderAll(pj.messages);
+      chatApplyReadState(pj);
       chatApplyMeta(pj);
     }
   } catch (err) {
+    /* never pretend a failed message was sent: show a professional failure with a retry */
+    if (optimistic && optimistic.parentNode) optimistic.parentNode.removeChild(optimistic);
     const failed = document.createElement('div');
     failed.className = 'chat-row mine';
-    failed.innerHTML = `<div class="chat-bubble mine error"><p>${esc(err.message || 'Message could not be sent.')}</p><span class="chat-meta"><button type="button" class="chat-retry-msg">Tap to retry</button></span></div>`;
-    room.querySelector('#chatBody').appendChild(failed);
-    ta.value = text;
+    failed.innerHTML = `<div class="chat-bubble mine error"><p>Could not send your message — ${esc(err.message || 'please check your connection and try again.')}</p><span class="chat-meta"><button type="button" class="chat-retry-msg">Try sending again</button></span></div>`;
+    body.appendChild(failed);
+    ta.value = text; ta.style.height = 'auto'; ta.focus();
     room._pendingFiles = files;
+    chatShowTyping(false);
     failed.querySelector('.chat-retry-msg').onclick = () => { failed.remove(); onChatSend({ preventDefault() {} }); };
+    reportClientError('chat_send_failed', { error: String(err && err.message || 'send').slice(0, 100), online: navigator.onLine });
   } finally {
     chatState.sending = false;
-    sendBtn.disabled = false;
+    sendBtn.classList.remove('busy');
     ta.focus();
   }
-}
-
-async function requestHumanChat() {
-  if (!chatState.conversationId) return;
-  const room = document.getElementById('chatRoom');
-  if (!confirm('Ask a dealership representative to take over this conversation?')) return;
-  const btn = room.querySelector('#chatHumanBtn');
-  btn.disabled = true;
-  try {
-    const r = await fetch('/api/chat/human-request', {
-      method: 'POST', headers: { 'content-type': 'application/json', ...chatHeaders() },
-      body: JSON.stringify({ conversationId: chatState.conversationId, token: chatState.token }),
-    });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.error || 'Request failed.');
-    const presence = room.querySelector('#chatPresence'); if (presence) presence.textContent = 'Connected with our dealership team';
-    const note = room.querySelector('#chatHumanNote'); if (note) note.hidden = false;
-    toast('A dealership representative has been notified.');
-  } catch (e) { toast(e.message || 'Your request could not be sent.', true); }
-  btn.disabled = false;
 }
 
 async function openVehicleChat(v) {
@@ -2562,6 +3517,7 @@ async function openVehicleChat(v) {
     const previews = room.querySelector('#chatPreviews');
     if (previews) { previews.innerHTML = ''; previews.hidden = true; }
     await chatLoadHistory();
+    chatShowTyping(false);
     if (chatState.pollTimer) clearInterval(chatState.pollTimer);
     chatState.pollTimer = setInterval(chatPollOnce, 4000);
     /* flush anything the customer typed before the conversation was ready */
@@ -2575,8 +3531,9 @@ async function openVehicleChat(v) {
     }
   } catch (e) {
     const body = room.querySelector('#chatBody');
-    body.innerHTML = `<div class="chat-error"><b>${esc(e.message || 'Could not open the conversation.')}</b><p>Your connection may be unstable — please try again.</p><button class="btn btn-ghost sm" id="chatRetry">Retry</button></div>`;
+    body.innerHTML = `<div class="chat-error"><b>${esc(e.message || 'Could not open the conversation.')}</b><p>Please check your connection and try again.</p><button class="chat-error-btn" id="chatRetry">Retry</button></div>`;
     const retry = body.querySelector('#chatRetry'); if (retry) retry.onclick = () => openVehicleChat(v);
+    reportClientError('chat_open', { error: String(e && e.message || 'open').slice(0, 80), online: navigator.onLine });
   }
   const ta = room.querySelector('#chatText'); if (ta) ta.focus();
 }

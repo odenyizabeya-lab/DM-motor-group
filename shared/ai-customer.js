@@ -80,7 +80,7 @@ async function getVehicle(env, id) {
   if (!id) return null;
   const rows = await rest.get(env, 'vehicles', {
     id: `eq.${+id}`,
-    select: 'id,slug,brand,model,year,price,currency,mileage,engine,transmission,fuel,body_type,exterior_color,interior_color,vin,condition,registration,location,description,features,safety_features,ownership_info,inspection_status,inspection_report,category,status,updated_at',
+    select: 'id,slug,brand,model,year,price,currency,mileage,engine,transmission,fuel,body_type,exterior_color,interior_color,vin,condition,registration,location,description,features,safety_features,ownership_info,inspection_status,inspection_report,category,status,updated_at,technology_features,interior_features,exterior_features,selling_points,market_value_estimate,reservation_deposit,reservation_terms,discount_percent,discount_note',
   }).catch(() => []);
   return (rows && rows[0]) || null;
 }

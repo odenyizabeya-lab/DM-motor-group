@@ -257,6 +257,7 @@ async function loginPayload(env, request, ip) {
 
   return {
     token: d.access_token,
+    refreshToken: d.refresh_token || '',
     user: {
       id: d.user.id,
       email,
@@ -265,6 +266,23 @@ async function loginPayload(env, request, ip) {
       role: (profile && profile.role) || 'customer',
     },
   };
+}
+
+/* Exchange a stored GoTrue refresh token for a fresh access token
+ * (password-grant sessions last ~1h; the refresh token keeps it valid
+ * across long sessions). */
+async function refreshToken(env, refreshToken) {
+  const t = String(refreshToken || '').trim();
+  if (!t) throw err(400, 'refreshToken is required.');
+  const res = await fetch(`${env.SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+    method: 'POST',
+    headers: { apikey: env.SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refresh_token: t }),
+  }).catch(() => null);
+  if (!res) throw err(502, 'Authentication service unreachable');
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok || !d.access_token) throw err(res.status === 401 ? 401 : 400, (d && d.msg) || 'Session refresh failed — please sign in again.');
+  return { token: d.access_token, refreshToken: d.refresh_token || '', user: d.user || null };
 }
 
 async function sendNotification(env, userId, title, body = '', link = '/') {
@@ -287,7 +305,10 @@ async function logActivity(env, actor, action, detail = '') {
 async function geminiGenerate(env, { images = [], video = null, prompt, apiKey, model: modelOverride } = {}) {
   const key = apiKey || env.GEMINI_API_KEY;
   if (!key) throw err(503, 'AI search is not configured on the server (missing Gemini API key).');
-  const model = modelOverride || env.GEMINI_MODEL || 'gemini-2.0-flash';
+  const primary = modelOverride || env.GEMINI_MODEL || 'gemini-3.1-flash-lite-preview';
+  /* Free-tier quota is per model. Try a small rotation of current models so a
+   * 429/503 on one does not fail the whole vehicle scan. */
+  const models = [primary, 'gemini-3-flash-preview', 'gemini-3.5-flash'].filter((m, i, a) => a.indexOf(m) === i);
   const parts = [{ text: prompt }];
   for (const im of images || []) {
     const d = String(im && im.dataBase64 || '');
@@ -297,18 +318,24 @@ async function geminiGenerate(env, { images = [], video = null, prompt, apiKey, 
   if (video && String(video.dataBase64 || '')) {
     parts.push({ inlineData: { mimeType: (video.mimeType) || 'video/mp4', data: String(video.dataBase64) } });
   }
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-    body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: 'application/json', temperature: 0.2 } }),
-  });
-  const d = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const msg = d && d.error && d.error.message ? d.error.message : `Gemini request failed (${res.status})`;
-    throw err(res.status >= 500 ? 502 : 400, `AI scan failed: ${msg}`);
+  let d = null, lastError = '';
+  for (const model of models) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    let res;
+    try {
+      res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: 'application/json', temperature: 0.2 } }),
+      });
+    } catch (e) { lastError = `Network error: ${String(e.message || e).slice(0, 120)}`; continue; }
+    const j = await res.json().catch(() => ({}));
+    if (res.ok && j && j.candidates && j.candidates.length) { d = j; break; }
+    lastError = j && j.error && j.error.message ? String(j.error.message).slice(0, 160) : `HTTP ${res.status}`;
+    if (![429, 500, 502, 503].includes(res.status)) break;
   }
-  const txt = ((d && d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts) || []).map((p) => p && p.text ? p.text : '').join('').trim();
+  if (!d) throw err(503, `AI scan failed: ${lastError || 'no provider response'}`);
+  const txt = ((d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts) || []).map((p) => p && p.text ? p.text : '').join('').trim();
   if (!txt) throw err(502, 'AI scan returned an empty response.');
   try { return JSON.parse(txt); } catch { return { raw: txt }; }
 }
@@ -465,7 +492,7 @@ async function missingTables(env, tables) {
 }
 
 /* ------------------------------------------------------------- constants */
-const ENQ_TYPES_ = ['price', 'question', 'pictures', 'videos', 'inspection', 'testdrive', 'delivery', 'purchase', 'whatsapp'];
+const ENQ_TYPES_ = ['price', 'question', 'pictures', 'videos', 'inspection', 'testdrive', 'delivery', 'purchase', 'whatsapp', 'livevideo'];
 const IMG_EXT_ = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
 const VID_EXT_ = ['mp4', 'webm', 'm4v', 'mov'];
 const VEHICLE_STATUSES_ = ['draft', 'published', 'reserved', 'sold'];
@@ -523,7 +550,7 @@ const apiLib = {
   err, json, readJson, rateLimit, slugify, extractStoragePath,
   sb, rest, storageUpload, storageDelete, storagePublic, storageUrl, storageHeaders,
   storageEnsureBucket, storageSignedUrl,
-  authUser, requireAuth, staff, writeStaff, loginPayload, sendNotification, logActivity,
+  authUser, requireAuth, staff, writeStaff, loginPayload, refreshToken, sendNotification, logActivity,
   mediaFor, vehicleOut, vehicleDetailOut, geminiGenerate, openaiGenerate, aiGenerate, aiProviderId,
   missingRelationMessage, tableExists, missingTables, invalidateAuthCache,
   parseInspection, serialiseInspection, cleanSpec,

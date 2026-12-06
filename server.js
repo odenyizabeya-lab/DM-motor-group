@@ -1,5 +1,8 @@
 'use strict';
 /* DM Motor Group — HTTP server (zero dependencies) */
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+const require = createRequire(import.meta.url);
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -7,7 +10,7 @@ const { q, jparse } = require('./lib/db');
 const api = require('./lib/api');
 
 const PORT = process.env.PORT || 3000;
-const ROOT = __dirname;
+const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(ROOT, 'public');
 const ADMIN = path.join(ROOT, 'admin');
 const UPLOADS = path.join(ROOT, 'uploads');
@@ -134,8 +137,9 @@ const server = http.createServer((req, res) => {
         image: cover && cover.url ? base + cover.url : undefined,
         itemCondition: v.condition === 'New' ? 'https://schema.org/NewCondition' : 'https://schema.org/UsedCondition',
       };
-      if (!v.description) ld.description = `View the ${v.brand} ${v.model} ${v.year} at DM Motor Group.`;
-      else ld.description = v.description.slice(0, 300);
+      const seoDesc = String(v.description || '').replace(/\bnot verified\s*:?[^.]*/gi, '').replace(/\s+/g, ' ').trim();
+      if (!seoDesc) ld.description = `View the ${v.brand} ${v.model} ${v.year} at DM Motor Group.`;
+      else ld.description = seoDesc.slice(0, 300);
       return serveShell(req, res, {
         title: `${v.brand} ${v.model} ${v.year} — DM Motor Group`,
         desc: v.description ? String(v.description).slice(0, 180) : `View the ${v.brand} ${v.model} ${v.year} at DM Motor Group.`,

@@ -48,9 +48,15 @@ console.log('accounts:', await evl(`document.querySelectorAll('#baTbl tbody tr')
 /* a USD-priced vehicle: no USD account available */
 await send('Page.navigate', { url: 'https://dmmotorgroup.com/vehicles/rolls-royce-cullinan-2025' });
 await wait(7000);
-console.log('1. USD vehicle - amount prefilled:', await evl(`(async () => {
-  document.querySelector('#btnPayBank').click();
-  await new Promise((r) => setTimeout(r, 2500));
+const openBankModal = async () => evl(`(async () => {
+  document.querySelector('#btnReserve').click();
+  await new Promise((r) => setTimeout(r, 1500));
+  const btn = document.querySelector('#pmBankPay');
+  if (btn) { btn.click(); await new Promise((r) => setTimeout(r, 2000)); }
+  return true;
+})()`);
+console.log('1. USD vehicle - open checkout, switch to bank transfer:', await openBankModal());
+console.log('   USD vehicle - amount prefilled:', await evl(`(async () => {
   return JSON.stringify({ amount: document.querySelector('#btAmount').value, currency: document.querySelector('#btCurrency').value });
 })()`));
 console.log('   buyer selects NGN (the only account we have):', await evl(`(async () => {
@@ -64,9 +70,8 @@ console.log('   buyer selects NGN (the only account we have):', await evl(`(asyn
 /* now check a vehicle whose price is 0 */
 await send('Page.navigate', { url: 'https://dmmotorgroup.com/vehicles/mercedes-amg-gle-53-coupe-red-2021' });
 await wait(7000);
-console.log('2. price-0 vehicle - amount field:', await evl(`(async () => {
-  document.querySelector('#btnPayBank').click();
-  await new Promise((r) => setTimeout(r, 2500));
+console.log('2. price-0 vehicle - open checkout:', await openBankModal());
+console.log('   price-0 vehicle - amount field:', await evl(`(async () => {
   return JSON.stringify({ amount: document.querySelector('#btAmount').value, currency: document.querySelector('#btCurrency').value });
 })()`));
 

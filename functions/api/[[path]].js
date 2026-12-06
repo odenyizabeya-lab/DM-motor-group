@@ -8,8 +8,9 @@ import aiCustomer from '../../shared/ai-customer.js';
 import emailService from '../../shared/email-service.js';
 import { ORDER_STAGES, RESERVATION_STAGES, RESERVATION_TERMS, stageByKey, stageIndex, reservationStageByKey, buildPdf, invoiceNumber } from '../../shared/order-stages.js';
 import aiService from '../../shared/ai-service.js';
-import youtubeAutomation from '../../shared/youtube.js';
+import youtubeAutomation, { getConnectionStatus as youtubeConnectionStatus } from '../../shared/youtube.js';
 import { normalizeSettings, toDbSettingsPatch, publicSettings } from '../../shared/settings.js';
+import aiChat from '../../lib/ai-chat.cjs';
 
 const readJson = L.readJson;
 
@@ -149,7 +150,9 @@ route('GET', '/api/home', async ({ env }) => {
     L.rest.get(env, 'vehicles', { select: '*', status: 'eq.published', is_featured: 'eq.true', order: 'updated_at.desc', limit: '8' }),
     L.rest.get(env, 'vehicles', { select: '*', status: 'eq.published', order: 'created_at.desc', limit: '12' }),
     L.rest.get(env, 'media', {
-      select: 'id,type,url,thumb_url,caption,category,vehicle_id,vehicles!media_vehicle_id_fkey(slug,brand,model,year)',
+      /* !inner keeps the status filter in the database; a LEFT join here would
+       * spend the 8-row limit on draft vehicles and leave the homepage empty. */
+      select: 'id,type,url,thumb_url,caption,category,vehicle_id,vehicles!media_vehicle_id_fkey!inner(slug,brand,model,year)',
       type: 'eq.video', 'vehicles.status': 'in.(published,reserved)', order: 'id.desc', limit: '8',
     }),
     L.rest.get(env, 'testimonials', { select: '*', status: 'eq.approved', order: 'id.desc', limit: '9' }),
@@ -271,14 +274,16 @@ route('POST', '/api/chat/conversation', async ({ env, request, ip }) => {
 
 /* GET /api/chat/poll?conversationId=&token=&after= — messages + meta (customer-facing) */
 route('GET', '/api/chat/poll', async ({ env, request, q, ip }) => {
-  if (!L.rateLimit(`chatpoll:${ip || 'x'}`, 120, 10 * 60e3)) throw L.err(429, 'Too many requests.');
+  /* 4s polling = 150 requests/10min; leave headroom for reconnects and tabs */
+  if (!L.rateLimit(`chatpoll:${ip || 'x'}`, 400, 10 * 60e3)) throw L.err(429, 'Too many requests.');
   const { user, guestToken } = await webAuth(env, request, q, null);
   const conversationId = String(q('conversationId') || '').trim();
   const access = await webChat.accessConversation(env, { user, guestToken, conversationId });
   if (!access) throw L.err(404, 'Conversation not found.');
   const after = +(q('after') || 0) || 0;
-  const messages = await webChat.listMessages(env, access.id, { after });
+  /* reliable receipts: delivered on poll, read when the customer has the room open */
   await webChat.markDeliveredToCustomer(env, access.id);
+  const messages = await webChat.listMessages(env, access.id, { after });
   return L.json({
     ok: true,
     conversationId: access.id,
@@ -288,6 +293,7 @@ route('GET', '/api/chat/poll', async ({ env, request, q, ip }) => {
     aiPaused: !!access.ai_paused,
     important: !!access.important,
     messages,
+    readThrough: await webChat.customerReadThrough(env, access.id),
   });
 });
 
@@ -301,7 +307,11 @@ route('POST', '/api/chat/message', async ({ env, request, ip, ctx }) => {
   const access = await webChat.accessConversation(env, { user, guestToken, conversationId });
   if (!access) throw L.err(404, 'Conversation not found.');
   const attachments = (Array.isArray(b.attachments) ? b.attachments : []).slice(0, 6);
-  const msg = await webChat.addCustomerMessage(env, access, { text: b.text, attachments });
+  const { msg, duplicate } = await webChat.addCustomerMessage(env, access, { text: b.text, attachments });
+  if (duplicate) {
+    /* idempotent retry — return the original message without a second reply */
+    return L.json({ ok: true, messageId: msg.id, conversationId: access.id, duplicate: true, status: access.status, ai: { skipped: true, reason: 'duplicate' } });
+  }
   const aiResult = await webChat.generateWebAiReply(env, { ...access, message_count: (access.message_count || 0) + 1 }).catch((e) => ({ error: String((e && e.message) || e).slice(0, 200) }));
   if (ctx && aiResult && aiResult.escalated) ctx.waitUntil(Promise.resolve());
   const fresh = await L.rest.get(env, 'ai_conversations', { id: `eq.${access.id}`, select: 'status,human_takeover,escalated,ai_paused,important,message_count' }).catch(() => []);
@@ -342,24 +352,9 @@ route('POST', '/api/chat/attachment', async ({ env, request, ip }) => {
   return L.json({ ok: true, attachment: saved });
 });
 
-/* POST /api/chat/human-request — customer asks for a human representative */
-route('POST', '/api/chat/human-request', async ({ env, request, ip }) => {
-  const b = await L.readJson(request, 16 * 1024);
-  const { user, guestToken } = await webAuth(env, request, null, b);
-  const conversationId = String(b.conversationId || '').trim();
-  const access = await webChat.accessConversation(env, { user, guestToken, conversationId });
-  if (!access) throw L.err(404, 'Conversation not found.');
-  await L.rest.update(env, 'ai_conversations', { id: access.id }, {
-    human_takeover: true, escalated: true, escalation_reason: 'customer requested human',
-    updated_at: new Date().toISOString(),
-  }, true);
-  await webChat.addDealershipMessage(env, access.id, {
-    text: 'You asked to speak with our team — a dealership representative will take over this conversation shortly.',
-    direction: 'internal', status: 'sent',
-  });
-  await L.logActivity(env, 'system', 'chat_human_requested', `customer requested human for conversation ${access.id}`).catch(() => {});
-  return L.json({ ok: true, humanTakeover: true });
-});
+/* NOTE: the human-representative request endpoint has been removed.
+ * The messaging room is one seamless dealership experience — the team
+ * reviews every conversation in Admin → AI Conversations and replies here. */
 
 /* ============ Web Messaging — staff/admin API ============ */
 
@@ -376,6 +371,8 @@ route('GET', '/api/admin/chat/conversations/:id', async ({ env, request, g }) =>
   const rows = await L.rest.get(env, 'ai_conversations', { id: `eq.${String(g.id).trim()}`, select: '*' }).catch(() => []);
   const c = rows && rows[0];
   if (!c) throw L.err(404, 'Conversation not found.');
+  /* the team has opened the thread — give the customer honest read receipts */
+  await webChat.markCustomerMessagesRead(env, c.id);
   const messages = await webChat.listMessages(env, c.id, { limit: 500 });
   const vehicle = c.vehicle_id
     ? (await L.rest.get(env, 'vehicles', { id: `eq.${c.vehicle_id}`, select: 'id,brand,model,year,slug,price,currency' }).catch(() => []))[0] || null
@@ -722,9 +719,13 @@ route('GET', '/api/vehicles', async ({ env, request, q }) => {
   const staffList = !!(u && ['admin', 'manager', 'viewer'].includes(u.role) && q('scope') === 'admin');
 
   const filters = {};
+  /* scope=collection is the intentional "show every car we hold" view used by
+   * the public showroom. It includes drafts and sold cars so customers can
+   * browse the entire collection; the default remains available stock only. */
+  const wholeCollection = q('scope') === 'collection' || q('status') === 'all';
   if (staffList) {
-    if (q('status')) filters.status = `eq.${imp(q('status'))}`;
-  } else filters.status = 'in.(published,reserved)';
+    if (q('status') && !wholeCollection) filters.status = `eq.${imp(q('status'))}`;
+  } else if (!wholeCollection) filters.status = 'in.(published,reserved)';
 
   if (q('q')) {
     const w = `(brand.ilike."%${imp(q('q'))}%",model.ilike."%${imp(q('q'))}%",description.ilike."%${imp(q('q'))}%",vin.ilike."%${imp(q('q'))}%",location.ilike."%${imp(q('q'))}%")`;
@@ -768,13 +769,14 @@ route('GET', '/api/vehicles/:slug', async ({ env, request, g, ctx }) => {
   if (!v) throw L.err(404, 'Vehicle not found.');
   const u = await L.authUser(env, request);
   const isStaff = !!(u && ['admin', 'manager', 'viewer'].includes(u.role));
-  if (!isStaff && !['published', 'reserved'].includes(v.status)) throw L.err(404, 'Vehicle not found.');
+  /* Every car in the collection has a public detail page, including drafts and
+   * sold cars — the listing links to them and the flag explains their status. */
   if (!isStaff && ctx) ctx.waitUntil(L.rest.rpc(env, 'vehicle_viewed', { p_id: v.id }).catch(() => {}));
 
   const [md, similar] = await Promise.all([
     L.rest.get(env, 'media', { vehicle_id: `eq.${v.id}`, select: '*', order: 'position.asc,id.asc' }),
     L.rest.get(env, 'vehicles', {
-      select: '*', status: 'in.(published,reserved)', id: `neq.${v.id}`,
+      select: '*', id: `neq.${v.id}`,
       or: `(category.eq.${imp(v.category)},brand.eq.${imp(v.brand)})`,
       order: 'price.asc,id.asc', limit: '8',
     }),
@@ -800,11 +802,24 @@ route('GET', '/api/vehicles/:slug', async ({ env, request, g, ctx }) => {
 route('GET', '/api/videos', async ({ env, q }) => {
   const page = Math.max(+(q('page')) || 1, 1);
   const per = Math.min(+(q('per')) || 18, 50);
+  /* scope=collection shows the entire fleet's footage, including videos on
+   * draft vehicles — the same whole-collection view used by the showroom. */
+  const whole = q('scope') === 'collection' || q('status') === 'all';
+  const match = { type: 'eq.video' };
+  if (!whole) match['vehicles.status'] = 'in.(published,reserved)';
+  const embed = whole
+    ? 'vehicles!media_vehicle_id_fkey(slug,brand,model,year,price,currency)'
+    : 'vehicles!media_vehicle_id_fkey!inner(slug,brand,model,year,price,currency)';
   const [total, rows] = await Promise.all([
-    countOf(env, 'media', { type: 'eq.video', 'vehicles.status': 'in.(published,reserved)', select: 'id,vehicles!media_vehicle_id_fkey!inner(status)' }),
+    whole
+      ? L.rest.count(env, 'media', match)
+      : countOf(env, 'media', { ...match, select: 'id,vehicles!media_vehicle_id_fkey!inner(status)' }),
     L.rest.get(env, 'media', {
-      select: 'id,url,thumb_url,caption,vehicle_id,vehicles!media_vehicle_id_fkey(slug,brand,model,year,price,currency)',
-      type: 'eq.video', 'vehicles.status': 'in.(published,reserved)',
+      /* !inner filters parent media rows by vehicle status BEFORE limit/offset.
+       * Without it pagination consumes unmatched videos and the JS filter then
+       * drops them, leaving only a handful per page. */
+      select: `id,url,thumb_url,caption,vehicle_id,${embed}`,
+      ...match,
       order: 'id.desc', limit: String(per), offset: String((page - 1) * per),
     }),
   ]);
@@ -855,7 +870,7 @@ route('POST', '/api/enquiries', async ({ env, request, ip, ctx }) => {
   if (dup === true) return L.json({ ok: true, message: 'Your enquiry has been received.' });
 
   const u = await L.authUser(env, request);
-  const TYPE_LABEL = { price: 'pricing & availability', inspection: 'physical inspection', testdrive: 'viewing / test drive', delivery: 'delivery & export', purchase: 'purchase & reservation', pictures: 'extra photographs', videos: 'extra videos', whatsapp: 'WhatsApp contact', question: 'your question' };
+  const TYPE_LABEL = { price: 'pricing & availability', inspection: 'physical inspection', testdrive: 'viewing / test drive', delivery: 'delivery & export', purchase: 'purchase & reservation', pictures: 'extra photographs', videos: 'extra videos', whatsapp: 'WhatsApp contact', question: 'your question', livevideo: 'live video presentation' };
   const type = L.ENQ_TYPES.includes(b.type) ? b.type : 'question';
   const saved = await L.rest.insert(env, 'enquiries', {
     vehicle_id: vehicle ? vehicle.id : null,
@@ -892,6 +907,217 @@ route('POST', '/api/enquiries', async ({ env, request, ip, ctx }) => {
     ok: true, id: saved && saved.id,
     message: `Thank you — your ${TYPE_LABEL[type]} request has been sent to our team. We respond within one business day.`,
   });
+});
+
+/* ----------------------------------------------------------- AI assistant */
+/* The AI assistant is the first point of contact for vehicle questions,
+ * prices, availability, delivery, payments and reservations. Conversations
+ * are stored in ai_conversations + ai_messages; enquiries collected by the
+ * AI are saved in enquiries and reach the admin dashboard. */
+const aiGenRef = () => 'AIC-' + new Date().toISOString().slice(2, 10).replaceAll('-', '') + '-' + String(Math.floor(Math.random() * 999999)).padStart(6, '0');
+/* Reference number shown in the admin enquiries list for AI-collected enquiries.
+ * This schema has no enquiries.reference_id column; the reference is stored in
+ * the conversation subject and embedded in the enquiry message text instead. */
+const aiConvRef = (conv) => (conv && conv.subject) ? conv.subject : ('AIC-' + String(conv && conv.id != null ? conv.id : '').slice(0, 6));
+const aiDirUser = (d) => (d === 'inbound' ? 'user' : 'ai');
+async function aiSmap(env) {
+  const rows = await L.rest.get(env, 'settings', { select: 'key,value' }).catch(() => []);
+  return normalizeSettings(rows);
+}
+function aiKnowledge(smap, veh, vehs, media) {
+  const lines = ['BUSINESS FACTS (from settings)',
+    `Company: ${smap.company_name || 'DM Motor Group'}`,
+    `Official email: ${smap.email_sales || ''}`,
+    `Hours: ${smap.hours || ''}`,
+    `Address: ${smap.address_primary || ''}`,
+    `Currency: ${smap.currency || ''}`,
+    `Payment policy: ${smap.payment_info || 'Payments are made by bank transfer to our verified company account; our accounts team confirms every transfer by hand before the order is completed.'}`,
+    'Reservation policy: a deposit applies against the purchase price; one vehicle may be held with a reservation; terms are confirmed in writing before any payment.',
+    'Delivery policy: our logistics partners arrange worldwide delivery; timing and cost are confirmed in writing by our team before payment.',
+    'Payment progress: completed purchases and payment statuses are tracked in the CRM and shown to the customer on their account dashboard (/account); our team keeps the full payment history on file.',
+    `Dealership-corrected notes (admin approved): ${smap.ai_knowledge || ''}`,
+  ];
+  const mf = aiChat.mediaFacts(media);
+  if (mf) lines.push(mf);
+  lines.push(''); lines.push(aiChat.vehicleFacts(veh));
+  if (veh && veh.slug) lines.push('Vehicle page: https://dmmotorgroup.com/vehicles/' + veh.slug);
+  lines.push(''); lines.push(aiChat.inventorySnapshot(vehs));
+  return lines.join('\n');
+}
+
+route('POST', '/api/ai/start', async ({ env, request }) => {
+  const b = await readJson(request);
+  let vehicle = null;
+  const wid = b && b.vehicleId ? +b.vehicleId : 0;
+  if (wid) {
+    const vr = await L.rest.get(env, 'vehicles', { id: `eq.${wid}`, select: 'id,status' }).catch(() => []);
+    if (vr && vr[0] && ['published', 'reserved'].includes(vr[0].status)) vehicle = vr[0];
+  }
+  const token = 'ai_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+  const ref = aiGenRef();
+  const conv = await L.rest.insert(env, 'ai_conversations', {
+    reply_token: token,
+    customer_email: '',
+    customer_name: '',
+    vehicle_id: vehicle ? vehicle.id : null,
+    status: 'open',
+    subject: ref,
+    channel: 'web',
+  }).catch(() => null);
+  const id = conv && conv.id;
+  await L.logActivity(env, 'customer', 'ai_session_started', (conv && conv.subject) || ref);
+  return L.json({ sessionToken: token, sessionId: id || null, referenceId: conv && conv.subject ? conv.subject : ref });
+});
+
+route('POST', '/api/ai/chat', async ({ env, request, ip }) => {
+  const b = await readJson(request);
+  const token = String(b && b.sessionToken || '').trim();
+  if (!token) throw L.err(400, 'sessionToken is required.');
+  const msg = String(b && b.message || '').trim().slice(0, 4000);
+  if (!msg) throw L.err(400, 'Please write a message.');
+  const smap = await aiSmap(env);
+  if (smap.ai_assistant_enabled === '0') throw L.err(409, 'AI customer service is not enabled.');
+  const rows = await L.rest.get(env, 'ai_conversations', { reply_token: `eq.${token}`, select: '*' }).catch(() => []);
+  let conv = rows && rows[0];
+  if (!conv) {
+    conv = await L.rest.insert(env, 'ai_conversations', {
+      reply_token: token,
+      customer_email: '',
+      customer_name: '',
+      vehicle_id: b && b.vehicleId ? +b.vehicleId : null,
+      status: 'open',
+      subject: aiGenRef(),
+      channel: 'web',
+    }).catch(() => null);
+  }
+  if (!conv) throw L.err(500, 'Unable to start session.');
+  const sel = conv.id;
+  const ref = conv.subject || aiGenRef();
+  await L.rest.insert(env, 'ai_messages', { conversation_id: sel, direction: 'inbound', body_text: msg }).catch(() => {});
+  const veh = conv.vehicle_id ? await aiCustomer.getVehicle(env, conv.vehicle_id) : null;
+  const media = veh && veh.id ? await L.rest.get(env, 'media', { vehicle_id: `eq.${veh.id}`, select: 'type,url,caption', order: 'id.asc', limit: '6' }).catch(() => []) : [];
+  const vehs = await L.rest.get(env, 'vehicles', { status: 'in.(published,reserved)', select: 'brand,model,year,price,currency,status', order: 'year.desc', limit: '30' }).catch(() => []);
+  const knowledge = aiKnowledge(smap, veh, vehs, media);
+  const history = await L.rest.get(env, 'ai_messages', { conversation_id: `eq.${sel}`, select: 'direction,body_text', order: 'created_at.asc,id.asc', limit: '24' }).catch(() => []);
+  const cfg = await aiCustomer.loadConfig(env).catch(() => ({ settings: {}, public: {}, geminiKey: smap.ai_gemini_key || '' }));
+  const out = await aiChat.aiChat({
+    apiKey: cfg.geminiKey || smap.ai_gemini_key,
+    model: smap.ai_model || smap.gemini_model,
+    system: aiChat.systemPrompt(knowledge),
+    messages: [{ role: 'user', text: `Conversation so far (oldest first):\n${(history || []).map((m) => `${m.direction === 'inbound' ? 'Customer' : 'AI'}: ${m.body_text}`).join('\n')}\n\nCustomer message: ${msg}` }],
+  });
+  const reply = String(out.reply || '').trim() || 'Thank you for your message — our team will reply to you by email shortly.';
+  await L.rest.insert(env, 'ai_messages', { conversation_id: sel, direction: 'outbound', body_text: reply }).catch(() => {});
+  if (out.escalate) {
+    await L.rest.update(env, 'ai_conversations', { id: sel }, { status: 'open', escalated: true, human_takeover: true, last_direction: 'inbound', last_message_at: new Date().toISOString(), updated_at: new Date().toISOString() }, true).catch(() => {});
+    /* some schemas spell the column human_requested instead of human_takeover */
+    await L.rest.update(env, 'ai_conversations', { id: sel }, { human_requested: true, updated_at: new Date().toISOString() }, true).catch(() => {});
+    await L.rest.insert(env, 'enquiries', {
+      vehicle_id: conv.vehicle_id,
+      name: String(b && b.name || '').trim(),
+      email: String(b && b.email || '').trim(),
+      type: 'ai_chat',
+      message: `AI assistant session ${ref}: ${msg}`,
+      status: 'new',
+      ip,
+    }).catch(() => {});
+    await aiCustomer.alertAdmin(env, cfg, `AI customer enquiry — ${String(b && b.name || b.email || 'website visitor')}`,
+      `Session ${ref}: "${msg.slice(0, 200)}". Review in Admin → AI Conversations.`).catch(() => {});
+  }
+  const msgs = await L.rest.get(env, 'ai_messages', { conversation_id: `eq.${sel}`, select: 'direction,body_text,created_at', order: 'created_at.asc' }).catch(() => []);
+  return L.json({ sessionId: sel, reply, escalated: !!out.escalate, messages: (msgs || []).map((m) => ({ direction: aiDirUser(m.direction), body_text: m.body_text, created_at: m.created_at })) });
+});
+
+route('GET', '/api/ai/chat/:token', async ({ env, g }) => {
+  const conv = (await L.rest.get(env, 'ai_conversations', { reply_token: `eq.${g.token}`, select: '*' }).catch(() => []))[0];
+  if (!conv) return L.json({ error: 'Session not found.' }, 404);
+  const msgs = await L.rest.get(env, 'ai_messages', { conversation_id: `eq.${conv.id}`, select: 'direction,body_text,created_at', order: 'created_at.asc' }).catch(() => []);
+  return L.json({ session: { id: conv.id, sessionToken: conv.reply_token, status: conv.status, escalated: !!conv.escalated, humanRequested: !!(conv.human_takeover || conv.human_requested), referenceId: aiConvRef(conv) }, messages: (msgs || []).map((m) => ({ direction: aiDirUser(m.direction), body_text: m.body_text, created_at: m.created_at })) });
+});
+
+route('POST', '/api/ai/escalate', async ({ env, request }) => {
+  const b = await readJson(request);
+  const token = String(b && b.sessionToken || '').trim();
+  if (!token) throw L.err(400, 'sessionToken is required.');
+  const conv = (await L.rest.get(env, 'ai_conversations', { reply_token: `eq.${token}`, select: '*' }).catch(() => []))[0];
+  if (!conv) throw L.err(404, 'Session not found.');
+  if (!conv.escalated) {
+    await L.rest.update(env, 'ai_conversations', { id: conv.id }, { status: 'open', escalated: true, human_takeover: true, updated_at: new Date().toISOString() }, true).catch(() => {});
+    await L.rest.update(env, 'ai_conversations', { id: conv.id }, { human_requested: true, updated_at: new Date().toISOString() }, true).catch(() => {});
+    const ref = aiConvRef(conv);
+    await L.rest.insert(env, 'enquiries', {
+      name: String(b && b.name || '').trim(),
+      email: String(b && b.email || '').trim(),
+      type: 'ai_chat',
+      message: `AI assistant session ${ref}: customer requested a human representative.`,
+      status: 'new',
+    }).catch(() => {});
+    const cfg = await aiCustomer.loadConfig(env).catch(() => ({ settings: {}, public: {} }));
+    await aiCustomer.alertAdmin(env, cfg, `AI customer enquiry — ${String(b && b.name || b.email || 'website visitor')}`, `Session ${ref}: customer requested a human representative. Review in Admin → AI Conversations.`).catch(() => {});
+  }
+  const smap = await aiSmap(env);
+  return L.json({ ok: true, escalated: true, sessionId: conv.id, referenceId: aiConvRef(conv), officialEmail: smap.email_sales || '' });
+});
+
+route('GET', '/api/ai/sessions', async ({ env, request, url }) => {
+  await L.staff(env, request);
+  const status = url.searchParams.get('status') || '';
+  const want = status === 'active' ? 'open' : status;
+  let rows = await L.rest.get(env, 'ai_conversations', { select: '*', order: 'updated_at.desc', limit: '200' }).catch(() => []);
+  rows = (rows || []).filter((s) => !want || s.status === want);
+  const ids = rows.map((r) => r.vehicle_id).filter(Boolean);
+  const vrows = ids.length ? await L.rest.get(env, 'vehicles', { id: `in.(${ids.join(',')})`, select: 'id,brand,model,year' }).catch(() => []) : [];
+  const vmap = new Map(vrows.map((v) => [v.id, v]));
+  const counts = Object.fromEntries((await L.rest.get(env, 'ai_messages', { select: 'conversation_id', limit: '500' }).catch(() => []) || []).reduce((acc, m) => { acc[m.conversation_id] = (acc[m.conversation_id] || 0) + 1; return acc; }, {}));
+  return L.json(rows.map((s) => ({ ...s, status: s.status === 'open' ? 'active' : s.status, vehicle: s.vehicle_id ? (vmap.get(s.vehicle_id) || null) : null, messageCount: counts[s.id] || 0 })));
+});
+
+route('GET', '/api/ai/sessions/:id', async ({ env, request, g }) => {
+  await L.staff(env, request);
+  const conv = (await L.rest.get(env, 'ai_conversations', { id: `eq.${g.id}`, select: '*' }).catch(() => []))[0];
+  if (!conv) return L.json({ error: 'Not found' }, 404);
+  const msgs = await L.rest.get(env, 'ai_messages', { conversation_id: `eq.${conv.id}`, select: 'id,direction,body_text,created_at,corrected_by', order: 'created_at.asc' }).catch(() => []);
+  const veh = conv.vehicle_id ? await L.rest.get(env, 'vehicles', { id: `eq.${conv.vehicle_id}`, select: 'brand,model,year,slug,status' }).catch(() => []) : [];
+  return L.json({ session: { ...conv, vehicle: veh[0] || null, referenceId: aiConvRef(conv) }, messages: (msgs || []).map((m) => ({ ...m, direction: aiDirUser(m.direction) })) });
+});
+
+route('PUT', '/api/ai/sessions/:id', async ({ env, request, g }) => {
+  await L.staff(env, request);
+  const b = await readJson(request);
+  if (typeof b.status === 'string') {
+    await L.rest.update(env, 'ai_conversations', { id: g.id }, { status: b.status }, true).catch(() => {});
+  }
+  if (typeof b.admin_note === 'string') {
+    await L.rest.update(env, 'ai_conversations', { id: g.id }, { admin_note: b.admin_note.slice(0, 1000) }, true).catch(() => {});
+  }
+  return L.json({ ok: true });
+});
+
+route('PUT', '/api/ai/messages/:id', async ({ env, request, g }) => {
+  const u = await L.staff(env, request);
+  const b = await readJson(request);
+  if (typeof b.body_text !== 'string' || !String(b.body_text).trim()) throw L.err(400, 'body_text is required.');
+  const m = (await L.rest.get(env, 'ai_messages', { id: `eq.${+g.id}`, select: '*' }).catch(() => []))[0];
+  if (!m) throw L.err(404, 'Not found.');
+  await L.rest.update(env, 'ai_messages', { id: m.id }, { body_text: String(b.body_text).slice(0, 4000), corrected_by: (u && u.email) || '' }, true).catch(() => {});
+  await L.logActivity(env, 'admin', 'ai_message_corrected', `Session message #${m.id} (${m.direction}) corrected`);
+  return L.json({ ok: true });
+});
+
+route('GET', '/api/ai/settings', async ({ env, request }) => {
+  await L.staff(env, request);
+  const rows = await L.rest.get(env, 'settings', { key: 'like.ai_%', select: 'key,value' }).catch(() => []);
+  return L.json(Object.fromEntries((rows || []).map((r) => [r.key, r.value])));
+});
+
+route('PUT', '/api/ai/settings', async ({ env, request }) => {
+  await L.requireAuth(env, request, ['admin']);
+  const b = await readJson(request);
+  const patch = toDbSettingsPatch(b);
+  if (!Object.keys(patch).length) return L.json({ ok: true });
+  await L.rest.rpc(env, 'set_settings', { p: patch }).catch(() => {});
+  await L.logActivity(env, 'admin', 'ai_settings_updated', Object.keys(patch).join(', '));
+  return L.json({ ok: true });
 });
 
 /* --------------------------------------------------------- testimonials */
@@ -948,6 +1174,12 @@ route('POST', '/api/auth/login', async ({ env, request, ip, ctx }) => {
   const payload = await L.loginPayload(env, request, ip);
   if (ctx) ctx.waitUntil(L.logActivity(env, payload.user.email, 'login', `Sign-in (${payload.user.role})`));
   return L.json(payload);
+});
+
+route('POST', '/api/auth/refresh', async ({ env, request }) => {
+  const b = await readJson(request);
+  const r = await L.refreshToken(env, b && b.refreshToken);
+  return L.json({ token: r.token, refreshToken: r.refreshToken || '', user: r.user || null });
 });
 
 route('POST', '/api/auth/logout', () => L.json({ ok: true }));
@@ -1086,9 +1318,8 @@ route('POST', '/api/orders', async ({ env, request, ctx }) => {
   const u = await L.requireAuth(env, request);
   const b = await readJson(request);
   const type = b.type === 'purchase' ? 'purchase' : 'reservation';
-  const vr = await L.rest.get(env, 'vehicles', { id: `eq.${+b.vehicleId || 0}`, select: 'id,slug,brand,model,year,price,currency,status' });
-  const v = vr && vr[0];
-  if (!v || !['published', 'reserved'].includes(v.status)) throw L.err(404, 'Vehicle not found.');
+  const v = await checkoutVehicle(env, b, { requirePrice: false });
+  if (!['published', 'reserved'].includes(v.status)) throw L.err(409, 'This vehicle is not available for orders.');
   const saved = await L.rest.insert(env, 'orders', {
     vehicle_id: v.id, user_id: u.id, type,
     amount: v.price, currency: v.currency,
@@ -1130,6 +1361,13 @@ function orderOut(o) {
     vehicleSlug: o.vehicles ? o.vehicles.slug : '',
     stage, stageLabel: stageByKey(stage).label, stageIndex: stageIndex(stage),
     stageUpdatedAt: (n.order && n.order.stageUpdatedAt) || '',
+    reference: pay ? (pay.reference || '') : ((n.reservation && n.reservation.reference) || ''),
+    paymentMethod: pay ? (pay.method || 'bank_transfer') : (n.reservation ? 'reservation' : ''),
+    transactionReference: pay ? (pay.txRef || pay.flwRef || pay.transactionReference || '') : '',
+    customer: pay ? (pay.customer || {}) : ((n.reservation && n.reservation.customer) || {}),
+    delivery: pay ? (pay.customer || {}) : {},
+    reviewedBy: pay ? (pay.reviewedBy || '') : '',
+    reviewedAt: pay ? (pay.reviewedAt || '') : '',
     payment: pay ? { reference: pay.reference, status: pay.status, statusLabel: pay.statusLabel, bankName: pay.bankName, accountNumber: pay.accountNumber, submittedAt: pay.submittedAt, hasReceipt: !!pay.receiptPath } : null,
     reservation: res ? { stage: res.stage, stageLabel: reservationStageByKey(res.stage).label, deposit: res.deposit, reference: res.reference, terms: res.terms } : null,
   };
@@ -1138,10 +1376,8 @@ function orderOut(o) {
 /* A buyer asks to reserve a vehicle. Only one live reservation may exist. */
 route('POST', '/api/reservations', async ({ env, request, ctx }) => {
   const b = await readJson(request);
-  const vehicleId = +b.vehicleId || 0;
-  const vr = await L.rest.get(env, 'vehicles', { id: `eq.${vehicleId}`, select: 'id,slug,brand,model,year,price,currency,status' });
-  const v = vr && vr[0];
-  if (!v) throw L.err(404, 'That vehicle could not be found.');
+  const v = await checkoutVehicle(env, b, { requirePrice: false });
+  const vehicleId = v.id;
   if (v.status === 'sold') throw L.err(409, 'That vehicle has already been sold.');
   const name = String(b.name || '').trim().slice(0, 120);
   const email = String(b.email || '').trim().slice(0, 160).toLowerCase();
@@ -1429,8 +1665,21 @@ route('GET', '/api/admin/vehicles', async ({ env, request, q }) => {
   const filters = {};
   if (q('status')) filters.status = `eq.${imp(q('status'))}`;
   if (q('q')) filters.or = `(brand.ilike."%${imp(q('q'))}%",model.ilike."%${imp(q('q'))}%",vin.ilike."%${imp(q('q'))}%")`;
-  const rows = await L.rest.get(env, 'vehicles', { ...filters, select: '*', order: 'updated_at.desc,id.desc', limit: '500' });
-  return L.json(await withMedia(env, rows || []));
+  /* No arbitrary display cap: walk every page of the exact result set. The
+   * 100-row chunk is only a transport page size, not a limit on what the
+   * administrator can see. */
+  const total = await L.rest.count(env, 'vehicles', filters);
+  const rows = [];
+  const CHUNK = 100;
+  for (let offset = 0; offset < total || (offset === 0 && total === 0); offset += CHUNK) {
+    const part = await L.rest.get(env, 'vehicles', {
+      ...filters, select: '*', order: 'updated_at.desc,id.desc',
+      limit: String(CHUNK), offset: String(offset),
+    }).catch(() => []);
+    rows.push(...(part || []));
+    if (!part || part.length < CHUNK) break;
+  }
+  return L.json(await withMedia(env, rows));
 });
 
 route('POST', '/api/admin/vehicles', async ({ env, request, ctx }) => {
@@ -2233,17 +2482,20 @@ route('GET', '/api/payment-methods/bank-accounts', async ({ env, q }) => {
 });
 
 /* ============================================================== PAYMENTS
-   A manual bank transfer is stored as an order with the payment details in
-   the notes column. A payment is NEVER confirmed automatically: only a staff
-   member can confirm it after checking the bank account.
+   Two payment methods: Flutterwave (online — verified by the Flutterwave API
+   on return from the checkout page) and a manual bank transfer (our verified
+   company accounts — verified by staff). A payment is NEVER confirmed
+   automatically: only a staff member can confirm a bank transfer after
+   checking the money arrived, and a Flutterwave payment only after Flutterwave
+   reports it successful.
    ======================================================================== */
 const PAY_STATUSES = ['awaiting_payment', 'payment_submitted', 'under_verification', 'confirmed', 'rejected', 'refunded'];
 const PAY_LABEL = {
-  awaiting_payment: 'Awaiting Payment',
-  payment_submitted: 'Payment Submitted',
-  under_verification: 'Under Verification',
-  confirmed: 'Confirmed',
-  rejected: 'Rejected',
+  awaiting_payment: 'Pending',
+  payment_submitted: 'Awaiting Bank Transfer Verification',
+  under_verification: 'Awaiting Bank Transfer Verification',
+  confirmed: 'Paid',
+  rejected: 'Failed',
   refunded: 'Refunded',
 };
 /* The orders table only allows a fixed set of values, so the payment status is
@@ -2305,12 +2557,40 @@ async function dealershipEmail(env) {
   return '';
 }
 
+/* One safe resolver for every purchase entry point. It accepts the numeric id
+ * or the slug, and refuses vehicles that are not actually for sale. */
+async function checkoutVehicle(env, input, { requirePrice = true } = {}) {
+  const rawId = String(input && input.vehicleId != null ? input.vehicleId : '').trim();
+  const slug = String((input && input.slug) || '').trim().toLowerCase();
+  if (!/^\d+$/.test(rawId) && !slug) throw L.err(400, 'No vehicle was selected. Please choose a vehicle from the showroom.');
+  const filter = /^\d+$/.test(rawId) ? { id: `eq.${Number(rawId)}` } : { slug: `eq.${imp(slug)}` };
+  let rows;
+  try {
+    rows = await L.rest.get(env, 'vehicles', {
+      ...filter, select: 'id,slug,brand,model,year,price,currency,status,vin',
+    });
+  } catch {
+    throw Object.assign(L.err(503, 'Vehicle information is temporarily unavailable. Please try again shortly.'), { expose: true });
+  }
+  const vehicle = rows && rows[0];
+  if (!vehicle) throw L.err(404, 'That vehicle could not be found. Please open the vehicle again from the showroom.');
+  if (['sold', 'draft'].includes(vehicle.status)) throw L.err(409, `${vehicle.brand} ${vehicle.model} ${vehicle.year} is ${vehicle.status} and is not available for purchase.`);
+  if (requirePrice && !(Number(vehicle.price) > 0)) throw L.err(400, 'This vehicle has no confirmed selling price yet. Please contact the dealership rather than making a payment.');
+  return vehicle;
+}
+function deliveryInfo(b) {
+  return {
+    address: String(b.address || '').trim().slice(0, 300),
+    city: String(b.city || '').trim().slice(0, 120),
+    country: String(b.country || '').trim().slice(0, 120),
+    notes: String(b.deliveryNotes || '').trim().slice(0, 500),
+  };
+}
+
 route('POST', '/api/payments', async ({ env, request, ip, ctx }) => {
   const b = await readJson(request);
-  const vehicleId = +b.vehicleId || 0;
-  const vr = await L.rest.get(env, 'vehicles', { id: `eq.${vehicleId}`, select: 'id,slug,brand,model,year,price,currency,status' }).catch(() => []);
-  const vehicle = (vr || [])[0];
-  if (!vehicle) throw L.err(404, 'That vehicle could not be found.');
+  const vehicle = await checkoutVehicle(env, b);
+  const vehicleId = vehicle.id;
   const name = String(b.name || '').trim().slice(0, 120);
   const email = String(b.email || '').trim().slice(0, 160).toLowerCase();
   if (!name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
@@ -2327,7 +2607,17 @@ route('POST', '/api/payments', async ({ env, request, ip, ctx }) => {
     throw L.err(400, `That account is a ${chosen.currency} account. Please choose a ${currency} account.`);
   }
 
-  const reference = newReference();
+  const priorRows = await L.rest.get(env, 'orders', {
+    vehicle_id: `eq.${vehicleId}`, type: 'eq.purchase', select: 'id,notes,status', order: 'id.desc', limit: '30',
+  }).catch(() => []);
+  const prior = (priorRows || []).find((o) => {
+    try {
+      const p = JSON.parse(o.notes || '{}').payment || {};
+      return p.method === 'manual_bank_transfer' && p.customer && p.customer.email === email
+        && o.status !== 'cancelled' && p.status !== 'rejected' && p.status !== 'refunded';
+    } catch { return false; }
+  });
+  const reference = prior ? (JSON.parse(prior.notes || '{}').payment.reference || newReference()) : newReference();
   const u = await L.authUser(env, request);
   const notes = JSON.stringify({
     payment: {
@@ -2344,16 +2634,23 @@ route('POST', '/api/payments', async ({ env, request, ip, ctx }) => {
       swift: chosen.swift,
       iban: chosen.iban,
       instructions: chosen.instructions,
-      customer: { name, email, phone: String(b.phone || '').trim().slice(0, 60) },
+      customer: { name, email, phone: String(b.phone || '').trim().slice(0, 60), ...deliveryInfo(b) },
+      vehicle: { id: vehicle.id, slug: vehicle.slug, brand: vehicle.brand, model: vehicle.model, year: vehicle.year, price: Number(vehicle.price), currency: vehicle.currency },
       paidAmount: amount,
       submittedAt: '', receiptUrl: '', receiptPath: '', receiptName: '',
       reviewedAt: '', reviewedBy: '', reviewNote: '',
     },
   });
-  const row = await L.rest.insert(env, 'orders', {
-    vehicle_id: vehicleId, user_id: u ? u.id : null, type: 'purchase',
-    amount, currency, status: ORDER_STATUS_FOR_PAYMENT.awaiting_payment, notes,
-  });
+  let row;
+  if (prior) {
+    await L.rest.update(env, 'orders', { id: `eq.${prior.id}` }, { notes, updated_at: new Date().toISOString() }, true);
+    row = { id: prior.id };
+  } else {
+    row = await L.rest.insert(env, 'orders', {
+      vehicle_id: vehicleId, user_id: u ? u.id : null, type: 'purchase',
+      amount, currency, status: ORDER_STATUS_FOR_PAYMENT.awaiting_payment, notes,
+    });
+  }
   if (ctx) ctx.waitUntil(L.logActivity(env, 'customer', 'payment_created', `${reference} - ${vehicle.brand} ${vehicle.model}`));
   if (ctx) ctx.waitUntil(paymentEmail(env, email,
     `Your bank transfer details for the ${vehicle.brand} ${vehicle.model}`,
@@ -2370,7 +2667,8 @@ route('POST', '/api/payments', async ({ env, request, ip, ctx }) => {
     + `We never confirm a payment automatically: our accounts team checks the money in our bank account and then confirms your order.\n\n`
     + `Kind regards,\nDM Motor Group`));
   return L.json({
-    ok: true, reference, id: row.id, amount, currency,
+    ok: true, reference, id: row.id, amount, currency, fees: 0,
+    vehicle: { id: vehicle.id, slug: vehicle.slug, brand: vehicle.brand, model: vehicle.model, year: vehicle.year, price: Number(vehicle.price), currency: vehicle.currency },
     account: publicBankAccount(chosen),
     instructions: chosen.instructions,
     message: 'Transfer the exact amount to the account below, then upload your receipt. Our accounts team verifies every payment by hand.',
@@ -2474,6 +2772,189 @@ route('GET', '/api/payments/:id', async ({ env, request, g, q }) => {
   });
 });
 
+/* --------------------------------------------------------- ONLINE PAYMENT (Flutterwave)
+   Flutterwave hosted checkout: the customer pays on a Flutterwave-hosted page
+   (cards, bank transfers, mobile money and other supported methods) and is
+   redirected back to our site. Successful payments are verified through the
+   Flutterwave API (`GET /v3/transactions/verify_by_reference`) — we never mark
+   an order paid on the strength of the redirect alone. */
+
+async function getSettingsMap(env) {
+  const rows = await L.rest.get(env, 'settings', { select: 'key,value' }).catch(() => []);
+  return Object.fromEntries((rows || []).map((r) => [r.key, String(r.value || '')]));
+}
+
+/* Online payments are on only when the dealership saved Flutterwave plus its
+ * server-side secret — the secret itself is never exposed to customer routes. */
+function onlinePaymentConfig(settings) {
+  const provider = String((settings && settings.payment_provider) || '').trim();
+  const secret = String((settings && settings.flutterwave_secret_key) || '').trim();
+  const cards = String((settings && settings.card_payments_enabled) || 'yes').trim() !== 'no';
+  return (provider === 'flutterwave' && cards && secret) ? { provider, secret } : null;
+}
+
+/* Flutterwave v3 charges amounts in minor units (kobo for NGN, cents for USD):
+ * scale the major-unit amount the customer entered into minor units. */
+function flutterwaveAmountMinor(amount, currency) {
+  const a = Math.max(Number(amount) || 0, 0);
+  const scale = String(currency || '').toUpperCase() === 'JPY' ? 1 : 100;
+  return Math.max(Math.round(a * scale), 1);
+}
+
+/* Flutterwave API base — production default; tests can point the worker at a
+ * mock by setting the FLUTTERWAVE_API_BASE environment variable. */
+function fwApiBase(env) {
+  return String((env && env.FLUTTERWAVE_API_BASE) || 'https://api.flutterwave.com').replace(/\/+$/, '');
+}
+
+/* Create the hosted checkout: POST /v3/payments → { data: { link } } */
+async function createFlutterwaveCheckout(cfg, { txRef, amountMinor, currency, customerEmail, customerName, customerPhone, redirectUrl, productName }, env) {
+  const r = await fetch(fwApiBase(env) + '/v3/payments', {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${cfg.secret}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      tx_ref: txRef,
+      amount: String(amountMinor),
+      currency: String(currency).toUpperCase(),
+      redirect_url: redirectUrl,
+      customer: { email: customerEmail, name: customerName, phonenumber: customerPhone },
+      customizations: { title: productName, description: `${productName} — DM Motor Group` },
+      configurations: { session_duration: 1440, max_retry_attempt: 5 },
+    }),
+  });
+  const data = await r.json().catch(() => ({}));
+  const link = data && data.data && data.data.link;
+  if (!r.ok || !link) {
+    throw Object.assign(L.err(502, (data && data.message) || 'Could not start the payment — please try again.'), { expose: true });
+  }
+  return { link };
+}
+
+/* Verify a transaction with Flutterwave by the reference we generated:
+ * GET /v3/transactions/verify_by_reference?tx_ref=... → { data: { status, ... } } */
+async function verifyFlutterwaveTransaction(cfg, reference, env) {
+  const r = await fetch(fwApiBase(env) + '/v3/transactions/verify_by_reference?tx_ref=' + encodeURIComponent(reference), {
+    headers: { 'Authorization': `Bearer ${cfg.secret}` },
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(L.err(502, 'Could not verify the payment.'), { expose: true });
+  return (data && data.data) || {};
+}
+
+route('POST', '/api/payments/online', async ({ env, request, ctx }) => {
+  const b = await readJson(request);
+  const v = await checkoutVehicle(env, b);
+  const vehicleId = v.id;
+  const name = String(b.name || '').trim().slice(0, 120);
+  const email = String(b.email || '').trim().slice(0, 160).toLowerCase();
+  if (!name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw L.err(400, 'Please give your name and a valid email address.');
+  /* The price always comes from the vehicle record — a client can never set
+   * its own amount (no $1 placeholder orders). */
+  const currency = String(v.currency || 'USD').toUpperCase().slice(0, 4);
+  if (b.currency && String(b.currency).toUpperCase() !== currency) throw L.err(400, `Please pay in ${currency} for this vehicle.`);
+  const amount = Number(v.price);
+  if (b.amount != null && Math.abs(Number(b.amount) - amount) > 0.01) throw L.err(400, 'The payment amount must match the vehicle selling price.');
+
+  const cfg = onlinePaymentConfig(await getSettingsMap(env));
+  if (!cfg) throw Object.assign(L.err(503, 'Online card payments are not available at the moment. Please contact our team or pay by bank transfer.'), { expose: true });
+
+  const u = await L.authUser(env, request);
+  const priorRows = await L.rest.get(env, 'orders', {
+    vehicle_id: `eq.${vehicleId}`, type: 'eq.purchase', select: 'id,notes,status', order: 'id.desc', limit: '30',
+  }).catch(() => []);
+  const prior = (priorRows || []).find((o) => {
+    try {
+      const p = JSON.parse(o.notes || '{}').payment || {};
+      /* One vehicle, one buyer: reuse an existing order even after it was
+       * confirmed, so a retry can never create a second paid order. */
+      return p.method === 'flutterwave' && p.customer && p.customer.email === email
+        && o.status !== 'cancelled' && p.status !== 'rejected' && p.status !== 'refunded';
+    } catch { return false; }
+  });
+  const priorPayment = prior ? (JSON.parse(prior.notes || '{}').payment || {}) : null;
+  const reference = prior ? (priorPayment.reference || newReference()) : newReference();
+  const vehicleOutSummary = { id: vehicle.id, slug: vehicle.slug, brand: vehicle.brand, model: vehicle.model, year: vehicle.year, price: amount, currency };
+  if (priorPayment && priorPayment.status === 'confirmed') {
+    return L.json({ ok: true, alreadyPaid: true, status: 'confirmed', reference, id: prior.id, amount, currency, fees: 0, vehicleSlug: vehicle.slug, vehicle: vehicleOutSummary });
+  }
+  const origin = new URL(request.url, 'http://x').origin;
+  const slug = v.slug || String(v.id);
+  const session = await createFlutterwaveCheckout(cfg, {
+    txRef: reference,
+    amountMinor: flutterwaveAmountMinor(amount, currency),
+    currency,
+    customerEmail: email,
+    customerName: name,
+    customerPhone: String(b.phone || '').trim().slice(0, 60),
+    redirectUrl: `${origin}/vehicles/${encodeURIComponent(slug)}?dm_paid=${encodeURIComponent(reference)}`,
+    productName: `${v.brand} ${v.model} ${v.year}`,
+  }, env);
+  const notes = JSON.stringify({
+    payment: {
+      method: 'flutterwave',
+      reference,
+      txRef: reference,
+      paidAmount: amount,
+      status: 'awaiting_payment',
+      customer: { name, email, phone: String(b.phone || '').trim().slice(0, 60), ...deliveryInfo(b) },
+      vehicle: { id: vehicle.id, slug: vehicle.slug, brand: vehicle.brand, model: vehicle.model, year: vehicle.year, price: amount, currency },
+    },
+  });
+  let row;
+  if (prior) {
+    await L.rest.update(env, 'orders', { id: `eq.${prior.id}` }, { notes, updated_at: new Date().toISOString() }, true);
+    row = { id: prior.id };
+  } else {
+    row = await L.rest.insert(env, 'orders', {
+      vehicle_id: vehicleId, user_id: u ? u.id : null, type: 'purchase',
+      amount, currency, status: 'new', notes,
+    });
+  }
+  if (ctx) ctx.waitUntil(L.logActivity(env, u ? u.email : email, 'payment_created_flutterwave', `${reference} - ${v.brand} ${v.model} (flutterwave)`));
+  return L.json({
+    ok: true, reference, id: row.id, amount, currency, fees: 0,
+    redirectUrl: session.link, vehicleSlug: v.slug,
+    vehicle: { id: vehicle.id, slug: vehicle.slug, brand: vehicle.brand, model: vehicle.model, year: vehicle.year, price: amount, currency },
+  });
+});
+
+/* Verify a Flutterwave payment: the customer returns to our site after paying
+ * on the checkout page. We ask Flutterwave (the backend) whether the payment
+ * succeeded and only then mark the order paid — never on the redirect alone. */
+route('POST', '/api/payments/flutterwave/verify', async ({ env, request, ctx }) => {
+  const b = await readJson(request);
+  const reference = String(b.reference || '').trim();
+  if (!reference) throw L.err(400, 'Missing transaction reference.');
+  const rows = await L.rest.get(env, 'orders', { type: 'eq.purchase', select: 'id,notes,status,currency,amount' }).catch(() => []);
+  const row = (rows || []).find((r) => { try { return (JSON.parse(r.notes || '{}').payment || {}).reference === reference; } catch { return false; } });
+  if (!row) throw L.err(404, 'We could not find a payment with that reference.');
+  const pay = readPayment(row).payment;
+  const cfg = onlinePaymentConfig(await getSettingsMap(env));
+  if (!cfg) throw Object.assign(L.err(503, 'Online card payments are not available.'), { expose: true });
+  /* idempotent: a confirmed payment is never verified twice */
+  if (pay.status === 'confirmed') {
+    return L.json({ ok: true, status: 'confirmed', reference, id: row.id, amount: Number(pay.paidAmount || 0), currency: row.currency || '' });
+  }
+  const tx = await verifyFlutterwaveTransaction(cfg, reference, env);
+  if (String(tx.status) !== 'successful') {
+    /* the payment is still in flight or the customer cancelled — come back later */
+    return L.json({ ok: true, status: 'pending', reference });
+  }
+  const notes = JSON.parse(row.notes || '{}');
+  notes.payment.status = 'confirmed';
+  notes.payment.confirmedAt = new Date().toISOString();
+  notes.payment.flwRef = String(tx.flw_ref || notes.payment.flwRef || '');
+  /* Flutterwave reports the charged amount in minor units; the order stores the major unit */
+  const fwPaidMajor = Math.abs(Number(tx.amount) || 0) / 100;
+  notes.payment.paidAmount = Math.max(fwPaidMajor, Number(notes.payment.paidAmount || 0), Number(pay.paidAmount || 0));
+  await L.rest.update(env, 'orders', { id: `eq.${row.id}` }, { notes: JSON.stringify(notes), status: 'completed', updated_at: new Date().toISOString() }, true);
+  if (ctx) ctx.waitUntil(L.logActivity(env, 'customer', 'flutterwave_payment_verified', `${reference} - ${notes.payment.flwRef}`));
+  return L.json({ ok: true, status: 'confirmed', reference, id: row.id, amount: Number(notes.payment.paidAmount || 0), currency: row.currency || '' });
+});
+
 /* ---------------- admin: payments dashboard ---------------- */
 route('GET', '/api/admin/payments', async ({ env, request, q }) => {
   await L.staff(env, request);
@@ -2496,11 +2977,12 @@ route('GET', '/api/admin/payments', async ({ env, request, q }) => {
       accountName: p.payment.accountName || '', accountCurrency: p.payment.bankCurrency || '',
       receiptName: p.payment.receiptName || '', hasReceipt: !!p.payment.receiptPath,
       receiptPath: p.payment.receiptPath || '',
+      method: p.payment.method || 'manual_bank_transfer',
       reviewedAt: p.payment.reviewedAt || '', reviewedBy: p.payment.reviewedBy || '',
       reviewNote: p.payment.reviewNote || '',
       vehicle: { id: v.id || r.vehicle_id, brand: v.brand || '', model: v.model || '', year: v.year || '', slug: v.slug || '' },
     };
-  }).filter((p) => p.reference);   /* only manual bank transfer payments */
+  }).filter((p) => p.reference);   /* manual bank transfer + online Flutterwave payments */
   const payments = status ? all.filter((p) => p.status === status) : all;
   return L.json({
     payments,
@@ -2536,9 +3018,9 @@ route('PUT', '/api/admin/payments/:id', async ({ env, request, g, ctx }) => {
       : 'Payment update - ' + (pay.reference || ''),
     `Dear ${(pay.customer && pay.customer.name) || 'customer'},\n\n`
     + (b.status === 'confirmed'
-      ? `We have verified your transfer of ${row.currency} ${Number(row.amount || 0).toLocaleString()} and your payment is confirmed.${next.reviewNote ? ' ' + next.reviewNote : ''}\nOur team will contact you about delivery and paperwork.`
+      ? `We have verified your payment of ${row.currency} ${Number(row.amount || 0).toLocaleString()} and it is confirmed.${next.reviewNote ? ' ' + next.reviewNote : ''}\nOur team will contact you about delivery and paperwork.`
       : b.status === 'rejected'
-        ? `We were not able to verify your transfer.${next.reviewNote ? ' ' + next.reviewNote : ''}\nPlease contact the dealership so we can help.`
+        ? `We were not able to verify your payment.${next.reviewNote ? ' ' + next.reviewNote : ''}\nPlease contact the dealership so we can help.`
         : `Your payment is now: ${PAY_LABEL[b.status]}.${next.reviewNote ? ' ' + next.reviewNote : ''}`)
     + `\n\nReference: ${pay.reference || ''}\n\nKind regards,\nDM Motor Group`));
   return L.json({ ok: true, status: b.status, statusLabel: PAY_LABEL[b.status] });
@@ -2556,23 +3038,629 @@ route('GET', '/api/admin/payments/:id/receipt', async ({ env, request, g }) => {
   return L.json({ ok: true, url, expiresIn: 300, name: pay.receiptName || 'receipt' });
 });
 
-/* ---------------- settings & activity ---------------- */
+/* ---------------- settings & activity ----------------
+   Secret material never leaves the server through the general settings API.
+   Payment credentials are managed exclusively by /api/admin/payment-settings. */
+const SENSITIVE_SETTING_KEY = /(secret|api_key|apikey|token|password|private_key|encryption_key|credential)/i;
+const FLW_MODES = ['test', 'live'];
+const FLW_CLEARABLE = ['flutterwave_secret_key', 'flutterwave_encryption_key', 'flutterwave_webhook_secret'];
+
+function validateCredential(value, label) {
+  const v = String(value || '').trim();
+  if (!v) throw L.err(400, `${label} cannot be empty.`);
+  if (/\s/.test(v)) throw L.err(400, `${label} cannot contain spaces.`);
+  if (v.length < 12 || v.length > 300) throw L.err(400, `${label} must be between 12 and 300 characters.`);
+  return v;
+}
+
+async function paymentSettingsConfig(env, request) {
+  const s = await getSettingsMap(env);
+  const origin = new URL(request.url, 'http://x').origin;
+  return {
+    provider: s.payment_provider || 'none',
+    mode: FLW_MODES.includes(s.flutterwave_mode) ? s.flutterwave_mode : 'live',
+    cardPayments: (s.payment_provider || 'none') === 'flutterwave' && s.card_payments_enabled !== 'no',
+    publicKey: s.flutterwave_public_key || '',
+    secretConfigured: !!s.flutterwave_secret_key,
+    secretMasked: maskSecret(s.flutterwave_secret_key),
+    encryptionConfigured: !!s.flutterwave_encryption_key,
+    encryptionMasked: maskSecret(s.flutterwave_encryption_key),
+    webhookSecretConfigured: !!s.flutterwave_webhook_secret,
+    webhookSecretMasked: maskSecret(s.flutterwave_webhook_secret),
+    webhookUrl: `${origin}/api/webhooks/flutterwave`,
+    /* Verification is always performed by the provider's server-side API.
+       There is deliberately no switch to weaken this. */
+    verification: 'server',
+  };
+}
+
 route('GET', '/api/admin/settings', async ({ env, request }) => {
   await L.staff(env, request);
   const rows = await L.rest.get(env, 'settings', { select: '*' });
-  return L.json(normalizeSettings(rows));
+  const safe = (rows || []).filter((r) => !SENSITIVE_SETTING_KEY.test(r.key));
+  return L.json(normalizeSettings(safe));
 });
 
 route('PUT', '/api/admin/settings', async ({ env, request, ctx }) => {
   const u = await L.requireAuth(env, request, ['admin']);
   const b = await readJson(request);
   const clean = {};
-  for (const [k, v] of Object.entries(b || {})) if (typeof v === 'string') clean[k] = v.slice(0, 500);
+  for (const [k, v] of Object.entries(b || {})) {
+    if (SENSITIVE_SETTING_KEY.test(k)) throw L.err(400, `${k} is a secret — change it on the Payment Settings or Integrations page.`);
+    if (typeof v === 'string') clean[k] = v.slice(0, 500);
+  }
   if (!Object.keys(clean).length) throw L.err(400, 'Nothing to update.');
   /* canonical UI keys -> existing settings rows, so no duplicate keys appear */
   await L.rest.rpc(env, 'set_settings', { p: toDbSettingsPatch(clean) });
   if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'settings_updated', Object.keys(clean).join(', ')));
   return L.json({ ok: true });
+});
+
+/* ---------------- AI vehicle video scanner ----------------
+   Reports are produced by the local laptop scanner (a Worker cannot read
+   files from a customer's computer). Only structured, reviewed data is
+   accepted here; the Worker never fabricates a vehicle or a price. */
+const SCAN_PREFIX = 'vehicle_video_report:';
+
+async function scanReports(env) {
+  /* Read every scan report. Supabase caps a single read at 1000 rows, so page
+   * through the settings table instead of trusting one request. */
+  const all = [];
+  const CHUNK = 200;
+  for (let offset = 0; ; offset += CHUNK) {
+    const part = await L.rest.get(env, 'settings', {
+      key: `like.${SCAN_PREFIX}%`, select: 'key,value',
+      order: 'key.asc', limit: String(CHUNK), offset: String(offset),
+    }).catch(() => []);
+    all.push(...(part || []));
+    if (!part || part.length < CHUNK) break;
+  }
+  return all.map((r) => { try { return JSON.parse(r.value); } catch { return null; } }).filter(Boolean);
+}
+route('GET', '/api/admin/video-scan/overview', async ({ env, request }) => {
+  await L.requireAuth(env, request, ['admin']);
+  const reports = await scanReports(env);
+  const identity = (r) => `${String((r.identified && r.identified.make) || '').toLowerCase()}|${String((r.identified && r.identified.model) || '').toLowerCase()}|${String((r.identified && r.identified.year) || '').toLowerCase()}|${String((r.identified && r.identified.trim) || '').toLowerCase()}`;
+  const ids = new Set(reports.filter((r) => r.status !== 'rejected').map(identity));
+  const counted = new Set();
+  for (const r of reports) {
+    const key = identity(r);
+    if (counted.has(key)) { r.duplicateOf = r.duplicateOf || 'duplicate identity'; }
+    counted.add(key);
+  }
+  const notVerified = (s) => !s || /^not verified$/i.test(String(s).trim());
+  const fullyIdentified = reports.filter((r) => !notVerified(r.identified?.make) && !notVerified(r.identified?.model)).length;
+  return L.json({
+    reports,
+    stats: {
+      /* Every scanned video is one car in the collection — never collapse the
+       * count by identity. Repeats are reported separately as duplicates. */
+      vehiclesIdentified: reports.length,
+      fullyIdentified,
+      needsIdentification: reports.length - fullyIdentified,
+      uniqueModels: ids.size,
+      totalReports: reports.length,
+      videosProcessed: reports.filter((r) => r.status !== 'queued').length,
+      duplicates: reports.filter((r) => !!r.duplicateOf || r.duplicate === true).length,
+      needsReview: reports.filter((r) => r.status === 'needs_review' || !r.priceResearch || r.priceResearch.status !== 'verified').length,
+      priceVerified: reports.filter((r) => r.priceResearch && r.priceResearch.status === 'verified').length,
+      sources: reports.reduce((n, r) => n + ((r.priceResearch && r.priceResearch.sources && r.priceResearch.sources.length) || 0), 0),
+      approved: reports.filter((r) => r.status === 'approved' || r.status === 'published').length,
+    },
+  });
+});
+route('POST', '/api/admin/video-scan/scan', async ({ env, request }) => {
+  await L.requireAuth(env, request, ['admin']);
+  throw Object.assign(L.err(400, 'Video files live on your computer, so scanning must be started there. Run: node scripts/vehicle-video-scanner.mjs --folder "C:\\Users\\HP\\Downloads" --api'), { expose: true });
+});
+route('POST', '/api/admin/video-scan/import', async ({ env, request, ctx }) => {
+  const u = await L.requireAuth(env, request, ['admin']);
+  const b = await L.readJson(request);
+  const list = Array.isArray(b.reports) ? b.reports : (b.report ? [b.report] : []);
+  if (!list.length) throw L.err(400, 'No reports supplied.');
+  let saved = 0;
+  for (const r of list) {
+    if (!r || !r.hash || !/^[a-f0-9]{16,64}$/.test(String(r.hash))) continue;
+    await L.rest.rpc(env, 'set_settings', { p: { [`${SCAN_PREFIX}${r.hash}`]: JSON.stringify({ ...r, importedAt: new Date().toISOString() }).slice(0, 20000) } });
+    saved++;
+  }
+  if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'video_scan_imported', `${saved} report(s)`));
+  return L.json({ ok: true, saved });
+});
+route('PUT', '/api/admin/video-scan/report/:hash', async ({ env, request, g, ctx }) => {
+  const u = await L.requireAuth(env, request, ['admin']);
+  const hash = String(g.hash || '').toLowerCase();
+  if (!/^[a-f0-9]{16,64}$/.test(hash)) throw L.err(400, 'Invalid report id.');
+  const rows = await L.rest.get(env, 'settings', { key: `eq.${SCAN_PREFIX}${hash}`, select: 'value' }).catch(() => []);
+  const current = rows && rows[0] ? JSON.parse(rows[0].value || '{}') : null;
+  if (!current) throw L.err(404, 'Scan report not found.');
+  const b = await L.readJson(request);
+  const updated = { ...current };
+  if (b.status && ['needs_review', 'reviewed', 'approved', 'published', 'rejected'].includes(b.status)) updated.status = b.status;
+  if (b.priceResearch && typeof b.priceResearch === 'object') {
+    updated.priceResearch = {
+      status: b.priceResearch.status === 'verified' ? 'verified' : 'PRICE NOT VERIFIED',
+      range: b.priceResearch.range || [], recommended: Number(b.priceResearch.recommended) || 0,
+      currency: String(b.priceResearch.currency || 'USD').slice(0, 8),
+      sources: Array.isArray(b.priceResearch.sources) ? b.priceResearch.sources.slice(0, 20) : [],
+      researchedAt: String(b.priceResearch.researchedAt || new Date().toISOString()),
+      method: String(b.priceResearch.method || 'manual comparison research').slice(0, 400),
+    };
+  }
+  if (typeof b.reviewNote === 'string') updated.reviewNote = b.reviewNote.slice(0, 1000);
+  await L.rest.rpc(env, 'set_settings', { p: { [`${SCAN_PREFIX}${hash}`]: JSON.stringify(updated).slice(0, 20000) } });
+  if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'video_scan_report_updated', `${hash}: ${updated.status}`));
+  return L.json({ ok: true, report: updated });
+});
+route('POST', '/api/admin/video-scan/publish/:hash', async ({ env, request, g, ctx }) => {
+  const u = await L.requireAuth(env, request, ['admin']);
+  const hash = String(g.hash || '').toLowerCase();
+  if (!/^[a-f0-9]{16,64}$/.test(hash)) throw L.err(400, 'Invalid report id.');
+  const rows = await L.rest.get(env, 'settings', { key: `eq.${SCAN_PREFIX}${hash}`, select: 'value' }).catch(() => []);
+  const r = rows && rows[0] ? JSON.parse(rows[0].value || '{}') : null;
+  if (!r) throw L.err(404, 'Scan report not found.');
+  if (r.status !== 'approved') throw L.err(409, 'Approve this vehicle before publishing it.');
+  if (!r.priceResearch || r.priceResearch.status !== 'verified' || !(Number(r.priceResearch.recommended) > 0)) throw L.err(409, 'PRICE NOT VERIFIED — add researched price and sources before publishing.');
+  if (r.videoUrl && r.videoUrl.startsWith('http')) {
+    const exists = await L.rest.get(env, 'vehicles', { slug: `eq.${imp(r.slug || hash)}`, select: 'id' }).catch(() => []);
+    if (exists && exists.length) throw L.err(409, 'A vehicle with this slug already exists.');
+  }
+  const id = r.identified || {};
+  const inserted = await L.rest.insert(env, 'vehicles', {
+    slug: String(r.slug || `${id.make || 'vehicle'}-${id.model || 'unknown'}-${id.year || 'unknown'}-${hash.slice(0, 6)}`).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80),
+    status: 'draft', brand: String(id.make || 'Not verified').slice(0, 120), model: String(id.model || 'Not verified').slice(0, 120),
+    year: /^\d{4}$/.test(String(id.year)) ? +id.year : null, body_type: String(id.body || '').slice(0, 80),
+    price: Number(r.priceResearch.recommended), currency: String(r.priceResearch.currency || 'USD').slice(0, 8),
+    vin: String(id.vin || '').slice(0, 80),
+    description: `Prepared from video scan ${r.sourceFile || ''}. ${r.evidence || ''}`.slice(0, 2000),
+    ownership_info: `Source: ${r.sourceFile || ''}. Review before publishing.`.slice(0, 1000),
+  });
+  /* Attach the ORIGINAL uploaded video — never a generated image or a copy. */
+  if (inserted && inserted.id && r.videoUrl && String(r.videoUrl).startsWith('http')) {
+    await L.rest.insert(env, 'media', {
+      vehicle_id: inserted.id, type: 'video', url: String(r.videoUrl).slice(0, 1000),
+      thumb_url: '', category: 'video', position: 0, is_video_cover: true,
+    }).catch(() => {});
+  }
+  r.status = 'published'; r.publishedVehicleId = inserted && inserted.id; r.publishedAt = new Date().toISOString();
+  await L.rest.rpc(env, 'set_settings', { p: { [`${SCAN_PREFIX}${hash}`]: JSON.stringify(r).slice(0, 20000) } });
+  if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'video_scan_published', `${hash} -> vehicle #${(inserted && inserted.id) || ''}`));
+  return L.json({ ok: true, id: inserted && inserted.id, status: 'draft' });
+});
+
+/* ==========================================================================
+   VEHICLE PARTS GALLERY — classify frames taken from the vehicle's own video.
+   The browser samples the original video; the server asks the configured AI
+   provider which components actually appear in each frame. No component is
+   assigned to a vehicle without visible evidence.
+   ========================================================================== */
+route('POST', '/api/vehicle-parts/classify', async ({ env, request, ip }) => {
+  if (!L.rateLimit(`parts:${ip}`, 60, 60000)) throw L.err(429, 'Too many part scans. Please wait a minute.');
+  const b = await L.readJson(request, 8 * 1024 * 1024);
+  const frames = (Array.isArray(b.frames) ? b.frames : []).slice(0, 10);
+  if (!frames.length) throw L.err(400, 'No video frames supplied.');
+  const images = [];
+  for (const f of frames) {
+    const clean = String((f && f.dataBase64) || '').replace(/^data:[^;]+;base64,/, '');
+    if (!clean || clean.length > Math.ceil(1.2 * 1024 * 1024 * 4 / 3)) throw L.err(413, 'A sampled frame is too large.');
+    images.push({ name: String((f && f.name) || 'frame'), mimeType: 'image/jpeg', dataBase64: clean });
+  }
+  const parts = ['tyres','wheels','engine','transmission','brakes','seats','dashboard','steering','headlights','taillights','front bumper','rear bumper','body','suspension','exhaust','battery','interior','air conditioning','sunroof','cameras sensors'];
+  const prompt = [
+    'You are inspecting frames sampled from ONE vehicle walkaround video. I will send ' + images.length + ' JPEG images in the exact order 0,1,2,...',
+    'For each image, list ONLY the components actually visible from this list: ' + parts.join(', ') + '.',
+    'Ignore blurry, dark, cropped, obstructed or poorly framed views. Never identify a component you cannot see clearly.',
+    'Return ONLY valid JSON: {"frames":[{"index":0,"components":["tyres"],"quality":"clear"}],"best":{"tyres":{"index":0,"quality":"clear"}}}.',
+    'In "best", choose ONE frame per component where that component is sharply focused, well lit, unobstructed and clearly the subject. Omit any component without such a frame.',
+    'Never guess, never name a manufacturer or model, and never assign a frame where the component is unclear.',
+  ].join(' ');
+  /* provider key: private ai_secrets first, worker env as fallback */
+  const secrets = await L.rest.get(env, 'ai_secrets', { select: 'key,value' }).catch(() => []);
+  const secret = (k) => { const row = (secrets || []).find((s) => s.key === k); return row && row.value ? String(row.value) : ''; };
+  const geminiKey = secret('gemini_api_key') || env.GEMINI_API_KEY || '';
+  const openaiKey = secret('openai_api_key') || env.OPENAI_API_KEY || '';
+  const provider = geminiKey ? 'gemini' : 'openai';
+  const apiKey = provider === 'gemini' ? geminiKey : openaiKey;
+  if (!apiKey) throw Object.assign(L.err(503, 'AI part scan is being prepared.'), { expose: true });
+  let result;
+  try { result = await L.aiGenerate(env, { provider, apiKey, images, prompt }); }
+  catch (e) { throw Object.assign(L.err(503, `AI part scan unavailable: ${String(e.message || e).slice(0, 200)}`), { expose: true }); }
+  const rows = (result && Array.isArray(result.frames) ? result.frames : []).filter((x) => x && Number.isInteger(Number(x.index)))
+    .map((x) => ({ index: Number(x.index), components: Array.isArray(x.components) ? x.components.map(String).filter((c) => parts.includes(c)).slice(0, 10) : [], quality: String(x.quality || 'clear').slice(0, 10) }));
+  const best = {};
+  const rawBest = (result && result.best && typeof result.best === 'object') ? result.best : {};
+  for (const [c, info] of Object.entries(rawBest)) {
+    if (!parts.includes(c) || !info) continue;
+    const idx = Number(info.index);
+    if (Number.isInteger(idx) && idx >= 0 && idx < images.length && String(info.quality || '').toLowerCase() === 'clear') best[c] = { index: idx, quality: 'clear' };
+  }
+  return L.json({ frames: rows, best });
+});
+
+/* ==========================================================================
+   ADD MOTOR — video-first upload, AI listing draft, document scan, valuation
+   and human review. Nothing is published automatically; every inferred fact
+   is labelled Not Verified, and no price is invented by the AI.
+   ========================================================================== */
+const ADD_MOTOR_PREFIX = 'add_motor_draft:';
+const ADD_MOTOR_FIELDS = ['brand', 'model', 'year', 'registrationYear', 'trim', 'engineCapacity', 'engineType', 'transmission', 'fuelType', 'mileage', 'exteriorColor', 'interiorColor', 'vin', 'engineNumber', 'condition', 'bodyType', 'description', 'features', 'visibleDamage', 'interiorNotes', 'exteriorNotes', 'documentFindings', 'evidence', 'confidence', 'unverified'];
+const addMotorDrafts = async (env) => {
+  const rows = await L.rest.get(env, 'settings', { key: `like.${ADD_MOTOR_PREFIX}%`, select: 'key,value' }).catch(() => []);
+  return rows.map((r) => { try { return JSON.parse(r.value); } catch { return null; } }).filter(Boolean);
+};
+const saveAddMotorDraft = async (env, draft) => L.rest.rpc(env, 'set_settings', {
+  p: { [`${ADD_MOTOR_PREFIX}${draft.id}`]: JSON.stringify(draft).slice(0, 40000) },
+});
+const NV = (v) => (v == null || v === '' || /^not verified$/i.test(String(v)) ? 'Not Verified' : String(v));
+
+route('POST', '/api/admin/add-motor/scan', async ({ env, request, ctx }) => {
+  const u = await L.staff(env, request, ['admin', 'manager']);
+  const MAX = 100 * 1024 * 1024;
+  if (+(request.headers.get('content-length') || 0) > MAX) throw L.err(413, 'Upload too large. The video limit is 100 MB.');
+  const b = await L.readJson(request, MAX);
+  const video = b.video && typeof b.video.dataBase64 === 'string' ? b.video : null;
+  if (!video) throw L.err(400, 'A video is required. Add Motor uploads videos, not photographs.');
+  const VIDEO_MIME = { 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/x-m4v': 'm4v', 'video/quicktime': 'mov' };
+  const DOC_MIME = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' };
+  const mt = String(video.mimeType || '').split(';')[0].trim().toLowerCase();
+  if (!VIDEO_MIME[mt]) throw L.err(400, 'Upload an MP4, WebM, M4V or MOV car video.');
+  const decode = (value, limit) => {
+    const clean = String(value || '').replace(/^data:[^;]+;base64,/, '');
+    if (!clean || clean.length > Math.ceil(limit * 4 / 3) + 4) return null;
+    try { return Uint8Array.from(atob(clean), (c) => c.charCodeAt(0)); } catch { return null; }
+  };
+  const videoBytes = decode(video.dataBase64, 90 * 1024 * 1024);
+  if (!videoBytes || !videoBytes.length) throw L.err(413, 'Video is empty or larger than 90 MB.');
+  const frames = (Array.isArray(b.frames) ? b.frames : []).slice(0, 12);
+  const frameParts = [];
+  for (const fr of frames) {
+    const fm = String((fr && fr.mimeType) || '').split(';')[0].trim().toLowerCase();
+    if (fm !== 'image/jpeg') throw L.err(400, 'Video frames must be JPEG images.');
+    const clean = String((fr && fr.dataBase64) || '').replace(/^data:[^;]+;base64,/, '');
+    if (!clean || clean.length > Math.ceil((8 * 1024 * 1024) * 4 / 3) + 4) throw L.err(413, 'A sampled video frame is too large.');
+    frameParts.push({ name: String((fr && fr.name) || 'frame'), mimeType: fm, dataBase64: clean });
+  }
+  const docs = (Array.isArray(b.documents) ? b.documents : []).slice(0, 8);
+  const docParts = [];
+  const docUrls = [];
+  for (const d of docs) {
+    const dm = String((d && d.mimeType) || '').split(';')[0].trim().toLowerCase();
+    if (!DOC_MIME[dm]) throw L.err(400, 'Documents must be JPEG, PNG, WebP or PDF.');
+    const bytes = decode(d && d.dataBase64, 8 * 1024 * 1024);
+    if (!bytes || !bytes.length) throw L.err(413, 'Each document must be 8 MB or smaller.');
+    docParts.push({ name: String(d.name || 'document'), mimeType: dm, dataBase64: String(d.dataBase64) });
+    try {
+      const path = `v-docs/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.${DOC_MIME[dm]}`;
+      docUrls.push(await L.storageUpload(env, 'vehicle-media', path, bytes, dm, false));
+    } catch {}
+  }
+
+  const prompt = [
+    'You are a professional automotive data extractor for DM Motor Group.',
+    'Analyse ALL the supplied frames sampled from across the ENTIRE video, plus the video itself where the provider supports it. If documents are also supplied, read them and cross-check the video.',
+    'Return ONLY valid JSON (no markdown, no commentary) with exactly these keys:',
+    '{"brand","model","generation","year","yearRange","registrationYear","trim","specialEdition","bodyType","engineCapacity","engineConfiguration","horsepower","torque","transmission","drivetrain","fuelType","mileage","exteriorColor","interiorColor","seatingCapacity","doors","dimensions","fuelEconomy","safetyFeatures":[],"interiorFeatures":[],"exteriorFeatures":[],"technologyFeatures":[],"entertainmentFeatures":[],"performanceFeatures":[],"drivingModes":[],"specialFeatures":[],"condition","location","vin","engineNumber","serviceHistory","accidentHistory","visualCoverage":{},"features":[],"visibleDamage":[],"interiorNotes":[],"exteriorNotes":[],"documentFindings":[],"description","evidence","evidenceMap":{},"confidence","missingInformation":[],"researchNeeded":[],"unverified":[]}',
+    'HARD RULES: (1) Use exactly "Not Verified" for any individual-vehicle value you cannot confirm from the video or documents. (2) Distinguish standard model specifications (from visible model identification) from facts proven about THIS individual vehicle. (3) year must be a four-digit number only if clearly proven; yearRange may be a likely generation range when the exact year is not visible. (4) Never provide a price, valuation or currency — that is researched separately. (5) mileage, VIN, engine number, service history and accident history only if visibly shown or documented. (6) evidenceMap must state which frames support each major identification. (7) visualCoverage must record which areas were actually seen: front, rear, side, dashboard, frontSeats, rearSeats, wheels, engineBay, infotainment. (8) missingInformation lists critical fields still needed before publishing. (9) researchNeeded lists model facts that should be checked against official sources. (10) description must read like a luxury dealership wrote it: identity, performance, interior, exterior, technology, safety, condition based only on evidence — never invent features, history, mileage or condition.',
+  ].join(' ');
+
+  let scan;
+  try {
+    /* Pass 1 — vehicle identity from frames across the whole video only. */
+    scan = await L.aiGenerate(env, { provider: b.provider, images: frameParts, video, prompt });
+  } catch (e) {
+    throw Object.assign(L.err(503, `AI scan failed: ${String(e.message || e).slice(0, 300)}. Check AI API Settings and quota.`), { expose: true });
+  }
+  if (!scan || scan.raw) throw Object.assign(L.err(502, 'AI scanner returned an unreadable response. Please retry.'), { expose: true });
+  /* Pass 2 — documents are read separately so they cannot confuse the visual
+   * identification. Only concrete values fill fields the video could not prove. */
+  if (docParts.length) {
+    try {
+      const docPrompt = 'Read these vehicle documents. Return ONLY JSON: {"documentFindings":[],"registrationYear":null,"vin":"","engineNumber":"","mileage":null,"year":null}. Use exactly "Not Verified" for anything not clearly legible. Never invent values or prices. List each legible fact in documentFindings with its source document name.';
+      const parsed = await L.aiGenerate(env, { provider: b.provider, images: docParts, prompt: docPrompt });
+      const val = (k) => (parsed && parsed[k] != null && !/^not verified$/i.test(String(parsed[k])) ? parsed[k] : '');
+      const concrete = (key, fallback) => {
+        const v = val(key);
+        return v === '' ? fallback : v;
+      };
+      for (const k of ['brand', 'model', 'year', 'registrationYear', 'engineCapacity', 'engineType', 'transmission', 'fuelType', 'mileage', 'exteriorColor', 'interiorColor', 'vin', 'engineNumber']) {
+        if (scan[k] == null || /^not verified$/i.test(String(scan[k]))) scan[k] = concrete(k, scan[k]);
+      }
+      scan.documentFindings = Array.isArray(parsed && parsed.documentFindings) ? parsed.documentFindings : [];
+      if (Array.isArray(scan.unverified)) scan.unverified = scan.unverified.filter((k) => !['vin', 'engineNumber', 'registrationYear', 'mileage'].includes(k) || !val(k));
+    } catch {}
+  }
+
+  const list = (k) => (Array.isArray(scan[k]) ? scan[k].map(String).slice(0, 40) : []);
+  const num = (k) => (/^\d{4}$/.test(String(scan[k] || '')) ? +scan[k] : null);
+  const listing = {
+    brand: NV(scan.brand), model: NV(scan.model), generation: NV(scan.generation), year: num('year'),
+    yearRange: NV(scan.yearRange), registrationYear: num('registrationYear'), trim: NV(scan.trim),
+    specialEdition: NV(scan.specialEdition), bodyType: NV(scan.bodyType),
+    engineCapacity: NV(scan.engineCapacity), engineType: NV(scan.engineType), engineConfiguration: NV(scan.engineConfiguration),
+    horsepower: NV(scan.horsepower), torque: NV(scan.torque), transmission: NV(scan.transmission), drivetrain: NV(scan.drivetrain),
+    fuelType: NV(scan.fuelType), mileage: /^\d+$/.test(String(scan.mileage || '')) ? +scan.mileage : null,
+    exteriorColor: NV(scan.exteriorColor), interiorColor: NV(scan.interiorColor),
+    seatingCapacity: NV(scan.seatingCapacity), doors: NV(scan.doors), dimensions: NV(scan.dimensions), fuelEconomy: NV(scan.fuelEconomy),
+    vin: NV(scan.vin), engineNumber: NV(scan.engineNumber), condition: NV(scan.condition || 'Used'), location: NV(scan.location),
+    serviceHistory: NV(scan.serviceHistory), accidentHistory: NV(scan.accidentHistory),
+    safetyFeatures: list('safetyFeatures'), interiorFeatures: list('interiorFeatures'), exteriorFeatures: list('exteriorFeatures'),
+    technologyFeatures: list('technologyFeatures'), entertainmentFeatures: list('entertainmentFeatures'),
+    performanceFeatures: list('performanceFeatures'), drivingModes: list('drivingModes'), specialFeatures: list('specialFeatures'),
+    features: list('features'), visibleDamage: list('visibleDamage'), interiorNotes: list('interiorNotes'), exteriorNotes: list('exteriorNotes'),
+    documentFindings: list('documentFindings'),
+    visualCoverage: (scan.visualCoverage && typeof scan.visualCoverage === 'object' ? scan.visualCoverage : {}),
+    evidenceMap: (scan.evidenceMap && typeof scan.evidenceMap === 'object' ? scan.evidenceMap : {}),
+    missingInformation: list('missingInformation'), researchNeeded: list('researchNeeded'),
+    description: String(scan.description || '').slice(0, 4000),
+    evidence: String(scan.evidence || '').slice(0, 2000), confidence: NV(scan.confidence),
+    unverified: list('unverified'),
+  };
+  const specFile = {
+    generatedAt: new Date().toISOString(), sourceFile: String(video.name || 'uploaded video'),
+    identification: listing, researchedSpecifications: {}, researchSources: [], researchStatus: 'NOT RESEARCHED',
+    documentaryEvidence: docUrls, confidence: listing.confidence, approvalStatus: 'needs_review',
+  };
+  const fullDescription = [
+    listing.description,
+    listing.evidence ? `Scan evidence: ${listing.evidence}` : '',
+    listing.visibleDamage.length ? `Visible damage: ${listing.visibleDamage.join('; ')}` : '',
+    listing.missingInformation.length ? `Pending confirmation: ${listing.missingInformation.join(', ')}.` : '',
+  ].filter(Boolean).join('\n\n').slice(0, 5000);
+
+  const id = (crypto.randomUUID() || '').replace(/-/g, '').slice(0, 24);
+  let vehicleId = null, videoUrl = '';
+  try {
+    const objectPath = `v-pending-${id}/${Date.now().toString(36)}.${VIDEO_MIME[mt]}`;
+    videoUrl = await L.storageUpload(env, 'vehicle-media', objectPath, videoBytes, mt, false);
+    const slug = `${listing.brand}-${listing.model}-${listing.year || 'unknown'}-${id.slice(0, 6)}`.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
+    const inserted = await L.rest.insert(env, 'vehicles', {
+      slug, status: 'draft', brand: listing.brand === 'Not Verified' ? 'Not Verified' : listing.brand,
+      model: listing.model === 'Not Verified' ? 'Not Verified' : listing.model,
+      year: listing.year, price: 0, currency: 'USD', mileage: listing.mileage || 0,
+      engine: listing.engineCapacity, transmission: listing.transmission, fuel: listing.fuelType,
+      body_type: listing.bodyType, exterior_color: listing.exteriorColor, interior_color: listing.interiorColor,
+      vin: listing.vin === 'Not Verified' ? '' : listing.vin, condition: listing.condition,
+      description: fullDescription, features: listing.features,
+    });
+    vehicleId = inserted && inserted.id;
+    if (vehicleId && videoUrl) {
+      await L.rest.insert(env, 'media', { vehicle_id: vehicleId, type: 'video', url: videoUrl, thumb_url: '', caption: String(video.name || '').slice(0, 300), category: 'video', position: 0, is_video_cover: true });
+      await L.rest.update(env, 'vehicles', { id: `eq.${vehicleId}` }, { cover: videoUrl, updated_at: new Date().toISOString() }, true);
+    }
+  } catch (e) {
+    throw Object.assign(L.err(502, `Vehicle/media save failed: ${String(e.message || e).slice(0, 200)}`), { expose: true });
+  }
+
+  const draft = {
+    id, vehicleId, sourceFile: String(video.name || 'uploaded video'), videoUrl, documentUrls: docUrls,
+    listing, specFile, description: fullDescription, status: 'needs_review',
+    priceResearch: { status: 'PRICE NOT VERIFIED', range: [], recommended: 0, currency: 'USD', location: '', sources: [], researchedAt: null, method: 'Not yet researched' },
+    createdAt: new Date().toISOString(), createdBy: u.email,
+  };
+  await saveAddMotorDraft(env, draft);
+  if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'add_motor_scanned', `${id} → vehicle #${vehicleId || 'none'}`));
+  return L.json({ ok: true, draft, vehicleId });
+});
+
+route('GET', '/api/admin/add-motor/drafts', async ({ env, request }) => {
+  await L.staff(env, request, ['admin', 'manager']);
+  const drafts = await addMotorDrafts(env);
+  return L.json(drafts.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))));
+});
+
+route('PUT', '/api/admin/add-motor/draft/:id', async ({ env, request, g, ctx }) => {
+  const u = await L.staff(env, request, ['admin', 'manager']);
+  const id = String(g.id || '').toLowerCase();
+  if (!/^[a-f0-9]{12,40}$/.test(id)) throw L.err(400, 'Invalid draft id.');
+  const rows = await L.rest.get(env, 'settings', { key: `eq.${ADD_MOTOR_PREFIX}${id}`, select: 'value' }).catch(() => []);
+  const draft = rows && rows[0] ? JSON.parse(rows[0].value || '{}') : null;
+  if (!draft) throw L.err(404, 'Draft not found.');
+  const b = await L.readJson(request);
+  for (const k of ADD_MOTOR_FIELDS) if (b.listing && Object.prototype.hasOwnProperty.call(b.listing, k)) draft.listing[k] = b.listing[k];
+  if (typeof b.description === 'string') draft.description = b.description.slice(0, 5000);
+  if (b.priceResearch && typeof b.priceResearch === 'object') {
+    draft.priceResearch = {
+      status: b.priceResearch.status === 'verified' ? 'verified' : 'PRICE NOT VERIFIED',
+      range: Array.isArray(b.priceResearch.range) ? b.priceResearch.range.slice(0, 2) : [],
+      recommended: Number(b.priceResearch.recommended) || 0,
+      currency: String(b.priceResearch.currency || 'USD').slice(0, 8),
+      location: String(b.priceResearch.location || '').slice(0, 120),
+      sources: Array.isArray(b.priceResearch.sources) ? b.priceResearch.sources.slice(0, 20) : [],
+      researchedAt: String(b.priceResearch.researchedAt || new Date().toISOString()),
+      method: String(b.priceResearch.method || 'manual comparison research').slice(0, 500),
+    };
+  }
+  if (['needs_review', 'reviewed', 'approved', 'published', 'rejected'].includes(b.status)) draft.status = b.status;
+  if (typeof b.reviewNote === 'string') draft.reviewNote = b.reviewNote.slice(0, 1000);
+  await saveAddMotorDraft(env, draft);
+  if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'add_motor_draft_updated', `${id}: ${draft.status}`));
+  return L.json({ ok: true, draft });
+});
+
+route('POST', '/api/admin/add-motor/research/:id', async ({ env, request, g }) => {
+  await L.staff(env, request, ['admin', 'manager']);
+  const id = String(g.id || '').toLowerCase();
+  const rows = await L.rest.get(env, 'settings', { key: `eq.${ADD_MOTOR_PREFIX}${id}`, select: 'value' }).catch(() => []);
+  const draft = rows && rows[0] ? JSON.parse(rows[0].value || '{}') : null;
+  if (!draft) throw L.err(404, 'Draft not found.');
+  const l = draft.listing || {};
+  if (l.brand === 'Not Verified' || l.model === 'Not Verified') throw L.err(400, 'Vehicle identity is not verified — complete the review first.');
+  const query = `${l.year && l.year !== 'Not Verified' ? l.year + ' ' : ''}${l.brand} ${l.model}${l.trim && l.trim !== 'Not Verified' ? ' ' + l.trim : ''} market price comparables listings auction sold prices`;
+  const prompt = `Research current market value using web search. Query: ${query}. Return ONLY JSON: {"status":"verified","range":[low,high],"recommended":number,"currency":"USD","location":"market used","sources":[{"title","url"}],"method":"short note"}. Distinguish completed sale prices from asking prices. If you cannot find reliable comparable evidence, return {"status":"PRICE NOT VERIFIED","sources":[]}. Never invent prices.`;
+  try {
+    const key = await aiCustomer.loadConfig(env).then((c) => c.secrets && c.secrets.gemini_api_key).catch(() => '') || env.GEMINI_API_KEY;
+    if (!key) throw new Error('Gemini API key is not configured.');
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite-preview:generateContent', {
+      method: 'POST', headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], tools: [{ google_search: {} }] }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j && j.error && j.error.message ? String(j.error.message).slice(0, 160) : `Search provider HTTP ${r.status}`);
+    const txt = ((j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).map((p) => p && p.text ? p.text : '').join('');
+    const parsed = JSON.parse(String(txt).replace(/^```json\s*|```$/g, '').trim());
+    const chunks = (j.candidates && j.candidates[0] && j.candidates[0].groundingMetadata && j.candidates[0].groundingMetadata.groundingChunks) || [];
+    const sources = Array.isArray(parsed.sources) && parsed.sources.length
+      ? parsed.sources
+      : chunks.map((c) => ({ title: String((c.web && c.web.title) || 'Source').slice(0, 200), url: String((c.web && c.web.uri) || '').slice(0, 500) })).filter((s) => s.url);
+    if (parsed.status !== 'verified' || !(Number(parsed.recommended) > 0) || !sources.length) {
+      draft.priceResearch = { status: 'PRICE NOT VERIFIED', range: [], recommended: 0, currency: 'USD', location: '', sources: [], researchedAt: new Date().toISOString(), method: 'Search did not return reliable, source-backed comparables.' };
+    } else {
+      draft.priceResearch = {
+        status: 'verified', range: [Number(parsed.range && parsed.range[0]) || 0, Number(parsed.range && parsed.range[1]) || 0],
+        recommended: Number(parsed.recommended), currency: String(parsed.currency || 'USD').slice(0, 8),
+        location: String(parsed.location || '').slice(0, 120), sources: sources.slice(0, 20),
+        researchedAt: new Date().toISOString(), method: String(parsed.method || 'web comparison research').slice(0, 500),
+      };
+    }
+  } catch (e) {
+    draft.priceResearch = { status: 'PRICE NOT VERIFIED', range: [], recommended: 0, currency: 'USD', location: '', sources: [], researchedAt: new Date().toISOString(), method: `Automatic research unavailable: ${String(e.message || e).slice(0, 160)}` };
+  }
+  await saveAddMotorDraft(env, draft);
+  return L.json({ ok: true, priceResearch: draft.priceResearch });
+});
+
+route('POST', '/api/admin/add-motor/publish/:id', async ({ env, request, g, ctx }) => {
+  const u = await L.staff(env, request, ['admin', 'manager']);
+  const id = String(g.id || '').toLowerCase();
+  if (!/^[a-f0-9]{12,40}$/.test(id)) throw L.err(400, 'Invalid draft id.');
+  const rows = await L.rest.get(env, 'settings', { key: `eq.${ADD_MOTOR_PREFIX}${id}`, select: 'value' }).catch(() => []);
+  const draft = rows && rows[0] ? JSON.parse(rows[0].value || '{}') : null;
+  if (!draft) throw L.err(404, 'Draft not found.');
+  if (draft.status !== 'approved') throw L.err(409, 'Approve this listing before publishing it.');
+  const l = draft.listing || {};
+  if (!l.brand || l.brand === 'Not Verified' || !l.model || l.model === 'Not Verified') throw L.err(409, 'Vehicle identity is not verified — review before publishing.');
+  const pr = draft.priceResearch || {};
+  const price = pr.status === 'verified' ? Number(pr.recommended) : 0;
+  if (!(price > 0)) throw L.err(409, 'PRICE NOT VERIFIED — add a source-backed price before publishing.');
+  if (!draft.vehicleId) throw L.err(409, 'The draft vehicle record is missing. Re-upload the video.');
+  const patch = {
+    brand: l.brand, model: l.model, year: l.year || null, price, currency: pr.currency || 'USD',
+    mileage: l.mileage || 0, engine: l.engineCapacity === 'Not Verified' ? '' : l.engineCapacity,
+    transmission: l.transmission === 'Not Verified' ? '' : l.transmission,
+    fuel: l.fuelType === 'Not Verified' ? '' : l.fuelType,
+    body_type: l.bodyType === 'Not Verified' ? '' : l.bodyType,
+    exterior_color: l.exteriorColor === 'Not Verified' ? '' : l.exteriorColor,
+    interior_color: l.interiorColor === 'Not Verified' ? '' : l.interiorColor,
+    vin: l.vin === 'Not Verified' ? '' : l.vin,
+    condition: l.condition === 'Not Verified' ? 'Used' : l.condition,
+    description: String(draft.description || '').slice(0, 5000), features: Array.isArray(l.features) ? l.features : [],
+    status: 'published', updated_at: new Date().toISOString(),
+  };
+  await L.rest.update(env, 'vehicles', { id: `eq.${Number(draft.vehicleId)}` }, patch, true);
+  draft.status = 'published'; draft.publishedAt = new Date().toISOString();
+  await saveAddMotorDraft(env, draft);
+  if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'add_motor_published', `${id} → vehicle #${draft.vehicleId}`));
+  return L.json({ ok: true, vehicleId: draft.vehicleId, status: 'published' });
+});
+
+/* ---------------- payment settings (admin only, masked reads) ------------- */
+route('GET', '/api/admin/payment-settings', async ({ env, request }) => {
+  await L.requireAuth(env, request, ['admin']);
+  return L.json(await paymentSettingsConfig(env, request));
+});
+
+route('PUT', '/api/admin/payment-settings', async ({ env, request, ctx }) => {
+  const u = await L.requireAuth(env, request, ['admin']);
+  const b = await readJson(request);
+  const patch = {};
+  const clear = Array.isArray(b.clear) ? b.clear.filter((k) => FLW_CLEARABLE.includes(k)) : [];
+
+  if (b.provider !== undefined) {
+    if (!['none', 'flutterwave'].includes(b.provider)) throw L.err(400, 'Unknown payment provider.');
+    patch.payment_provider = b.provider;
+  }
+  if (b.mode !== undefined) {
+    if (!FLW_MODES.includes(b.mode)) throw L.err(400, 'Choose test or live mode.');
+    patch.flutterwave_mode = b.mode;
+  }
+  if (b.cardPayments !== undefined) patch.card_payments_enabled = b.cardPayments ? 'yes' : 'no';
+  if (typeof b.publicKey === 'string' && b.publicKey.trim()) patch.flutterwave_public_key = validateCredential(b.publicKey, 'Flutterwave public key');
+  if (typeof b.secretKey === 'string' && b.secretKey.trim()) patch.flutterwave_secret_key = validateCredential(b.secretKey, 'Flutterwave secret key');
+  if (typeof b.encryptionKey === 'string' && b.encryptionKey.trim()) patch.flutterwave_encryption_key = validateCredential(b.encryptionKey, 'Flutterwave encryption key');
+  if (typeof b.webhookSecret === 'string' && b.webhookSecret.trim()) patch.flutterwave_webhook_secret = validateCredential(b.webhookSecret, 'Webhook verification secret');
+
+  const current = await getSettingsMap(env);
+  const provider = patch.payment_provider || current.payment_provider || 'none';
+  const secret = clear.includes('flutterwave_secret_key')
+    ? ''
+    : (patch.flutterwave_secret_key || current.flutterwave_secret_key || '');
+  if (provider === 'flutterwave' && !secret) throw L.err(400, 'Save the Flutterwave secret key before enabling online card payments.');
+  const mode = patch.flutterwave_mode || current.flutterwave_mode || 'live';
+  if (provider === 'flutterwave' && mode === 'test' && secret.toUpperCase().startsWith('FLWSECK-')) {
+    throw L.err(400, 'This is a live secret key. Switch to live mode or use a FLWSECK_TEST key.');
+  }
+  if (provider === 'flutterwave' && mode === 'live' && secret.toUpperCase().startsWith('FLWSECK_TEST-')) {
+    throw L.err(400, 'This is a test key. Switch to test mode or use a live FLWSECK key.');
+  }
+
+  for (const k of clear) delete patch[k];
+  if (!Object.keys(patch).length && !clear.length) throw L.err(400, 'Nothing to update.');
+  if (Object.keys(patch).length) await L.rest.rpc(env, 'set_settings', { p: toDbSettingsPatch(patch) });
+  for (const k of clear) await L.rest.del(env, 'settings', { key: `eq.${k}` }).catch(() => {});
+  const changed = [...Object.keys(patch), ...clear.map((k) => `cleared:${k}`)];
+  if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'payment_settings_updated', changed.join(', ')));
+  return L.json({ ok: true, updated: changed.length });
+});
+
+route('POST', '/api/admin/payment-settings/test', async ({ env, request, ctx }) => {
+  const u = await L.requireAuth(env, request, ['admin']);
+  const s = await getSettingsMap(env);
+  const secret = String(s.flutterwave_secret_key || '').trim();
+  const detail = { ok: true, provider: 'flutterwave', testedAt: new Date().toISOString() };
+  if (!secret) return L.json({ ...detail, status: 'error', detail: 'No Flutterwave secret key is saved yet.' });
+  try {
+    const r = await fetch(`${fwApiBase(env)}/v3/banks/NG`, { headers: { Authorization: `Bearer ${secret}` } });
+    if (r.ok) return L.json({ ...detail, status: 'connected', detail: 'Flutterwave API accepted the secret key.' });
+    return L.json({ ...detail, status: 'error', detail: `Flutterwave rejected the key (HTTP ${r.status}).` });
+  } catch (e) {
+    return L.json({ ...detail, status: 'error', detail: 'Could not reach the Flutterwave API.' });
+  } finally {
+    if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'payment_connection_tested', `flutterwave: ${r && r.ok ? 'connected' : 'failed'}`));
+  }
+});
+
+/* Flutterwave webhook: signature-checked, then the transaction is re-verified
+   against Flutterwave's server before anything is marked as paid. A redirect or
+   a webhook payload on its own is never treated as proof of payment. */
+async function flutterwaveHash(value) {
+  const bytes = new TextEncoder().encode(String(value || ''));
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+route('POST', '/api/webhooks/flutterwave', async ({ env, request, ctx }) => {
+  const s = await getSettingsMap(env);
+  const secret = String(s.flutterwave_secret_key || '').trim();
+  if (!secret) throw L.err(503, 'Flutterwave is not configured.');
+  const signature = String(request.headers.get('verified-by-flutterwave') || request.headers.get('x-flutterwave-signature') || '');
+  const accepted = [s.flutterwave_webhook_secret, await flutterwaveHash(secret)].filter(Boolean);
+  if (!signature || !accepted.includes(signature)) throw L.err(401, 'Invalid webhook signature.');
+
+  const body = await readJson(request);
+  const event = String((body && body.event && body.event.type) || body.event || '');
+  const data = (body && body.data) || {};
+  if (event !== 'charge.completed' || String(data.status) !== 'successful') return L.json({ ok: true, ignored: true });
+  const reference = String(data.tx_ref || '').trim();
+  if (!reference) return L.json({ ok: true, ignored: true });
+
+  const rows = await L.rest.get(env, 'orders', { type: 'eq.purchase', select: 'id,notes,status,currency,amount' }).catch(() => []);
+  const row = (rows || []).find((r) => { try { return (JSON.parse(r.notes || '{}').payment || {}).reference === reference; } catch { return false; } });
+  if (!row) return L.json({ ok: true, ignored: true, reason: 'unknown reference' });
+  const pay = readPayment(row).payment;
+  if (pay.status === 'confirmed') return L.json({ ok: true, status: 'confirmed', id: row.id });
+
+  const tx = await verifyFlutterwaveTransaction({ secret }, reference, env);
+  if (String(tx.status) !== 'successful') return L.json({ ok: true, status: 'pending', reference });
+  const paidMajor = Math.abs(Number(tx.amount) || 0) / 100;
+  if (paidMajor + 0.01 < Number(row.amount || 0)) throw L.err(400, 'Webhook amount does not match the order.');
+  const notes = JSON.parse(row.notes || '{}');
+  notes.payment.status = 'confirmed';
+  notes.payment.confirmedAt = new Date().toISOString();
+  notes.payment.confirmedBy = 'flutterwave_webhook';
+  notes.payment.flwRef = String(tx.flw_ref || notes.payment.flwRef || '');
+  notes.payment.paidAmount = Math.max(paidMajor, Number(notes.payment.paidAmount || 0));
+  await L.rest.update(env, 'orders', { id: `eq.${row.id}` }, { notes: JSON.stringify(notes), status: 'completed', updated_at: new Date().toISOString() }, true);
+  if (ctx) ctx.waitUntil(L.logActivity(env, 'flutterwave_webhook', 'online_payment_confirmed', `${reference} - ${notes.payment.flwRef}`));
+  return L.json({ ok: true, status: 'confirmed', id: row.id, reference });
 });
 
 route('GET', '/api/admin/activity', async ({ env, request, q }) => {
@@ -2751,7 +3839,7 @@ route('GET', '/api/admin/ai/status', async ({ env, request }) => {
   const provider = L.aiProviderId(env, null);
   const keyEnvName = provider === 'openai' ? 'OPENAI_API_KEY' : 'GEMINI_API_KEY';
   const modelEnvName = provider === 'openai' ? 'OPENAI_MODEL' : 'GEMINI_MODEL';
-  const model = String(env[modelEnvName] || (provider === 'openai' ? 'gpt-4o-mini' : 'gemini-2.0-flash') || '').trim();
+  const model = String(env[modelEnvName] || (provider === 'openai' ? 'gpt-4o-mini' : 'gemini-3.1-flash-lite-preview') || '').trim();
   const configured = !!env[keyEnvName];
   let status = 'disconnected';
   let last_error = configured ? '' : `No API key configured for the ${provider === 'openai' ? 'OpenAI' : 'Gemini'} provider.`;
@@ -2774,6 +3862,34 @@ const INTEGRATION_PRESETS = [
   { id: 'supabase', name: 'Supabase', kind: 'database', hasSecret: true, secretEnv: 'SUPABASE_SERVICE_KEY', description: 'Postgres + auth + storage backend.' },
   { id: 'cloudflare', name: 'Cloudflare', kind: 'infra', hasSecret: true, secretEnv: 'CLOUDFLARE_API_TOKEN', description: 'Pages hosting, Workers, R2 and DNS.' },
 ];
+
+/* Real configuration status for every integration the platform actually uses.
+   Only booleans and masked values are returned — no key material. */
+route('GET', '/api/admin/integrations/overview', async ({ env, request }) => {
+  await L.requireAuth(env, request, ['admin']);
+  const [creds, pay, yt, acts] = await Promise.all([
+    aiCustomer.loadConfig(env).then((c) => c.secrets || {}).catch(() => ({})),
+    paymentSettingsConfig(env, request),
+    youtubeConnectionStatus(env).catch(() => ({ connected: false })),
+    L.rest.get(env, 'activity_logs', { select: 'action,detail,created_at', order: 'id.desc', limit: '40' }).catch(() => []),
+  ]);
+  const envOn = (...keys) => keys.every((k) => !!env[k]);
+  const secret = (k) => !!(creds[k] || AI_ENV_KEY[k] && env[AI_ENV_KEY[k]]);
+  const integrations = [
+    { id: 'flutterwave', name: 'Flutterwave', kind: 'payment', purpose: 'Online card payments, hosted checkout and server-side verification', configured: pay.secretConfigured, masked: pay.secretMasked, source: 'settings', testable: true, manage: '#/payment_settings', status: pay.provider === 'flutterwave' && pay.cardPayments && pay.secretConfigured ? 'connected' : 'disconnected' },
+    { id: 'gemini', name: 'Google Gemini AI', kind: 'ai', purpose: 'Vehicle image and video analysis (primary AI provider)', configured: secret('gemini_api_key'), masked: creds.gemini_api_key ? maskSecret(creds.gemini_api_key) : '', source: creds.gemini_api_key ? 'database' : 'environment', testable: true, manage: '#/ai_service' },
+    { id: 'openai', name: 'OpenAI', kind: 'ai', purpose: 'Alternative vehicle analysis and AI reply provider', configured: secret('openai_api_key'), masked: creds.openai_api_key ? maskSecret(creds.openai_api_key) : '', source: creds.openai_api_key ? 'database' : 'environment', testable: true, manage: '#/ai_service' },
+    { id: 'resend', name: 'Resend', kind: 'email', purpose: 'Transactional email delivery and inbound reply handling', configured: secret('resend_api_key'), masked: creds.resend_api_key ? maskSecret(creds.resend_api_key) : '', source: creds.resend_api_key ? 'database' : 'environment', testable: true, manage: '#/ai_service' },
+    { id: 'brevo', name: 'Brevo', kind: 'email', purpose: 'Fallback email delivery provider', configured: secret('brevo_api_key'), masked: creds.brevo_api_key ? maskSecret(creds.brevo_api_key) : '', source: creds.brevo_api_key ? 'database' : 'environment', testable: false, manage: '#/ai_service' },
+    { id: 'supabase', name: 'Supabase', kind: 'database', purpose: 'Postgres database, authentication and application data', configured: envOn('SUPABASE_URL', 'SUPABASE_SERVICE_KEY'), source: 'environment', testable: true },
+    { id: 'storage', name: 'Supabase Storage', kind: 'storage', purpose: 'Vehicle media, banners and private payment receipts', configured: envOn('SUPABASE_URL', 'SUPABASE_SERVICE_KEY'), source: 'environment', testable: true },
+    { id: 'cloudflare', name: 'Cloudflare', kind: 'infra', purpose: 'Pages hosting, Workers, DNS and edge caching', configured: envOn('CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID'), source: 'environment', testable: true },
+    { id: 'youtube', name: 'YouTube', kind: 'social', purpose: 'Automated publishing of vehicle video presentations', configured: !!yt.connected, source: 'oauth', testable: false, manage: '#/youtube' },
+  ];
+  for (const item of integrations) if (!item.status) item.status = item.configured ? 'connected' : 'disconnected';
+  const last = (acts || []).find((a) => ['integration_test', 'payment_connection_tested'].includes(a.action)) || null;
+  return L.json({ integrations, lastTest: last ? { action: last.action, detail: last.detail, at: last.created_at } : null });
+});
 
 route('GET', '/api/admin/integrations', async ({ env, request }) => {
   await L.staff(env, request, ['admin']);
@@ -2826,14 +3942,42 @@ route('DELETE', '/api/admin/integrations/:id', async ({ env, request, g, ctx }) 
 });
 
 route('POST', '/api/admin/integrations/test', async ({ env, request, ctx }) => {
-  const u = await L.staff(env, request, ['admin', 'manager']);
+  const u = await L.requireAuth(env, request, ['admin']);
   const b = await L.readJson(request);
   const provider = String(b.provider || 'gemini').slice(0, 60);
-  const apiKey = String(b.apiKey || env.GEMINI_API_KEY || '');
+  /* Keys are only ever read from server-side configuration. The browser cannot
+   * supply a key to this endpoint — that would defeat secure key storage. */
+  const secrets = await aiCustomer.loadConfig(env).then((c) => c.secrets || {}).catch(() => ({}));
+  const serverKey = (key, envKey) => secrets[key] || env[envKey] || '';
   let status = 'disconnected';
   let last_error = '';
   let detail = '';
-  if (provider === 'gemini') {
+  if (provider === 'flutterwave') {
+    const s = await getSettingsMap(env);
+    const key = String(s.flutterwave_secret_key || '');
+    if (!key) { status = 'error'; last_error = 'Flutterwave secret key is not configured.'; }
+    else {
+      const r = await fetch(`${fwApiBase(env)}/v3/banks/NG`, { headers: { Authorization: `Bearer ${key}` } }).catch(() => null);
+      if (r && r.ok) { status = 'connected'; detail = 'Flutterwave API accepted the configured secret key.'; }
+      else { status = 'error'; last_error = `Flutterwave test failed${r ? ` (HTTP ${r.status})` : ''}.`; }
+    }
+  } else if (provider === 'resend') {
+    const key = serverKey('resend_api_key', 'RESEND_API_KEY');
+    if (!key) { status = 'error'; last_error = 'Resend API key is not configured.'; }
+    else {
+      const r = await fetch('https://api.resend.com/domains', { headers: { Authorization: `Bearer ${key}` } }).catch(() => null);
+      if (r && r.ok) { status = 'connected'; detail = 'Resend API accepted the configured key.'; }
+      else { status = 'error'; last_error = `Resend test failed${r ? ` (HTTP ${r.status})` : ''}.`; }
+    }
+  } else if (provider === 'storage') {
+    if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_KEY) { status = 'error'; last_error = 'Supabase storage credentials are not configured on the server.'; }
+    else {
+      const r = await fetch(`${env.SUPABASE_URL}/storage/v1/bucket`, { headers: { apikey: env.SUPABASE_SERVICE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_KEY}` } }).catch(() => null);
+      if (r && r.ok) { status = 'connected'; detail = 'Storage buckets are reachable.'; }
+      else { status = 'error'; last_error = `Storage test failed${r ? ` (HTTP ${r.status})` : ''}.`; }
+    }
+  } else if (provider === 'gemini') {
+    const apiKey = serverKey('gemini_api_key', 'GEMINI_API_KEY');
     if (!apiKey) { status = 'error'; last_error = 'Gemini API key is missing.'; }
     else {
       const mr = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=20', { headers: { 'x-goog-api-key': apiKey, 'Content-Type': 'application/json' } });
@@ -2842,7 +3986,7 @@ route('POST', '/api/admin/integrations/test', async ({ env, request, ctx }) => {
       else { status = 'error'; last_error = mj && mj.error && mj.error.message ? mj.error.message : `Gemini test failed (${mr.status}).`; }
     }
   } else if (provider === 'openai') {
-    const okey = String(b.apiKey || env.OPENAI_API_KEY || '');
+    const okey = serverKey('openai_api_key', 'OPENAI_API_KEY');
     if (!okey) { status = 'error'; last_error = 'OpenAI API key is missing.'; }
     else {
       const or2 = await fetch('https://api.openai.com/v1/models', { headers: { Authorization: `Bearer ${okey}`, 'Content-Type': 'application/json' } });

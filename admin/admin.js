@@ -24,6 +24,26 @@ async function api(path, { method = 'GET', body, raw } = {}) {
   if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
   return data;
 }
+/* JSON upload with real progress reporting (fetch cannot report upload progress). */
+function uploadJson(path, body, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', path, true);
+    const t = localStorage.getItem('dm_admin_token');
+    xhr.setRequestHeader('Content-Type', 'application/json');
+    xhr.setRequestHeader('X-Requested-With', 'DMAdmin');
+    if (t) xhr.setRequestHeader('Authorization', 'Bearer ' + t);
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(Math.round(e.loaded / e.total * 100)); };
+    xhr.onload = () => {
+      let data = {};
+      try { data = JSON.parse(xhr.responseText || '{}'); } catch {}
+      if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+      else reject(new Error(data.error || `Upload failed (${xhr.status})`));
+    };
+    xhr.onerror = () => reject(new Error('Network error during upload.'));
+    xhr.send(JSON.stringify(body));
+  });
+}
 function toast(msg, err = false) {
   const t = $('#toast'); t.textContent = msg; t.classList.toggle('error', err); t.classList.add('show');
   clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 3600);
@@ -34,11 +54,250 @@ $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') clos
 const F = (s, key, label, ph, type = 'text') => `<div><label>${label}</label><input name="${key}" type="${type}" value="${esc((s && s[key]) || '')}" placeholder="${esc(ph || '')}"></div>`;
 const T = (s, key, label) => `<div class="full"><label>${label}</label><textarea name="${key}">${esc((s && s[key]) || '')}</textarea></div>`;
 
+/* ==========================================================================
+   DESIGN SYSTEM — icons, navigation and shell behaviour
+   ========================================================================== */
+const ICONS = {
+  grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+  chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  activity:'<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+  trend:'<path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+  bell:'<path d="M18 8a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/>',
+  car:'<path d="M3 13 5 7a2 2 0 0 1 2-1.5h10A2 2 0 0 1 19 7l2 6"/><path d="M3 13h18v5H3z"/><circle cx="7.5" cy="18" r="1.5"/><circle cx="16.5" cy="18" r="1.5"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/>',
+  layers:'<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/>',
+  star:'<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-2.9-5.5 2.9 1-6.2L3 9.6l6.2-.9Z"/>',
+  toggle:'<rect x="2" y="6" width="20" height="12" rx="6"/><circle cx="17" cy="12" r="3"/>',
+  video:'<rect x="3" y="5" width="14" height="14" rx="2"/><path d="m17 10 4-3v10l-4-3z"/>',
+  list:'<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/>',
+  users:'<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 5.5a3 3 0 0 1 0 5"/><path d="M18 14a5 5 0 0 1 3 5"/>',
+  mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+  message:'<path d="M21 12a8 8 0 0 1-8 8H7l-4 3V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8Z"/><path d="M8 12h.01M12 12h.01M16 12h.01"/>',
+  bot:'<rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4"/><circle cx="9" cy="14" r="1"/><circle cx="15" cy="14" r="1"/>',
+  shield:'<path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.4 7.5 9.5 4.4-1.1 7.5-4.9 7.5-9.5V6L12 3Z"/><path d="m9 12 2 2 4-4"/>',
+  box:'<path d="m12 3 9 4.5v9L12 21l-9-4.5v-9L12 3Z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  check:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+  x:'<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/>',
+  orders:'<path d="M6 3h9l3 3v15H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/>',
+  wallet:'<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><path d="M16 14h3"/>',
+  credit:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',
+  bank:'<path d="m3 10 9-6 9 6"/><path d="M5 10v9M19 10v9M9 10v9M15 10v9"/><path d="M3 21h18"/>',
+  refund:'<path d="M3 10a9 9 0 1 1 2 7"/><path d="M3 4v6h6"/><path d="M12 8v5M9.5 10.5h5"/>',
+  history:'<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7v5l3 2"/>',
+  settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6V21h-4v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 3 14H3v-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1a1.7 1.7 0 0 0 1.9.3A1.7 1.7 0 0 0 10 3V3h4v.1a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1H21v4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>',
+  plug:'<path d="M9 3v5M15 3v5"/><path d="M7 8h10v3a5 5 0 0 1-10 0V8Z"/><path d="M12 16v5"/>',
+  sliders:'<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="7" cy="18" r="2"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  logout:'<path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="m15 16 4-4-4-4"/><path d="M19 12H9"/>',
+  external:'<path d="M14 4h6v6"/><path d="m20 4-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+  folder:'<path d="M3 6h6l2 2h10v11H3z"/>',
+  database:'<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5"/><path d="M3 12c0 1.7 4 3 9 3s9-1.3 9-3"/>',
+  cloud:'<path d="M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 11a3.5 3.5 0 0 1-1 7H7Z"/>',
+  alert:'<path d="M12 3 2 20h20L12 3Z"/><path d="M12 9v5M12 17h.01"/>',
+  lock:'<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+  eye:'<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/>',
+  key:'<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9 2 2-2 2 2 2-2 2-2-2-2 2"/>',
+  globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/>',
+  palette:'<circle cx="12" cy="12" r="9"/><circle cx="8" cy="9" r="1"/><circle cx="12" cy="7" r="1"/><circle cx="16" cy="9" r="1"/><path d="M12 21a3 3 0 0 1-3-3c0-2 3-1 3-3"/>',
+  seo:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M8 11h6M11 8v6"/>',
+  backup:'<path d="M12 3a9 9 0 1 1-9 9"/><path d="M3 4v5h5"/><path d="M12 7v5l3 2"/>',
+  health:'<path d="M3 12h4l2-5 4 10 2-5h6"/>',
+  calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/>',
+  filter:'<path d="M3 5h18l-7 8v6l-4 2v-8Z"/>',
+  refresh:'<path d="M20 11a8 8 0 1 0-2 6"/><path d="M20 4v7h-7"/>',
+  download:'<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 20h16"/>',
+  trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  tag:'<path d="M20 13 13 20 4 11V4h7l9 9Z"/><circle cx="8" cy="8" r="1"/>',
+};
+const ico = (name, cls = '') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ICONS.grid}</svg>`;
+
+/* One source of truth for the desktop sidebar and the mobile drawer. */
+const NAV = [
+  { label: 'OVERVIEW', items: [
+    { r: 'dashboard', label: 'Dashboard', i: 'grid' },
+    { r: 'business_stats', label: 'Business statistics', i: 'chart' },
+    { r: 'recent_activity', label: 'Recent activities', i: 'activity' },
+    { r: 'sales_performance', label: 'Sales performance', i: 'trend' },
+    { r: 'notifications', label: 'Notifications', i: 'bell' },
+  ]},
+  { label: 'VEHICLE MANAGEMENT', items: [
+    { r: 'add_motor', label: 'Add Motor (video + AI)', i: 'video' },
+    { r: 'ai_verification', label: 'AI Vehicle Verification', i: 'shield' },
+    { r: 'vehicles', label: 'All vehicles', i: 'car' },
+    { r: 'vehicles/new', label: 'Manual vehicle form', i: 'plus' },
+    { r: 'vehicle_editor', label: 'Edit vehicles', i: 'edit' },
+    { r: 'vehicle_categories', label: 'Vehicle categories', i: 'layers' },
+    { r: 'featured_vehicles', label: 'Featured vehicles', i: 'star' },
+    { r: 'vehicle_availability', label: 'Vehicle availability', i: 'toggle' },
+    { r: 'vehicle_videos', label: 'Vehicle videos', i: 'video' },
+    { r: 'specifications', label: 'Vehicle specifications', i: 'list' },
+  ]},
+  { label: 'CUSTOMER MANAGEMENT', items: [
+    { r: 'customers', label: 'All customers', i: 'users' },
+    { r: 'enquiries', label: 'Customer enquiries', i: 'mail', badge: 'eqPill' },
+    { r: 'messages', label: 'Customer messages', i: 'message' },
+    { r: 'ai_service', label: 'AI customer support', i: 'bot' },
+    { r: 'verification', label: 'Customer verification', i: 'shield' },
+    { r: 'ai_sessions', label: 'Customer conversations', i: 'user' },
+    { r: 'ai_settings', label: 'Support settings', i: 'sliders' },
+  ]},
+  { label: 'SALES & ORDERS', items: [
+    { r: 'orders', label: 'All orders', i: 'orders' },
+    { r: 'orders/pending', label: 'Pending orders', i: 'clock' },
+    { r: 'orders/completed', label: 'Completed sales', i: 'check' },
+    { r: 'orders/cancelled', label: 'Cancelled orders', i: 'x' },
+    { r: 'reservations', label: 'Booking management', i: 'calendar' },
+    { r: 'sales', label: 'Sales & payments', i: 'trend' },
+  ]},
+  { label: 'PAYMENTS & FINANCE', items: [
+    { r: 'payments', label: 'All payments', i: 'wallet' },
+    { r: 'payments/pending', label: 'Pending payments', i: 'clock' },
+    { r: 'payments/under_verification', label: 'Awaiting bank verification', i: 'bank' },
+    { r: 'payments/confirmed', label: 'Paid payments', i: 'check' },
+    { r: 'payments/failed', label: 'Failed payments', i: 'alert' },
+    { r: 'payments/refunded', label: 'Refunded payments', i: 'refund' },
+    { r: 'payment_history', label: 'Payment history', i: 'history' },
+    { r: 'payment_settings', label: 'Payment Settings', i: 'settings' },
+    { r: 'flutterwave_settings', label: 'Flutterwave Payment Settings', i: 'plug' },
+    { r: 'bank_accounts', label: 'Bank Transfer Settings', i: 'bank' },
+  ]},
+  { label: 'AUTOMATION & CONTENT', items: [
+    { r: 'ai', label: 'AI car scanner', i: 'bot' },
+    { r: 'video_scanner', label: 'AI Vehicle Video Scanner', i: 'video' },
+    { r: 'youtube', label: 'YouTube automation', i: 'video' },
+    { r: 'banners', label: 'Homepage banners', i: 'palette' },
+    { r: 'testimonials', label: 'Testimonials', i: 'star' },
+  ]},
+  { label: 'SYSTEM & SETTINGS', items: [
+    { r: 'settings', label: 'Settings', i: 'settings' },
+    { r: 'payment_settings', label: 'Payment Settings', i: 'credit' },
+    { r: 'flutterwave_settings', label: 'Flutterwave Payment Settings', i: 'plug' },
+    { r: 'ai_api_settings', label: 'AI API Settings', i: 'bot' },
+    { r: 'email_settings', label: 'Email Service Settings', i: 'mail' },
+    { r: 'supabase_settings', label: 'Supabase Settings', i: 'database' },
+    { r: 'integrations', label: 'API & integrations', i: 'plug' },
+    { r: 'settings_business', label: 'Business information', i: 'box' },
+    { r: 'settings_website', label: 'Website & appearance', i: 'globe' },
+    { r: 'settings_regional', label: 'Regional & currency', i: 'globe' },
+    { r: 'settings_profile', label: 'Admin profile', i: 'user' },
+    { r: 'settings_security', label: 'Password & security', i: 'lock' },
+    { r: 'settings_staff', label: 'Staff accounts', i: 'users' },
+    { r: 'settings_notifications', label: 'Notification settings', i: 'bell' },
+    { r: 'settings_seo', label: 'SEO settings', i: 'seo' },
+    { r: 'settings_privacy', label: 'Privacy & security', i: 'shield' },
+    { r: 'settings_backup', label: 'Backup & system health', i: 'health' },
+    { r: 'settings_media', label: 'Media settings', i: 'folder' },
+    { r: 'settings_maintenance', label: 'Maintenance mode', i: 'settings' },
+    { r: 'activity', label: 'Audit log', i: 'history' },
+    { r: 'system_health', label: 'System health', i: 'health' },
+  ]},
+];
+
+function renderNav() {
+  const nav = $('#sideNav');
+  if (!nav) return;
+  nav.innerHTML = NAV.map((g) => `<div class="nav-group"><div class="nav-group-title">${esc(g.label)}</div>${g.items.map((it) =>
+    `<a href="#/${it.r}" data-pg="${esc(it.r.split('/')[0])}" data-route="${esc(it.r)}">${ico(it.i)}<span>${esc(it.label)}</span>${it.badge ? `<span class="pill" id="${it.badge}" hidden></span>` : ''}</a>`).join('')}</div>`).join('');
+  const search = $('#navSearch');
+  if (search) search.oninput = () => {
+    const q = search.value.trim().toLowerCase();
+    $$('#sideNav a').forEach((a) => a.classList.toggle('no-match', !!q && !a.textContent.toLowerCase().includes(q)));
+    $$('.nav-group').forEach((g) => g.classList.toggle('no-match', !!q && !$$('a:not(.no-match)', g).length));
+  };
+}
+function openDrawer() { document.body.classList.add('drawer-open'); $('#scrim').hidden = false; }
+function closeDrawer() { document.body.classList.remove('drawer-open'); $('#scrim').hidden = true; }
+$('#menuBtn').onclick = openDrawer;
+$('#sideClose').onclick = closeDrawer;
+$('#scrim').onclick = closeDrawer;
+$('#moreBtn').onclick = openDrawer;
+$('#globalSearch').onclick = () => { openDrawer(); setTimeout(() => $('#navSearch').focus(), 50); };
+$('#notifBtn').onclick = () => { location.hash = '#/notifications'; closeDrawer(); };
+$('#userBtn').onclick = () => { location.hash = '#/settings_profile'; closeDrawer(); };
+
+function pageMeta(route) {
+  /* later groups (Settings) take priority where a page appears in two groups */
+  for (const g of [...NAV].reverse()) for (const it of g.items) {
+    if (it.r === route) return { section: g.label, title: it.label };
+  }
+  /* dynamic sub-routes (vehicle editor, order/payment filters) */
+  for (const g of [...NAV].reverse()) for (const it of g.items) {
+    if (route.startsWith(it.r + '/')) return { section: g.label, title: it.label };
+  }
+  if (route.startsWith('vehicles/')) return { section: 'VEHICLE MANAGEMENT', title: 'Vehicle editor' };
+  return { section: 'ADMINISTRATION', title: 'Dashboard' };
+}
+function setPageMeta(route) {
+  const m = pageMeta(route);
+  $('#tbSection').textContent = m.section;
+  $('#tbTitle').textContent = m.title;
+  $$('#sideNav a').forEach((a) => a.classList.toggle('on', a.dataset.route === route || (!NAV.some((g) => g.items.some((i) => i.r === route)) && a.dataset.route === route.split('/')[0])));
+  const base = route.split('/')[0];
+  const quick = ['dashboard', 'vehicles', 'orders', 'payments'];
+  $$('#bottomNav a').forEach((a) => a.classList.toggle('on', quick.includes(base) && a.getAttribute('href') === '#/' + base));
+  closeDrawer();
+}
+/* Tables become cards on phones: copy each column heading onto its cells. */
+function labelTables() {
+  $$('#pg table').forEach((t) => {
+    const heads = $$('thead th', t).map((th) => th.textContent.trim());
+    if (!heads.length) return;
+    $$('tbody tr', t).forEach((tr) => [...tr.children].forEach((td, i) => {
+      if (heads[i] && !td.hasAttribute('data-label')) td.setAttribute('data-label', heads[i]);
+    }));
+  });
+}
+let tableTick = false;
+if (window.MutationObserver) new MutationObserver(() => {
+  if (tableTick) return; tableTick = true;
+  requestAnimationFrame(() => { tableTick = false; labelTables(); });
+}).observe($('#pg'), { childList: true, subtree: true });
+async function updateNotifBadge() {
+  try {
+    const me = await api('/api/auth/me');
+    const b = $('#notifBadge');
+    if (b) { b.hidden = !me.unread; b.textContent = me.unread > 9 ? '9+' : me.unread; }
+    if (me.user && $('#tbUserName')) {
+      $('#tbUserName').textContent = me.user.name || me.user.email || 'Account';
+      $('#tbAvatar').textContent = String(me.user.name || me.user.email || 'DM').slice(0, 2).toUpperCase();
+    }
+  } catch {}
+}
+const pgHead = (section, title, sub = '', actions = '') => `<div class="pg-head"><div><span class="crumb">${esc(section)}</span><h1>${esc(title)}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${actions ? `<div class="pg-actions">${actions}</div>` : ''}</div>`;
+const statCard = (label, value, icon = 'chart') => `<div class="stat"><span class="stat-ico">${ico(icon)}</span><b>${value}</b><span>${esc(label)}</span></div>`;
+const emptyState = (title, text = '') => `<div class="empty"><b>${esc(title)}</b>${esc(text)}</div>`;
+const reloadBtn = (fn) => `<button class="btn btn-ghost" onclick="${fn}">${ico('refresh')} Refresh</button>`;
+
 /* ---------------- auth ---------------- */
 function showLogin(msg) {
   $('#shell').hidden = true; $('#loginScreen').hidden = false;
   if (msg) { const e = $('#loginErr'); e.hidden = false; e.textContent = msg; }
 }
+/* Session lasts 30 days: the GoTrue access token is short-lived (~1h), so the
+ * admin keeps a stored refresh token and renews the session in the background
+ * every 20 minutes — effectively keeping it alive across the session's life. */
+function clearAdminSession() {
+  localStorage.removeItem('dm_admin_token');
+  localStorage.removeItem('dm_admin_refresh');
+}
+async function renewAdminSession() {
+  const rt = localStorage.getItem('dm_admin_refresh');
+  if (!rt) return false;
+  const r = await api('/api/auth/refresh', { method: 'POST', body: { refreshToken: rt } }).catch(() => null);
+  if (r && r.token) {
+    localStorage.setItem('dm_admin_token', r.token);
+    if (r.refreshToken) localStorage.setItem('dm_admin_refresh', r.refreshToken);
+    return true;
+  }
+  return false;
+}
+function startAdminSessionRenewal() {
+  setInterval(() => { renewAdminSession().catch(() => {}); }, 20 * 60e3);
+}
+
 $('#loginForm').onsubmit = async (e) => {
   e.preventDefault();
   const d = Object.fromEntries(new FormData(e.target));
@@ -46,13 +305,34 @@ $('#loginForm').onsubmit = async (e) => {
     const r = await api('/api/auth/login', { method: 'POST', body: d });
     if (!['admin', 'manager', 'viewer'].includes(r.user.role)) { toast('This account is a customer account — the dashboard requires staff access.', true); return; }
     localStorage.setItem('dm_admin_token', r.token);
+    if (r.refreshToken) localStorage.setItem('dm_admin_refresh', r.refreshToken);
+    startAdminSessionRenewal();
     boot();
   } catch (err) { const e2 = $('#loginErr'); e2.hidden = false; e2.textContent = err.message; }
 };
-$('#btnLogout').onclick = async () => { try { await api('/api/auth/logout', { method: 'POST' }); } catch {} localStorage.removeItem('dm_admin_token'); showLogin(); };
+$('#btnLogout').onclick = async () => { try { await api('/api/auth/logout', { method: 'POST' }); } catch {} clearAdminSession(); showLogin(); };
 
 /* ---------------- routing ---------------- */
-const PAGES = { dashboard, vehicles, specifications: specificationsPage, enqueue: null, enquiries, customers, testimonials, banners, ai: aiScanner, ai_service: aiService, youtube: youtubeAutomation, integrations: integrationsPage, bank_accounts: bankAccountsPage, payments: paymentsPage, reservations: reservationsPage, settings: settingsPage, settings_general: settingsGeneral, settings_media: settingsMedia, settings_users: settingsUsers, settings_maintenance: settingsMaintenance, activity, system_health: systemHealth, messages: customerMessages };
+const PAGES = {
+  dashboard, business_stats: businessStats, recent_activity: recentActivity, sales_performance: salesPerformance, notifications: notificationsPage,
+  add_motor: addMotorPage, add_motor_review: addMotorReviewPage, ai_verification: aiVerificationPage,
+  vehicles, vehicle_editor: vehicles, vehicle_categories: vehicleCategories, featured_vehicles: featuredVehicles,
+  vehicle_availability: vehicleAvailability, vehicle_videos: vehicleVideos, specifications: specificationsPage,
+  customers, enquiries, messages: customerMessages, ai_service: aiService, verification: verificationPage,
+  ai_sessions: aiSessionsPage, ai_settings: aiSettingsPage,
+  orders: ordersPage, reservations: reservationsPage, sales: salesPage,
+  payments: paymentsPage, payment_history: paymentHistoryPage,
+  payment_settings: paymentSettingsPage, flutterwave_settings: flutterwaveSettingsPage,
+  bank_accounts: bankAccountsPage, ai_api_settings: aiApiSettingsPage,
+  email_settings: emailSettingsPage, supabase_settings: supabaseSettingsPage,
+  ai: aiScanner, video_scanner: videoScannerPage, youtube: youtubeAutomation, banners, testimonials,
+  integrations: integrationsPage, activity, system_health: systemHealth,
+  settings: settingsPage, settings_general: settingsGeneral, settings_business: settingsPage,
+  settings_website: settingsWebsite, settings_regional: settingsRegional, settings_profile: settingsProfile,
+  settings_security: settingsSecurity, settings_staff: settingsStaff, settings_notifications: settingsNotifications,
+  settings_appearance: settingsAppearance, settings_seo: settingsSeo, settings_privacy: settingsPrivacy,
+  settings_backup: settingsBackup, settings_media: settingsMedia, settings_users: settingsUsers, settings_maintenance: settingsMaintenance,
+};
 window.addEventListener('hashchange', renderRoute);
 /* serialize route renders — a slow route must never clobber a newer one that
  * started later; the last requested page always wins. */
@@ -69,61 +349,91 @@ async function doRenderRoute() {
   if (!state.user) return;
   const h = location.hash.replace(/^#/, '') || '/dashboard';
   const h0 = h.split('?')[0];
-  $$('#sidebar nav a').forEach((a) => a.classList.toggle('on', h0.startsWith(a.getAttribute('href').slice(1))));
   const [name, param] = h0.split('/').filter(Boolean);
   $('#shell').hidden = false; $('#loginScreen').hidden = true;
+  setPageMeta(h0.replace(/^\//, ''));
   const fn = (name === 'vehicles' && param) ? editorPage
     : (name === 'specifications' && param) ? (id => specificationsPage(id))
     : (PAGES[name] || PAGES.dashboard);
-  pg.innerHTML = `<div class="pg-head"><div><span class="crumb">Administration</span><h1>Loading…</h1></div></div>`;
-  try { await fn(String(param || '')); }
-  catch (e) { console.error(e); pg.innerHTML = `<div class="panel"><h3>${esc(e.message)}</h3><a class="btn btn-ghost" href="#/dashboard">Back to dashboard</a></div>`; }
+  pg.innerHTML = `<div class="pg-head"><div><span class="crumb">${esc(pageMeta(h0.replace(/^\//, '')).section)}</span><h1>Loading…</h1></div></div>`;
+  try {
+    await fn(String(param || ''));
+    labelTables();
+  } catch (e) {
+    console.error(e);
+    pg.innerHTML = `<div class="panel"><h3>${esc(e.message)}</h3><a class="btn btn-ghost" href="#/dashboard">Back to dashboard</a></div>`;
+  }
+  updateNotifBadge().catch(() => {});
 }
 
 /* ================================================== DASHBOARD */
 async function dashboard() {
-  const [stats, enq, act] = await Promise.all([api('/api/admin/stats'), api('/api/admin/enquiries'), api('/api/admin/activity?limit=14')]);
-  $('#eqPill').hidden = !stats.enquiriesNew; $('#eqPill').textContent = stats.enquiriesNew;
+  const [stats, enq, act, vehicles] = await Promise.all([
+    api('/api/admin/stats'), api('/api/admin/enquiries'), api('/api/admin/activity?limit=14'),
+    api('/api/admin/vehicles').catch(() => []),
+  ]);
+  const noPrice = vehicles.filter((v) => Number(v.price || 0) <= 0);
+  const noVideo = vehicles.filter((v) => !Number(v.videoCount || 0));
+  const pill = $('#eqPill'); if (pill) { pill.hidden = !stats.enquiriesNew; pill.textContent = stats.enquiriesNew; }
   pg.innerHTML = `
-  <div class="pg-head"><div><span class="crumb">Overview</span><h1>Dashboard</h1></div>
-    <button class="btn btn-gold" onclick="location.hash='#/vehicles/new'">＋ Add new vehicle</button></div>
+  ${pgHead('OVERVIEW', 'Dashboard', 'A live view of the dealership — inventory, customers and the work that needs attention.',
+    `<button class="btn btn-gold" onclick="location.hash='#/vehicles/new'">${ico('plus')} Add new vehicle</button>
+     <button class="btn btn-ghost" onclick="location.hash='#/business_stats'">${ico('chart')} Full report</button>`)}
   <div class="stat-grid">
-    <div class="stat"><b>${stats.published}</b><span>Published vehicles</span></div>
-    <div class="stat"><b>${stats.drafts}</b><span>Drafts</span></div>
-    <div class="stat"><b>${stats.reserved}</b><span>Reserved</span></div>
-    <div class="stat"><b>${stats.sold}</b><span>Sold</span></div>
-    <div class="stat"><b>${stats.enquiriesNew}</b><span>New enquiries</span></div>
-    <div class="stat"><b>${stats.customers}</b><span>Customer accounts</span></div>
-    <div class="stat"><b>${stats.photos}</b><span>Uploads photos</span></div>
-    <div class="stat"><b>${stats.videos}</b><span>Uploads videos</span></div>
+    ${statCard('Published vehicles', stats.published, 'car')}
+    ${statCard('Drafts', stats.drafts, 'edit')}
+    ${statCard('Reserved', stats.reserved, 'toggle')}
+    ${statCard('Sold', stats.sold, 'check')}
+    ${statCard('New enquiries', stats.enquiriesNew, 'mail')}
+    ${statCard('Customer accounts', stats.customers, 'users')}
+    ${statCard('Photos', stats.photos, 'folder')}
+    ${statCard('Videos', stats.videos, 'video')}
   </div>
-  <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:16px;align-items:start" id="dash2col">
-    <div class="panel"><h3>Latest enquiries</h3>
+  <div class="callout">${ico('alert')}<div><b>${stats.enquiriesNew ? `${stats.enquiriesNew} new enquiries awaiting attention` : 'Inbox is up to date'}</b>
+    <p>${stats.enquiriesNew ? 'Reply to new buyer enquiries promptly — every message is also recorded in the activity log.' : 'There are no unanswered enquiries right now.'}</p>
+    <a class="btn btn-ghost sm" href="#/enquiries">Open enquiries ${ico('external')}</a></div></div>
+  ${(noPrice.length || noVideo.length) ? `<div class="callout" style="border-color:var(--red)">${ico('alert')}<div>
+    <b>${noPrice.length} vehicle${noPrice.length === 1 ? '' : 's'} without a confirmed price · ${noVideo.length} without a playable video</b>
+    <p>These listings cannot be bought online yet. Customers see “Price on request” rather than a placeholder price. Add the real price and a working video in the vehicle editor.</p>
+    <a class="btn btn-ghost sm" href="#/vehicles">${ico('edit')} Review inventory</a></div></div>` : ''}
+  <div class="grid-2">
+    <div class="panel"><h3>${ico('mail')} Latest enquiries</h3>
       ${enq.slice(0, 8).map((e) => `<div class="enq-card" onclick="location.hash='#/enquiries'">
         <div class="top"><b>${esc(e.name)} — ${esc(e.type)}</b><span class="status ${esc(e.status)}">${esc(e.status)}</span></div>
-        <div class="msg">${esc(e.message.slice(0, 120))}${e.message.length > 120 ? '…' : ''}</div>
+        <div class="msg">${esc(String(e.message || '').slice(0, 120))}${String(e.message || '').length > 120 ? '…' : ''}</div>
         <div class="muted">${esc(e.brand ? `${e.brand} ${e.model} ${e.year}` : 'General')} · ${esc(e.email)} ${esc(e.phone || '')}</div>
-      </div>`).join('') || '<div class="empty">No enquiries yet.</div>'}
+      </div>`).join('') || emptyState('No enquiries yet', 'Buyer messages will appear here.')}
     </div>
-    <div class="panel"><h3>Recent activity</h3>
-      ${act.map((a) => `<div style="padding:7px 0;border-bottom:1px solid var(--line);font-size:13px"><b style="color:var(--gold2)">${esc(a.action)}</b> <span class="muted">${esc(a.actor)}</span><div class="muted">${esc(a.detail)} · ${esc(a.created_at)}</div></div>`).join('')}
+    <div class="panel"><h3>${ico('activity')} Recent activity</h3>
+      <div class="timeline">${act.map((a) => `<div class="timeline-item"><span class="timeline-dot"></span><div class="timeline-body">
+        <b>${esc(a.action)}</b> <span>${esc(a.actor)}</span><span>${esc(a.detail)} · ${esc(a.created_at)}</span></div></div>`).join('') || '<div class="muted">No activity recorded.</div>'}</div>
     </div>
-  </div>
-  <style>@media(max-width:960px){#dash2col{grid-template-columns:1fr!important}}</style>`;
+  </div>`;
 }
 
 /* ================================================== VEHICLES LIST */
 async function vehicles() {
-  const rows = await api('/api/admin/vehicles');
+  const rows = await api('/api/admin/vehicles'); /* every record — no server-side cap */
+  const perPage = { value: 'all' }; let page = 1;
   pg.innerHTML = `
   <div class="pg-head"><div><span class="crumb">Inventory</span><h1>Vehicles (${rows.length})</h1></div>
     <button class="btn btn-gold" onclick="location.hash='#/vehicles/new'">＋ Add new vehicle</button></div>
   <div class="toolbar"><input type="search" id="vq" placeholder="Filter by brand, model or VIN…" style="min-width:280px">
-    <select id="vst"><option value="">All statuses</option><option value="published">Published</option><option value="draft">Draft</option><option value="reserved">Reserved</option><option value="sold">Sold</option></select></div>
+    <select id="vst"><option value="">All statuses</option><option value="published">Published</option><option value="draft">Draft</option><option value="reserved">Reserved</option><option value="sold">Sold</option></select>
+    <select id="vPer"><option value="all">Show all</option><option value="50">50 per page</option><option value="100">100 per page</option></select>
+    <span class="muted" id="vCount"></span><span id="vPager" style="display:flex;gap:6px"></span></div>
   <div class="panel"><div class="table-wrap" style="margin:-20px"><table class="tbl" id="vtbl"></table></div></div>`;
   const draw = () => {
     const q = ($('#vq').value || '').toLowerCase(); const st = $('#vst').value;
-    const list = rows.filter((r) => (!q || ((r.brand + r.model + r.vin).toLowerCase().includes(q))) && (!st || r.status === st));
+    const filtered = rows.filter((r) => (!q || `${r.brand} ${r.model} ${r.vin} ${r.category || ''}`.toLowerCase().includes(q)) && (!st || r.status === st));
+    const per = perPage.value === 'all' ? filtered.length : Math.max(1, +perPage.value);
+    const pages = Math.max(1, Math.ceil(filtered.length / per));
+    page = Math.min(page, pages);
+    const list = filtered.slice((page - 1) * per, page * per);
+    $('#vCount').textContent = `${filtered.length} of ${rows.length} vehicles`;
+    $('#vPager').innerHTML = perPage.value === 'all' ? '' : `<button class="btn btn-ghost sm" id="vPrev" ${page <= 1 ? 'disabled' : ''}>←</button><span class="muted">${page} / ${pages}</span><button class="btn btn-ghost sm" id="vNext" ${page >= pages ? 'disabled' : ''}>→</button>`;
+    if ($('#vPrev')) $('#vPrev').onclick = () => { page--; draw(); };
+    if ($('#vNext')) $('#vNext').onclick = () => { page++; draw(); };
     $('#vtbl').innerHTML = `<thead><tr><th>Photo</th><th>Vehicle</th><th>Price</th><th>Status</th><th>Featured</th><th>Media</th><th>Updated</th><th>Actions</th></tr></thead><tbody>
       ${list.map((v) => `<tr data-id="${v.id}">
         <td>${v.cover ? `<img class="veh-th" src="${esc(v.cover)}" alt="">` : '<div class="veh-th" style="display:grid;place-items:center;color:var(--faint)">—</div>'}</td>
@@ -143,8 +453,14 @@ async function vehicles() {
         </div></td></tr>`).join('') || '<tr><td colspan="8"><div class="empty">No vehicles match.</div></td></tr>'}</tbody>`;
   };
   const fmtKm = (n) => Number(n || 0).toLocaleString() + ' km';
+  /* Deep links from category/availability views pre-fill the filters. */
+  const qs = new URLSearchParams((location.hash.split('?')[1] || ''));
+  if (qs.has('q')) $('#vq').value = qs.get('q');
+  if (qs.has('st')) $('#vst').value = qs.get('st');
   draw();
-  $('#vq').oninput = draw; $('#vst').onchange = draw;
+  $('#vq').oninput = () => { page = 1; draw(); };
+  $('#vst').onchange = () => { page = 1; draw(); };
+  $('#vPer').onchange = () => { perPage.value = $('#vPer').value; page = 1; draw(); };
   $('#vtbl').onclick = async (e) => {
     const b = e.target.closest('button'); const tr = e.target.closest('tr[data-id]'); if (!b || !tr) return;
     const id = tr.dataset.id; const v = rows.find((r) => String(r.id) === id);
@@ -427,7 +743,7 @@ async function bankAccountsPage() {
 
   const editing = accounts.find((a) => a.id === BA_EDIT_ID);
   pg.innerHTML = `
-  <div class="pg-head"><div><span class="crumb">Payments</span><h1>Payment Methods &amp; Bank Accounts</h1></div>
+  <div class="pg-head"><div><span class="crumb">Settings / Payment Settings</span><h1>Bank Transfer Settings</h1></div>
     <button class="btn btn-gold" id="baNew">${editing ? 'Cancel editing' : '＋ Add bank account'}</button></div>
   <p class="muted" style="margin:-8px 0 16px">Customers who choose <b>Manual Bank Transfer</b> at checkout are shown the <b>active</b> accounts only, filtered by the currency they are paying in. Add as many accounts as you need - one per country or currency.</p>
 
@@ -495,31 +811,64 @@ async function bankAccountsPage() {
 }
 
 /* ================================================== PAYMENTS
-   Manual bank transfer payments. Nothing is ever confirmed automatically -
-   a staff member checks the bank account and confirms by hand. */
-async function paymentsPage() {
+   Customer payments — two ways: Flutterwave online payments and manual bank
+   transfers. Nothing is ever confirmed automatically - a staff member checks
+   the bank account and confirms by hand; a Flutterwave payment is confirmed
+   when Flutterwave verifies it. */
+const PAYMENT_FILTERS = {
+  pending: ['awaiting_payment', 'payment_submitted', 'pending'],
+  under_verification: ['under_verification'],
+  confirmed: ['confirmed', 'paid'],
+  failed: ['rejected', 'failed'],
+  refunded: ['refunded'],
+};
+function paymentMatches(p, filter) {
+  if (!filter || filter === 'history') return true;
+  const group = PAYMENT_FILTERS[filter];
+  return group ? group.includes(p.status) : p.status === filter;
+}
+async function paymentsPage(initialFilter = '') {
   const data = await api('/api/admin/payments');
-  const list = data.payments || [];
+  const list = (data.payments || []).map((p) => {
+    const c = p.customer || {}, v = (p.vehicle && typeof p.vehicle === 'object') ? p.vehicle : {};
+    return {
+      ...p,
+      reference: p.reference || p.payment_reference || '',
+      statusLabel: p.statusLabel || String(p.status || '').replace(/_/g, ' '),
+      customer: { name: c.name || p.customerName || '—', email: c.email || p.customerEmail || '', phone: c.phone || p.customerPhone || '' },
+      vehicle: { brand: v.brand || (typeof p.vehicle === 'string' ? p.vehicle : ''), model: v.model || '', year: v.year || '' },
+      method: p.method || p.payment_method || '',
+    };
+  });
   const statuses = data.statuses || [];
+  const titleMap = { pending: 'Pending payments', under_verification: 'Awaiting bank transfer verification', confirmed: 'Paid payments', failed: 'Failed payments', refunded: 'Refunded payments', history: 'Payment history' };
   pg.innerHTML = `
-  <div class="pg-head"><div><span class="crumb">Payments</span><h1>Manual bank transfer payments (${list.length})</h1></div>
-    <button class="btn btn-ghost" id="payReload">Refresh</button></div>
-  <div class="note" style="margin-bottom:14px"><b>Confirm only after you have checked the money arrived in the account.</b> An uploaded receipt is never treated as proof on its own - every confirmation is recorded with your name and the time.</div>
-  <div class="toolbar">
-    <button class="btn btn-ghost sm" data-st="">All</button>
-    ${statuses.map((s) => `<button class="btn btn-ghost sm" data-st="${s.key}">${s.label}</button>`).join('')}
+  ${pgHead('PAYMENTS & FINANCE', titleMap[initialFilter] || 'All payments', `${list.length} payment record${list.length === 1 ? '' : 's'} in this view.`,
+    `<button class="btn btn-ghost" onclick="location.hash='#/payment_settings'">${ico('settings')} Payment settings</button>${reloadBtn('paymentsPage()')}`)}
+  <div class="note" style="margin-bottom:14px">${ico('shield')} <span><b>Two ways customers can pay:</b> Flutterwave online payments and manual bank transfers. Bank transfers are only confirmed after real funds are checked, and online payments are confirmed only after Flutterwave verifies them server-side.</span></div>
+  <div class="toolbar segmented" id="payFilters">
+    <button class="${!initialFilter ? 'on' : ''}" data-st="">All <span class="muted">${list.length}</span></button>
+    <button class="${initialFilter === 'pending' ? 'on' : ''}" data-st="pending">Pending</button>
+    <button class="${initialFilter === 'under_verification' ? 'on' : ''}" data-st="under_verification">Bank verification</button>
+    <button class="${initialFilter === 'confirmed' ? 'on' : ''}" data-st="confirmed">Paid</button>
+    <button class="${initialFilter === 'failed' ? 'on' : ''}" data-st="failed">Failed</button>
+    <button class="${initialFilter === 'refunded' ? 'on' : ''}" data-st="refunded">Refunded</button>
+    ${statuses.filter((s) => !Object.values(PAYMENT_FILTERS).flat().includes(s.key)).map((s) => `<button data-st="${s.key}">${s.label}</button>`).join('')}
   </div>
-  <div class="panel"><div class="table-wrap" style="margin:-20px"><table class="tbl" id="payTbl"></table></div></div>`;
-  $('#payReload').onclick = () => paymentsPage();
-  $$('#pg .toolbar [data-st]').forEach((b) => b.onclick = () => { b.style.borderColor = b.dataset.st ? 'var(--gold)' : ''; b.style.color = b.dataset.st ? 'var(--gold2)' : ''; draw(b.dataset.st); });
+  <div class="panel"><div class="table-wrap"><table class="tbl" id="payTbl"></table></div></div>`;
+  $$('#payFilters [data-st]').forEach((b) => b.onclick = () => {
+    $$('#payFilters [data-st]').forEach((x) => x.classList.remove('on')); b.classList.add('on'); draw(b.dataset.st);
+  });
 
-  const draw = (filter = '') => {
-    const rows = filter ? list.filter((p) => p.status === filter) : list;
-    $('#payTbl').innerHTML = `<thead><tr><th>Reference</th><th>Customer</th><th>Vehicle</th><th>Amount</th><th>Bank account</th><th>Receipt</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+  const draw = (filter = initialFilter) => {
+    const rows = list.filter((p) => paymentMatches(p, filter));
+    if (rows.length) $('#tbTitle').textContent = `${titleMap[filter] || statuses.find((s) => s.key === filter)?.label || 'All payments'} (${rows.length})`;
+    $('#payTbl').innerHTML = `<thead><tr><th>Reference</th><th>Customer</th><th>Vehicle</th><th>Method</th><th>Amount</th><th>Bank account</th><th>Receipt</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead><tbody>
       ${rows.map((p) => `<tr>
         <td><code>${esc(p.reference)}</code></td>
         <td><b>${esc(p.customer.name || '—')}</b><br><span class="muted">${esc(p.customer.email || '')}${p.customer.email ? `<br><a href="mailto:${esc(p.customer.email)}?subject=${encodeURIComponent('Your payment ' + p.reference)}">Email customer</a>` : ''}${p.customer.phone ? `<br><a href="tel:${esc(p.customer.phone)}">${esc(p.customer.phone)}</a>` : ''}</span></td>
         <td>${p.vehicle.year ? esc(p.vehicle.year) + ' ' : ''}<b>${esc(p.vehicle.brand)} ${esc(p.vehicle.model)}</b></td>
+        <td class="muted">${p.method === 'flutterwave' ? 'Flutterwave (online)' : 'Bank transfer'}</td>
         <td><b>${esc(p.currency)} ${Number(p.amount).toLocaleString()}</b></td>
         <td class="muted">${esc(p.bankName)}<br>${esc(p.accountName)}<br><code>${esc(p.accountNumber)}</code></td>
         <td>${p.hasReceipt ? `<button class="btn btn-ghost sm" data-a="receipt" data-id="${p.id}">View receipt</button><br><span class="muted">${esc(p.receiptName || '')}</span>` : '<span class="muted">none uploaded</span>'}</td>
@@ -532,7 +881,7 @@ async function paymentsPage() {
           <button data-a="confirm" data-id="${p.id}" data-st="confirmed">Confirm</button>
           <button data-a="reject" data-id="${p.id}" data-st="rejected">Reject</button>
           <button data-a="refund" data-id="${p.id}" data-st="refunded">Refund</button>
-        </div></td></tr>`).join('') || '<tr><td colspan="9"><div class="empty">No payments in this view yet.</div></td></tr>'}</tbody>`;
+        </div></td></tr>`).join('') || '<tr><td colspan="10" data-label="" style="justify-content:center;color:var(--faint);text-align:center">No payments in this view yet.</td></tr>'}</tbody>`;
   };
   draw();
   $('#payTbl').onclick = async (e) => {
@@ -578,16 +927,205 @@ async function paymentsPage() {
   };
 }
 
+/* ================================================== VEHICLE SALES & PAYMENTS
+   Complete view of all customer purchases, deposits, instalments and payment
+   verification. Administrators can configure terms, verify bank transfers,
+   approve instalments and confirm sales. ==================================== */
+/* Kept for the legacy local SQLite backend; the live dashboard uses the
+   production orders/payments API in salesPage() defined below. */
+async function legacySalesPage() {
+  if (state.user.role !== 'admin') {
+    pg.innerHTML = `<div class="panel"><h3>Read-only view</h3><p class="muted">Sales and payments management is restricted to full administrators.</p></div>`;
+    return;
+  }
+  const [purchases, terms, accounts] = await Promise.all([
+    api('/api/admin/purchases'),
+    api('/api/admin/purchase-terms'),
+    api('/api/admin/bank-accounts'),
+  ]);
+  const fmtDate = (d) => { try { return new Date(d).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch { return d || ''; } };
+  const statusLabel = (s) => s.charAt(0).toUpperCase() + s.slice(1).replace('_', ' ');
+
+  pg.innerHTML = `
+  <div class="pg-head"><div><span class="crumb">Sales</span><h1>Vehicle Sales &amp; Payments</h1></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
+      <button class="btn btn-ghost sm" data-f="">All <span class="muted">${purchases.length}</span></button>
+      <button class="btn btn-ghost sm" data-f="reserved">Reserved <span class="muted">${purchases.filter((p) => p.status === 'reserved').length}</span></button>
+      <button class="btn btn-ghost sm" data-f="payment_awaiting">Payment awaiting <span class="muted">${purchases.filter((p) => p.status === 'payment_awaiting').length}</span></button>
+      <button class="btn btn-ghost sm" data-f="partially_paid">Partially paid <span class="muted">${purchases.filter((p) => p.status === 'partially_paid').length}</span></button>
+      <button class="btn btn-ghost sm" data-f="paid">Paid <span class="muted">${purchases.filter((p) => p.status === 'paid').length}</span></button>
+      <button class="btn btn-ghost sm" data-f="completed">Completed <span class="muted">${purchases.filter((p) => p.status === 'completed').length}</span></button>
+      <button class="btn btn-ghost sm" data-f="cancelled">Cancelled <span class="muted">${purchases.filter((p) => p.status === 'cancelled').length}</span></button>
+    </div></div>
+
+  <div class="panel"><h3>Customer purchases</h3>
+    <div class="table-wrap"><table class="tbl"><thead><tr><th>Reference</th><th>Customer</th><th>Vehicle</th><th>Price</th><th>Paid</th><th>Balance</th><th>Progress</th><th>Status</th><th>Actions</th></tr></thead>
+    <tbody id="salesList">
+      ${drawPurchases(purchases)}
+    </tbody></table></div>
+    <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn btn-ghost sm" onclick="salesConfigureTerms()">⚙ Configure payment terms</button>
+      <button class="btn btn-ghost sm" onclick="salesRefresh()">↻ Refresh</button>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top:16px"><h3>Payment terms by vehicle</h3>
+    <div class="table-wrap"><table class="tbl"><thead><tr><th>Vehicle</th><th>Price</th><th>Purchase enabled</th><th>Instalments</th><th>Deposit</th><th>Deposit %</th><th>Refund window</th><th>Reserve (days)</th><th>Actions</th></tr></thead>
+    <tbody id="termsList">
+      ${drawTerms(terms)}
+    </tbody></table></div>
+  </div>`;
+
+  $$('#salesList [data-act]').forEach((b) => { b.onclick = async () => { const tr = b.closest('tr'); const id = tr.dataset.id; if (b.dataset.act === 'verify') { salesVerifyPayment(id); } if (b.dataset.act === 'status') { salesSetStatus(id, b.dataset.status); } }; });
+  $$('#salesList [data-pay]').forEach((b) => { b.onclick = async () => { const tr = b.closest('tr'); const id = tr.dataset.id; const amt = prompt('Amount received:'); if (!amt) return; salesVerifyPayment(id, +amt); }; });
+
+  function drawPurchases(list) {
+    const filter = salesPage._filter || '';
+    const fl = filter ? list.filter((p) => p.status === filter) : list;
+    return fl.map((p) => {
+      const v = p.vehicle || {};
+      const pct = p.paymentPercent || 0;
+      const balance = p.balance || 0;
+      const pay = qLastSync(p.id);
+      return `<tr data-id="${p.id}">
+        <td><code>${esc(p.purchase_reference)}</code></td>
+        <td><b>${esc(p.customer_name)}</b><br><span class="muted">${esc(p.customer_email)}</span></td>
+        <td>${v.brand ? `${esc(v.brand)} ${esc(v.model)} ${v.year}` : '—'}</td>
+        <td>${fmtMoney(p.vehicle_price || 0, p.currency)}</td>
+        <td>${fmtMoney(p.total_paid || 0, p.currency)}</td>
+        <td style="color:${balance <= 0 ? 'var(--green)' : 'var(--ink)'}">${balance <= 0 ? '—' : fmtMoney(balance, p.currency)}</td>
+        <td><div style="background:rgba(0,0,0,.15);border-radius:6px;height:6px;width:60px;overflow:hidden"><div style="background:var(--gold2);height:100%;width:${pct}%"></div></div> <span class="muted" style="font-size:11px">${pct}%</span></td>
+        <td><span class="status ${p.status === 'completed' || p.status === 'paid' ? 'published' : p.status === 'cancelled' || p.status === 'refunded' ? 'sold' : 'draft'}">${statusLabel(p.status)}</span></td>
+        <td>
+          ${pay && pay.status === 'pending' ? `<button class="btn btn-ghost sm" data-act="verify" data-status="verified">Verify ${fmtMoney(pay.amount, p.currency)}</button>` : ''}
+          ${p.status === 'paid' ? `<button class="btn btn-ghost sm" data-act="status" data-status="completed">Mark sold</button>` : ''}
+          ${p.status === 'reserved' || p.status === 'payment_awaiting' ? `<button class="btn btn-ghost sm" data-act="status" data-status="cancelled">Cancel</button>` : ''}
+        </td>
+      </tr>`;
+    }).join('') || '<tr><td colspan="9"><div class="empty">No purchases in this view.</div></td></tr>';
+  }
+  /* fetch payment records for a purchase (used for the verify button) */
+  const paymentCache = new Map();
+  async function ensurePayments(id) {
+    if (paymentCache.has(id)) return paymentCache.get(id);
+    try {
+      const d = await api('/api/admin/purchases/' + id);
+      paymentCache.set(id, d.payments || []);
+    } catch { paymentCache.set(id, []); }
+    return paymentCache.get(id);
+  }
+  function qLastSync(id) {
+    const ps = paymentCache.get(id) || [];
+    return ps && ps.length ? ps[ps.length - 1] : null;
+  }
+  /* initial load of payment data for all purchases */
+  (async () => {
+    const rows = await api('/api/admin/purchases').catch(() => []);
+    for (const p of rows) await ensurePayments(p.id);
+    renderList(rows);
+  })();
+  function renderList(list) { $('#salesList').innerHTML = drawPurchases(list); $$('#salesList [data-act]').forEach((b) => { b.onclick = async () => { const tr = b.closest('tr'); const id = tr.dataset.id; if (b.dataset.act === 'verify') { salesVerifyPayment(id); } if (b.dataset.act === 'status') { salesSetStatus(id, b.dataset.status); } }; }); }
+  window.salesRefresh = async () => { const p = await api('/api/admin/purchases'); paymentCache.clear(); renderList(p); };
+
+  function drawTerms(list) {
+    return list.map((t) => {
+      const v = t.vehicle || {};
+      return `<tr>
+        <td>${v.brand ? `${esc(v.brand)} ${esc(v.model)} ${v.year}` : '—'}</td>
+        <td>${fmtMoney(Number(v.price || 0), t.currency)}</td>
+        <td><span class="status ${t.purchase_enabled ? 'published' : 'draft'}">${t.purchase_enabled ? 'Yes' : 'No'}</span></td>
+        <td><span class="status ${t.instalment_allowed ? 'published' : 'draft'}">${t.instalment_allowed ? 'Yes' : 'No'}</span></td>
+        <td><span class="status ${t.deposit_required ? 'published' : 'draft'}">${t.deposit_required ? 'Yes' : 'No'}</span></td>
+        <td>${Number(t.deposit_percent || 0)}%</td>
+        <td>${t.deposit_refund_window_days || 7} days</td>
+        <td>${t.reservation_expiry_days || 14}</td>
+        <td><button class="btn btn-ghost sm" onclick="salesEditTerms(${t.vehicle_id})">Edit</button></td>
+      </tr>`;
+    }).join('') || '<tr><td colspan="9"><div class="empty">No payment terms configured yet.</div></td></tr>';
+  }
+
+  $$('#salesList [data-f]').forEach((b) => { b.onclick = () => { salesPage._filter = b.dataset.f || ''; renderList(purchases); }; });
+
+  window.salesConfigureTerms = () => toast('Use the Payment terms by vehicle table below to configure deposit, instalment and reservation rules for each vehicle.');
+  window.salesEditTerms = async (vehicleId) => {
+    const t = terms.find((x) => x.vehicle_id === vehicleId) || { vehicle_id, purchase_enabled: 1, instalment_allowed: 0, deposit_required: 0, deposit_percent: 10, deposit_min_amount: 0, deposit_refundable: 1, deposit_refund_window_days: 7, reservation_expiry_days: 14 };
+    modal(`<h2>Payment terms — ${esc((terms.find((x) => x.vehicle_id === vehicleId) || {}).vehicle || {}).brand || ''} ${esc((terms.find((x) => x.vehicle_id === vehicleId) || {}).vehicle || {}).model || ''}</h2>
+      <form id="termsForm"><div class="fgrid">
+        <div><label>Enable purchasing</label><select name="purchaseEnabled"><option value="1" ${t.purchase_enabled ? 'selected' : ''}>Yes</option><option value="0" ${!t.purchase_enabled ? 'selected' : ''}>No</option></select></div>
+        <div><label>Allow instalments</label><select name="instalmentAllowed"><option value="1" ${t.instalment_allowed ? 'selected' : ''}>Yes</option><option value="0" ${!t.instalment_allowed ? 'selected' : ''}>No</option></select></div>
+        <div><label>Deposit required</label><select name="depositRequired"><option value="1" ${t.deposit_required ? 'selected' : ''}>Yes</option><option value="0" ${!t.deposit_required ? 'selected' : ''}>No</option></select></div>
+        <div><label>Deposit percent (%)</label><input name="depositPercent" type="number" min="0" max="100" step="0.01" value="${Number(t.deposit_percent || 10)}"></div>
+        <div><label>Deposit min amount</label><input name="depositMinAmount" type="number" min="0" step="0.01" value="${Number(t.deposit_min_amount || 0)}"></div>
+        <div><label>Deposit refundable</label><select name="depositRefundable"><option value="1" ${t.deposit_refundable !== 0 ? 'selected' : ''}>Yes</option><option value="0" ${t.deposit_refundable === 0 ? 'selected' : ''}>No</option></select></div>
+        <div><label>Refund window (days)</label><input name="depositRefundWindowDays" type="number" min="0" value="${Number(t.deposit_refund_window_days || 7)}"></div>
+        <div><label>Reservation expiry (days)</label><input name="reservationExpiryDays" type="number" min="1" value="${Number(t.reservation_expiry_days || 14)}"></div>
+      </div><div style="margin-top:14px"><button class="btn btn-gold" type="submit">Save terms</button></div></form>`, 'wide');
+    $('#termsForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const fd = Object.fromEntries(new FormData(e.target));
+      try { await api(`/api/admin/purchase-terms/${vehicleId}`, { method: 'PUT', body: fd }); toast('Payment terms saved.'); closeModal(); salesPage(); } catch (err) { toast(err.message, true); }
+    };
+  };
+
+  window.salesVerifyPayment = async (id, amount) => {
+    const p = purchases.find((x) => x.id == id);
+    if (!p) return;
+    const pay = p.payments && p.payments.length ? p.payments[p.payments.length - 1] : null;
+    const amt = amount != null ? amount : (pay ? Number(pay.amount) : prompt('Amount to verify:'));
+    if (!amt || amt <= 0) return;
+    const status = prompt(`Verify payment of ${fmtMoney(amt, p.currency)} as? (verified/rejected)`, 'verified');
+    if (!status) return;
+    try { await api(`/api/admin/purchase-payments/${pay ? pay.id : 'new'}/verify`, { method: 'PUT', body: { status, transactionReference: '', rejectionReason: status === 'rejected' ? prompt('Rejection reason:') || '' : '' } }); toast('Payment updated.'); salesPage(); } catch (e) { toast(e.message, true); }
+  };
+
+  window.salesSetStatus = async (id, status) => {
+    try { await api(`/api/admin/purchases/${id}/status`, { method: 'PUT', body: { status } }); toast(`Purchase → ${statusLabel(status)}.`); salesPage(); } catch (e) { toast(e.message, true); }
+  };
+}
+
 /* ================================================== VEHICLE EDITOR */
 async function editorPage(id) {
   let v = null;
+  let scanNote = '';
+  const scanHash = new URLSearchParams((location.hash.split('?')[1] || '')).get('scan');
   if (id && id !== 'new') v = await api(`/api/admin/vehicles/${id}`);
+  /* Open a new vehicle form pre-filled from a real video-scan report.
+     Anything the video did not prove stays blank — never guessed. */
+  if ((!id || id === 'new') && scanHash) {
+    const ov = await api('/api/admin/video-scan/overview').catch(() => ({ reports: [] }));
+    const r = (ov.reports || []).find((x) => x.hash === scanHash);
+    if (r) {
+      const i = r.identified || {}, verified = (x) => (x && String(x) !== 'Not verified' ? x : '');
+      const year = verified(i.year);
+      const price = r.priceResearch && r.priceResearch.status === 'verified' ? Number(r.priceResearch.recommended || 0) : 0;
+      v = {
+        brand: verified(i.make), model: verified(i.model), year: /^\d{4}$/.test(String(year)) ? +year : '',
+        price, currency: (r.priceResearch && r.priceResearch.currency) || 'USD', vin: verified(i.vin),
+        bodyType: verified(i.body) || '', engine: verified(i.engine), transmission: verified(i.transmission),
+        mileage: '', condition: verified(i.condition), location: '', registration: '',
+        exteriorColor: '', interiorColor: '', fuel: '', description: [
+          `Source video: ${r.sourceFile || ''}`,
+          r.evidence ? `Visual evidence: ${r.evidence}` : '',
+          r.notVerified && r.notVerified.length ? `Not verified from video: ${r.notVerified.join(', ')}.` : '',
+          r.reviewNote || '',
+        ].filter(Boolean).join('\n\n'),
+        features: Array.isArray(i.features) ? i.features : [], safetyFeatures: [],
+        ownershipInfo: `Prepared from AI Vehicle Video Scanner report ${String(r.hash).slice(0, 12)}. Review before publishing.`,
+        inspectionReport: `Source: ${r.sourceFile || ''}. Vehicle scan confidence: ${r.confidence || 'Not verified'}.`,
+        videoUrl: r.videoUrl || '', scanHash: r.hash,
+      };
+      scanNote = `<div class="callout">${ico('video')}<div><b>Pre-filled from a video scan</b>
+        <p>Only facts visible in the video were filled in. Blank fields are <b>Not verified</b> — enter them yourself from the physical vehicle. Price is ${price > 0 ? 'from recorded research' : 'left at 0 (price on request) until research is verified'}.</p>
+        <a class="btn btn-ghost sm" href="#/video_scanner">Back to scanner</a></div></div>`;
+    }
+  }
   state.vehicle = v;
   const isNew = !v;
   const f = (label, name, type = 'text', attrs = '') => `<div><label>${label}</label><input name="${name}" type="${type}" ${attrs} value="${esc(v ? (fieldVal(v, name)) : '')}"></div>`;
   const fieldVal = (v2, name) => ({ brand: v2.brand, model: v2.model, year: v2.year, price: v2.price, currency: v2.currency, mileage: v2.mileage, engine: v2.engine, transmission: v2.transmission, fuel: v2.fuel, bodyType: v2.bodyType, exteriorColor: v2.exteriorColor, interiorColor: v2.interiorColor, vin: v2.vin, condition: v2.condition, registration: v2.registration, location: v2.location, description: v2.description, ownershipInfo: v2.ownershipInfo, inspectionReport: v2.inspectionReport })[name];
   const M = ['none', 'dealership_inspected', 'third_party_inspected'];
   pg.innerHTML = `
+  ${scanNote}
   <div class="pg-head"><div><span class="crumb"><a href="#/vehicles" style="color:var(--gold2)">← Vehicles</a></span><h1>${isNew ? 'Add new vehicle' : `Edit — ${esc(v.brand)} ${esc(v.model)} ${v.year}`}</h1></div>
     ${!isNew ? `<span class="status ${v.status}">${v.status}</span>` : ''}</div>
   <form id="vehForm"><div class="editor">
@@ -1434,6 +1972,10 @@ async function aiScanner() {
 }
 
 /* ================================================== ENQUIRIES */
+/* AI-collected enquiries show a reference number. The live schema stores the
+ * reference in the conversation subject and in the enquiry message text, so
+ * derive the display reference from either. */
+const enqRef = (e) => e.reference_id || (e.message && e.message.match(/AI assistant session (AIC-\S+?):/) || [])[1] || '';
 async function enquiries(filter) {
   const rows = await api(`/api/admin/enquiries${filter ? `?status=${filter}` : ''}`);
   const counts = {};
@@ -1443,7 +1985,7 @@ async function enquiries(filter) {
   <div class="toolbar">${['', 'new', 'in_progress', 'responded', 'closed'].map((s) => `<button class="btn btn-ghost sm" data-f="${s}">${s === '' ? 'All' : s.replace('_', ' ')}</button>`).join('')}</div>
   <div>${rows.map((e) => `
     <div class="enq-card" data-id="${e.id}">
-      <div class="top"><b>${esc(e.name)} — <span style="color:var(--gold2)">${esc(e.type)}</span></b><span>#,${e.id} · <span class="status ${esc(e.status)}">${esc(e.status)}</span></span></div>
+      <div class="top"><b>${esc(e.name)} — <span style="color:var(--gold2)">${esc(e.type)}</span></b><span>#,${e.id}${enqRef(e) ? ` · <span class="muted">ref ${esc(enqRef(e))}</span>` : ''} · <span class="status ${esc(e.status)}">${esc(e.status)}</span></span></div>
       <div class="msg">${esc(e.message.length > 180 ? e.message.slice(0, 180) + '…' : e.message)}</div>
       <div class="muted" style="margin-top:6px">${esc(e.brand ? `${e.brand} ${e.model} ${e.year}` : 'General enquiry')} · ${esc(e.email)} · ${esc(e.phone || 'no phone')} · ${esc(e.created_at)}${e.account_name ? ' · account holder' : ''}</div>
     </div>`).join('') || '<div class="empty">No enquiries found.</div>'}</div>`;
@@ -1451,7 +1993,7 @@ async function enquiries(filter) {
   $$('.enq-card').forEach((c) => c.onclick = async () => {
     const e = rows.find((r) => String(r.id) === c.dataset.id);
     modal(`<h2>Enquiry #${e.id} — ${esc(e.type)}</h2>
-      <p class="muted">${esc(e.name)} · ${esc(e.email)} · ${esc(e.phone || '—')} · ${esc(e.ip || '')} · ${esc(e.created_at)}</p>
+      <p class="muted">${esc(e.name)} · ${esc(e.email)} · ${esc(e.phone || '—')} · ${esc(e.ip || '')} · ${esc(e.created_at)}${enqRef(e) ? ` · ref ${esc(enqRef(e))}` : ''}</p>
       <p style="margin:12px 0">${esc(e.message)}</p>
       <p class="muted">Vehicle: ${e.brand ? `<a href="/vehicles/${esc(e.slug)}" target="_blank" style="color:var(--gold2)">${esc(e.brand)} ${esc(e.model)} ${e.year}</a> (status on file: ${esc(e.status2 || '')})` : 'General'}</p>
       <div style="margin:14px 0">
@@ -1615,6 +2157,112 @@ async function settingsMaintenance() {
   $('#setForm').onsubmit = async (e) => { e.preventDefault(); const d = Object.fromEntries(new FormData(e.target)); try { await api('/api/admin/settings', { method: 'PUT', body: d }); toast('Maintenance settings saved.'); } catch (err) { toast(err.message, true); } };
 }
 
+/* ================================================== AI CUSTOMER SERVICE */
+async function aiSessionsPage() {
+  const st = (location.hash.split('?')[1] || '').replace('status=', '') || '';
+  const rows = await api('/api/ai/sessions' + (st ? `?status=${st}` : ''));
+  const badge = (r) => r.escalated || r.status === 'escalated' ? '<span class="pill on">escalated</span>' : r.status === 'closed' ? '<span class="pill off">closed</span>' : '';
+  pg.innerHTML = `
+    <div class="pg-head"><div><span class="crumb">Customer Care</span><h1>Customer Conversations</h1>
+      <p style="color:var(--dim);margin:0">Live chat sessions with the AI customer service assistant. Conversations are reviewed, and AI replies can be corrected.</p></div></div>
+    <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
+      ${['all','active','escalated','closed'].map(s => `<a class="chip ${s===st||(!st&&s==='all')?'on':''}" href="#/ai_sessions${s==='all'?'':`?status=${s}`}">${s}</a>`).join('')}
+    </div>
+    <div class="table-wrap"><table><thead><tr><th>Customer</th><th>Vehicle</th><th>Status</th><th>Messages</th><th>Started</th><th></th></tr></thead>
+      <tbody>${rows.length ? rows.map((r) => `<tr>
+        <td><b>${esc(r.customer_name||'Guest')}</b><br><span class="muted">${esc(r.customer_email||'no email')}</span></td>
+        <td>${r.vehicle ? `${esc(r.vehicle.brand)} ${esc(r.vehicle.model)}` : 'General enquiry'}</td>
+        <td>${badge(r)}</td><td>${r.messageCount||0}</td><td class="muted">${esc(r.created_at)}</td>
+        <td><a class="btn btn-ghost sm" href="#/ai_sessions/${r.id}">View</a></td></tr>`).join('') : '<tr><td colspan="6" class="empty">No AI conversations yet.</td></tr>'}</tbody></table></div>`;
+  $$('#pg .chip').forEach((c) => { c.onclick = () => { location.hash = '#/ai_sessions' + (c.textContent === 'all' ? '' : `?status=${c.textContent}`); }; });
+  const id = location.hash.split('/')[2];
+  if (id) await aiSessionDetail(id);
+}
+
+function aiCorrectModal(sessionId, messageId, currentText) {
+  modal(`<h3 style="margin-bottom:10px">Correct the AI reply — session #${esc(sessionId)}</h3>
+    <textarea id="aiCorr" rows="4" style="width:100%;min-height:110px;background:var(--panel2);border:1px solid var(--line2);color:var(--ink);font-size:14px;padding:10px;border-radius:10px">${esc(currentText)}</textarea>
+    <div class="rowbtns" style="margin-top:12px"><button class="btn btn-gold" id="aiCorrSave">Save correction</button><button class="btn btn-ghost" onclick="closeModal()">Cancel</button></div>`);
+  $('#aiCorrSave').onclick = async () => {
+    await api('/api/ai/messages/' + messageId, { method: 'PUT', body: { body_text: $('#aiCorr').value } });
+    toast('Correction saved.'); closeModal(); await aiSessionDetail(sessionId);
+  };
+}
+
+async function aiSessionDetail(id) {
+  const { session, messages } = await api('/api/ai/sessions/' + id);
+  const veh = session.vehicle ? `${session.vehicle.brand} ${session.vehicle.model}` : 'General enquiry';
+  pg.innerHTML = `
+    <div class="pg-head"><div><span class="crumb">Customer Care</span><h1>AI Conversation #${esc(session.id)}</h1>
+      <p style="color:var(--dim)">${esc(session.customer_name || 'Guest')} · ${esc(session.customer_email || 'no email')} · ${esc(veh)} · ${esc(session.reference_id || session.subject || session.reply_token || '')} · ${esc(session.created_at)}</p></div></div>
+    <div class="panel">
+      <div class="ai-conv">${messages.map((m) => `<div class="ai-conv-row ${m.direction}"><span class="ai-conv-label">${m.direction === 'user' ? 'Customer' : 'AI'} · ${esc(m.created_at)}</span><div class="ai-conv-bubble">${esc(m.body_text)}${m.corrected_by ? `<span class="muted"> (corrected by ${esc(m.corrected_by)})</span>` : ''}${m.direction === 'ai' ? ` <a href="#" class="ai-corr" data-mid="${m.id}">✎ Correct</a>` : ''}</div></div>`).join('')}</div>
+      <div class="note" style="margin-top:12px">Status: <b>${esc(session.status)}</b>${session.escalated ? ' · <b style="color:var(--red)">escalated — needs a human reply</b>' : ''}</div>
+      <form id="aiSessForm" style="margin-top:12px"><div class="fgrid">
+        <div class="full"><label>Status</label><select name="status"><option value="open" ${['open', 'pending', 'closed', 'escalated'].includes(session.status) ? 'selected' : ''}>open</option><option value="pending" ${session.status === 'pending' ? 'selected' : ''}>pending</option><option value="escalated" ${session.status === 'escalated' ? 'selected' : ''}>escalated</option><option value="closed" ${session.status === 'closed' ? 'selected' : ''}>closed</option></select></div>
+        <div class="full"><label>Admin note</label><textarea name="admin_note" rows="2" style="width:100%">${esc(session.admin_note || '')}</textarea></div>
+      </div>
+      <div class="rowbtns" style="margin-top:10px">
+        <button class="btn btn-gold" type="submit">Save changes</button>
+        ${session.status !== 'closed' ? '<button class="btn btn-ghost" id="aiCloseBtn" type="button">Close session</button>' : ''}
+        <a class="btn btn-ghost" href="#/ai_sessions">Back to AI conversations</a>
+      </div></form>
+    </div>`;
+  $('#aiSessForm').onsubmit = async (e) => { e.preventDefault(); const d = Object.fromEntries(new FormData(e.target)); await api('/api/ai/sessions/' + id, { method: 'PUT', body: d }); toast('Saved.'); aiSessionDetail(id); };
+  $('#aiCloseBtn').onclick = async () => { await api('/api/ai/sessions/' + id, { method: 'PUT', body: { status: 'closed' } }); toast('Session closed.'); aiSessionDetail(id); };
+  $$('#pg .ai-corr').forEach((c) => { c.onclick = (e) => { e.preventDefault(); const bubble = c.closest('.ai-conv-bubble'); aiCorrectModal(id, +c.dataset.mid, bubble ? bubble.textContent : ''); }; });
+}
+
+async function aiSettingsPage() {
+  const s = await api('/api/ai/settings');
+  pg.innerHTML = `
+    <div class="pg-head"><div><span class="crumb">Customer Care</span><h1>Customer Service Settings</h1></div></div>
+    <div class="panel"><h3 style="margin-bottom:10px">AI assistant</h3>
+      <p class="muted" style="margin:-4px 0 14px">The AI is the first point of contact for vehicle questions, prices, availability, delivery, payments and reservations. It only states facts from the database and never invents prices, stock, availability or delivery costs. Corrections below are admin-approved facts the AI may rely on.</p>
+      <form id="aiSetForm"><div class="fgrid">
+        <div><label>AI assistant enabled</label><select name="ai_assistant_enabled"><option value="1" ${s.ai_assistant_enabled === '1' ? 'selected' : ''}>On</option><option value="0" ${s.ai_assistant_enabled === '0' || !s.ai_assistant_enabled ? 'selected' : ''}>Off</option></select></div>
+        ${F(s, 'ai_provider', 'AI provider')}
+        ${F(s, 'ai_model', 'AI model', 'gemini-2.5-flash')}
+        ${F(s, 'ai_knowledge', 'Knowledge corrections')}
+      </div>
+      <button class="btn btn-gold" type="submit">Save AI settings</button></form>
+    </div>
+    <div class="panel"><h3 style="margin-bottom:10px">Where to put the Gemini API key</h3>
+      <p class="muted">The AI API keys themselves live here: <a href="#/ai_service" style="color:var(--gold2)">Admin → AI Customer Service</a> → <b>Email &amp; AI credentials</b> → <b>Google Gemini API key (free tier)</b> — paste the key there and click <b>Save credentials</b>. They are stored server-side in the private ai_secrets table and are never saved in this database settings form.</p>
+    </div>
+    <div class="panel"><h3 style="margin-bottom:10px">Knowledge sources</h3>
+      <p class="muted">The AI reads the live vehicle inventory and current prices from the database, plus the knowledge corrections above. Enquiries collected by the AI appear on the Enquiries page with their reference number.</p>
+    </div>`;
+  $('#aiSetForm').onsubmit = async (e) => { e.preventDefault(); const d = Object.fromEntries(new FormData(e.target)); try { await api('/api/ai/settings', { method: 'PUT', body: d }); toast('AI settings saved.'); } catch (err) { toast(err.message, true); } };
+}
+
+async function verificationPage() {
+  const s = await api('/api/admin/settings');
+  pg.innerHTML = `
+    <div class="pg-head"><div><span class="crumb">Company</span><h1>Business Verification</h1>
+      <p style="color:var(--dim)">The blue verification badge on the website is activated after the company's legal identity and registration details have been verified. These details also show on the <a href="/verification" target="_blank">public verification page</a>.</p></div></div>
+    <div class="panel">
+      <div class="info-rows">
+        <div><span>Verification status</span><b>${s.verification_status === 'verified' ? 'Verified — DM Motor Group' : 'Not verified'}</b></div>
+        <div><span>Company legal name</span><b>${esc(s.verification_legal_name || '—')}</b></div>
+        <div><span>Company registration number</span><b>${esc(s.verification_registration_no || '—')}</b></div>
+        <div><span>Verified on</span><b>${esc(s.verification_verified_at || '—')}</b></div>
+        <div><span>Official email</span><b><a href="mailto:${esc(s.email_sales || '')}">${esc(s.email_sales || '—')}</a></b></div>
+        <div><span>Verification note</span><b>${esc(s.verification_note || '—')}</b></div>
+      </div>
+      <div class="note" style="margin-top:12px">Set <b>Verification status</b> to <b>verified</b> once the legal identity and registration number have been confirmed. The website badge shows only when the status is verified.</div>
+      <form id="verForm" style="margin-top:12px"><div class="fgrid">
+        ${F(s, 'verification_status', 'Verification status')}
+        ${T(s, 'verification_legal_name', 'Legal company name (verified)')}
+        ${T(s, 'verification_registration_no', 'Registration number (verified)')}
+        ${T(s, 'verification_verified_at', 'Verified on (date)')}
+        ${T(s, 'verification_note', 'Verification note')}
+      </div>
+      <button class="btn btn-gold" type="submit">Save verification details</button></form>
+    </div>`;
+  $('#verForm').onsubmit = async (e) => { e.preventDefault(); const d = Object.fromEntries(new FormData(e.target)); try { await api('/api/admin/settings', { method: 'PUT', body: d }); toast('Verification details saved.'); await verificationPage(); } catch (err) { toast(err.message, true); } };
+}
+
 /* ================================================== SETTINGS */
 async function settingsPage() {
   const s = await api('/api/admin/settings'); state.settings = s;
@@ -1622,7 +2270,7 @@ async function settingsPage() {
   pg.innerHTML = `
   <div class="pg-head"><div><span class="crumb">Configuration</span><h1>Dealership settings</h1></div></div>
   <form id="setForm"><div class="panel"><h3>Company profile</h3><div class="fgrid">
-    ${F(s, 'company_name', 'Company name')}${F(s, 'tagline', 'Tagline')}${F(s, 'phone_main', 'Main telephone')}${F(s, 'phone_sales', 'Sales telephone')}
+    ${F(s, 'company_name', 'Company name')}${F(s, 'company_logo', 'Company logo URL (https://… or /path)')}${F(s, 'tagline', 'Tagline')}${F(s, 'phone_main', 'Main telephone')}${F(s, 'phone_sales', 'Sales telephone')}
     ${F(s, 'whatsapp', 'WhatsApp number (digits incl. country code)')}${F(s, 'email_sales', 'Sales email')}
     ${F(s, 'email_support', 'Support email')}${F(s, 'currency', 'Default currency code')}
     ${T(s, 'address_primary', 'Primary showroom address')}${T(s, 'address_secondary', 'Secondary address')}${T(s, 'hours', 'Opening hours')}
@@ -1630,6 +2278,9 @@ async function settingsPage() {
   <div class="panel"><h3>Trust & payment information (shown verbatim to customers)</h3><div class="fgrid">
     ${T(s, 'payment_info', 'Payment instructions')}${T(s, 'inspection_note', 'Inspection policy note')}${T(s, 'trade_license', 'Trade licence note')}    ${F(s, 'social_instagram', 'Instagram URL')}${F(s, 'social_facebook', 'Facebook URL')}${F(s, 'social_youtube', 'YouTube URL')}${F(s, 'social_linkedin', 'LinkedIn URL')}
   </div></div>
+  <div class="callout">${ico('lock')}<div><b>Payment credentials are managed separately</b>
+    <p>Flutterwave keys, test/live mode, webhook verification and card payment controls live on the secure Payment Settings page. Keys are masked in the interface and are never returned by the general settings API.</p>
+    <a class="btn btn-ghost sm" href="#/payment_settings">Open Payment Settings ${ico('external')}</a></div></div>
   <div class="panel"><h3>Legal &amp; policy details (used on the Terms, Privacy, Refund, Delivery and Support pages)</h3>
     <p class="muted" style="margin:-4px 0 10px">These fill the legal pages automatically. Anything in square brackets is a placeholder - replace it with your real details.</p>
     <div class="fgrid">
@@ -1967,7 +2618,7 @@ async function aiRetry(id) { try { await api('/api/admin/ai/jobs/' + id + '/retr
 /* ----------------------------------------------------- API & integrations */
 const INTEGRATION_KINDS_UI = ['ai', 'database', 'infra', 'email', 'payment', 'social', 'other'];
 
-async function integrationsPage() {
+async function legacyIntegrationsPage() {
   const rows = await api('/api/admin/integrations');
   pg.innerHTML = `
   <div class="pg-head"><div><span class="crumb">Configuration</span><h1>API &amp; integrations</h1></div>
@@ -2024,13 +2675,1260 @@ async function integrationsPage() {
   });
 }
 
+/* ==========================================================================
+   OVERVIEW — statistics, activity, sales performance and notifications
+   ========================================================================== */
+async function businessStats() {
+  const [stats, vehicles, payments, orders] = await Promise.all([
+    api('/api/admin/stats'),
+    api('/api/admin/vehicles'),
+    api('/api/admin/payments').catch(() => ({ payments: [] })),
+    api('/api/admin/orders').catch(() => []),
+  ]);
+  const pay = payments.payments || [];
+  const od = Array.isArray(orders) ? orders : (orders.orders || []);
+  const confirmed = pay.filter((p) => p.status === 'confirmed' || p.status === 'paid');
+  const revenue = confirmed.reduce((a, p) => a + Number(p.amount || 0), 0);
+  const byBrand = {};
+  vehicles.forEach((v) => { byBrand[v.brand] = (byBrand[v.brand] || 0) + 1; });
+  const topBrands = Object.entries(byBrand).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const totalStock = vehicles.reduce((a, v) => a + Number(v.price || 0), 0);
+  pg.innerHTML = `
+  ${pgHead('OVERVIEW', 'Business statistics', 'Live figures calculated from the dealership database.', reloadBtn('businessStats()'))}
+  <div class="stat-grid">
+    ${statCard('Inventory value', money(totalStock), 'car')}
+    ${statCard('Vehicles in stock', vehicles.length, 'box')}
+    ${statCard('Published', stats.published, 'check')}
+    ${statCard('Reserved', stats.reserved, 'toggle')}
+    ${statCard('Sold', stats.sold, 'star')}
+    ${statCard('Confirmed payments', confirmed.length, 'wallet')}
+    ${statCard('Confirmed revenue', money(revenue), 'trend')}
+    ${statCard('Customer accounts', stats.customers, 'users')}
+  </div>
+  <div class="grid-2">
+    <div class="panel"><h3>${ico('chart')} Inventory by brand</h3>
+      ${topBrands.map(([brand, n]) => `<div class="kv"><span>${esc(brand)}</span><div class="stat-inline"><div class="progress-line" style="width:110px"><i style="width:${Math.round(n / vehicles.length * 100)}%"></i></div><b>${n}</b></div></div>`).join('') || emptyState('No inventory data')}
+    </div>
+    <div class="panel"><h3>${ico('orders')} Order pipeline</h3>
+      ${['new', 'deposit_paid', 'in_progress', 'completed', 'cancelled'].map((s) => `<div class="kv"><span>${esc(s.replace(/_/g, ' '))}</span><b>${od.filter((o) => o.status === s).length}</b></div>`).join('')}
+      <div style="margin-top:12px"><a class="btn btn-ghost sm" href="#/sales_performance">Open sales performance ${ico('external')}</a></div>
+    </div>
+  </div>`;
+}
+async function recentActivity() { return activity(); }
+async function salesPerformance() {
+  const [orders, payments] = await Promise.all([api('/api/admin/orders').catch(() => []), api('/api/admin/payments').catch(() => ({ payments: [] }))]);
+  const od = Array.isArray(orders) ? orders : (orders.orders || []);
+  const pay = payments.payments || [];
+  const completed = od.filter((o) => o.status === 'completed');
+  const revenue = completed.reduce((a, o) => a + Number(o.amount || 0), 0);
+  const months = {};
+  completed.forEach((o) => { const d = String(o.createdAt || o.created_at || '').slice(0, 7); if (d) months[d] = (months[d] || 0) + Number(o.amount || 0); });
+  const byMethod = { online: 0, bank: 0 };
+  pay.forEach((p) => { if (p.method === 'flutterwave') byMethod.online++; else byMethod.bank++; });
+  pg.innerHTML = `
+  ${pgHead('OVERVIEW', 'Sales performance', 'Completed orders and verified payment activity.', reloadBtn('salesPerformance()'))}
+  <div class="stat-grid">
+    ${statCard('Completed orders', completed.length, 'check')}
+    ${statCard('Completed revenue', money(revenue), 'trend')}
+    ${statCard('Average order', completed.length ? money(revenue / completed.length) : money(0), 'chart')}
+    ${statCard('Payments verified online', byMethod.online, 'credit')}
+    ${statCard('Bank transfers reviewed', byMethod.bank, 'bank')}
+  </div>
+  <div class="grid-2">
+    <div class="panel"><h3>${ico('trend')} Revenue by month</h3>
+      ${Object.entries(months).sort().map(([m, v]) => `<div class="kv"><span>${esc(m)}</span><b>${money(v)}</b></div>`).join('') || emptyState('No completed orders yet')}
+    </div>
+    <div class="panel"><h3>${ico('orders')} Recent completed orders</h3>
+      ${completed.slice(0, 12).map((o) => `<div class="kv"><span>#${o.id} · ${esc(o.vehicleTitle || '')}</span><b>${esc(o.currency)} ${Number(o.amount || 0).toLocaleString()}</b></div>`).join('') || emptyState('Nothing completed yet')}
+    </div>
+  </div>`;
+}
+async function notificationsPage() {
+  const d = await api('/api/notifications').catch(() => ({ items: [], unread: 0 }));
+  const items = d.items || [];
+  pg.innerHTML = `
+  ${pgHead('OVERVIEW', 'Notifications', `${d.unread || 0} unread notification${d.unread === 1 ? '' : 's'}.`,
+    `<button class="btn btn-ghost" onclick="markAllRead()">${ico('check')} Mark all as read</button>${reloadBtn('notificationsPage()')}`)}
+  <div class="panel">${items.length ? items.map((n) => `<div class="enq-card" style="cursor:default">
+    <div class="top"><b>${esc(n.title || 'Notification')}</b><span class="status ${n.is_read ? 'draft' : 'published'}">${n.is_read ? 'read' : 'new'}</span></div>
+    <div class="msg">${esc(n.body || '')}</div>
+    <div class="muted">${esc(n.created_at || '')}${n.link ? ` · <a href="${esc(n.link)}">Open</a>` : ''}${n.is_read ? '' : ` · <a href="#" onclick="markOneRead('${esc(n.id)}');return false">Mark read</a>`}</div>
+  </div>`).join('') : emptyState('No notifications', 'Order, enquiry and payment events will appear here.')}</div>`;
+}
+window.markAllRead = async () => { try { await api('/api/notifications/read', { method: 'POST', body: { all: true } }); toast('All notifications marked as read.'); notificationsPage(); updateNotifBadge(); } catch (e) { toast(e.message, true); } };
+window.markOneRead = async (id) => { try { await api('/api/notifications/read', { method: 'POST', body: { ids: [id] } }); notificationsPage(); updateNotifBadge(); } catch (e) { toast(e.message, true); } };
+
+/* ==========================================================================
+   VEHICLE MANAGEMENT — focused views over the real inventory
+   ========================================================================== */
+async function vehicleCategories() {
+  const rows = await api('/api/admin/vehicles');
+  const groups = {};
+  rows.forEach((v) => { const k = v.category || 'Uncategorised'; (groups[k] = groups[k] || []).push(v); });
+  pg.innerHTML = `
+  ${pgHead('VEHICLE MANAGEMENT', 'Vehicle categories', `${Object.keys(groups).length} categories in the current inventory.`,
+    `<a class="btn btn-gold" href="#/vehicles/new">${ico('plus')} Add vehicle</a>`)}
+  <div class="cards-3">${Object.entries(groups).sort((a, b) => b[1].length - a[1].length).map(([cat, list]) => `
+    <div class="card"><div class="card-head"><span class="card-ico">${ico('layers')}</span><div><h3>${esc(cat)}</h3><p>${list.length} vehicle${list.length === 1 ? '' : 's'}</p></div></div>
+      ${list.slice(0, 5).map((v) => `<div class="kv"><span>${esc(v.brand)} ${esc(v.model)} ${esc(v.year)}</span><span class="status ${v.status}">${esc(v.status)}</span></div>`).join('')}
+      ${list.length > 5 ? `<p class="muted" style="margin-top:8px">+ ${list.length - 5} more</p>` : ''}
+      <div style="margin-top:12px"><a class="btn btn-ghost sm" href="#/vehicles?q=${encodeURIComponent(cat)}">View in inventory ${ico('external')}</a></div>
+    </div>`).join('') || emptyState('No vehicles yet')}</div>`;
+}
+async function featuredVehicles() {
+  const rows = await api('/api/admin/vehicles');
+  const list = rows.filter((v) => v.isFeatured);
+  pg.innerHTML = `
+  ${pgHead('VEHICLE MANAGEMENT', 'Featured vehicles', `${list.length} vehicles promoted on the homepage.`,
+    `<a class="btn btn-ghost" href="#/vehicles">${ico('car')} All vehicles</a>`)}
+  <div class="cards-3">${list.map((v) => `<div class="card"><div class="card-head">
+    ${v.cover ? `<img class="veh-th" src="${esc(v.cover)}" alt="">` : `<span class="card-ico">${ico('car')}</span>`}
+    <div><h3>${esc(v.brand)} ${esc(v.model)}</h3><p>${v.year} · ${money(v.price, v.currency)}</p></div></div>
+    <div class="kv"><span>Status</span><span class="status ${v.status}">${esc(v.status)}</span></div>
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+      <a class="btn btn-ghost sm" href="#/vehicles/${v.id}">${ico('edit')} Edit</a>
+      <button class="btn btn-ghost sm" onclick="toggleFeature(${v.id},false)">${ico('star')} Remove feature</button>
+    </div></div>`).join('') || emptyState('No featured vehicles', 'Star a vehicle in the inventory to promote it here.')}</div>`;
+}
+window.toggleFeature = async (id, on) => {
+  try { await api(`/api/admin/vehicles/${id}`, { method: 'PUT', body: { isFeatured: !!on } }); toast(on ? 'Vehicle featured.' : 'Feature removed.'); featuredVehicles(); }
+  catch (e) { toast(e.message, true); }
+};
+async function vehicleAvailability() {
+  const rows = await api('/api/admin/vehicles');
+  const groups = { published: [], draft: [], reserved: [], sold: [] };
+  rows.forEach((v) => (groups[v.status] || (groups[v.status] = [])).push(v));
+  const icons = { published: 'check', draft: 'edit', reserved: 'toggle', sold: 'star' };
+  pg.innerHTML = `
+  ${pgHead('VEHICLE MANAGEMENT', 'Vehicle availability', 'Change stock status from any card. Changes apply to the public website immediately.',
+    `<a class="btn btn-gold" href="#/vehicles/new">${ico('plus')} Add vehicle</a>`)}
+  <div class="cards-3">${Object.entries(groups).map(([status, list]) => `
+    <div class="card"><div class="card-head"><span class="card-ico">${ico(icons[status] || 'car')}</span><div><h3>${esc(status.charAt(0).toUpperCase() + status.slice(1))}</h3><p>${list.length} vehicle${list.length === 1 ? '' : 's'}</p></div></div>
+    ${list.slice(0, 12).map((v) => `<div class="kv"><span>${esc(v.brand)} ${esc(v.model)} ${esc(v.year)}</span>
+      <span style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">
+      ${['published', 'draft', 'reserved', 'sold'].filter((s) => s !== status).map((s) => `<button class="btn btn-ghost sm" onclick="setVehicleStatus(${v.id},'${s}')">${esc(s)}</button>`).join('')}</span></div>`).join('') || '<p class="muted">None</p>'}
+    </div>`).join('')}</div>`;
+}
+window.setVehicleStatus = async (id, status) => {
+  try { await api(`/api/admin/vehicles/${id}/status`, { method: 'POST', body: { status } }); toast(`Status updated → ${status}.`); vehicleAvailability(); }
+  catch (e) { toast(e.message, true); }
+};
+async function vehicleVideos() {
+  const rows = await api('/api/admin/vehicles');
+  const withVideo = rows.filter((v) => Number(v.videoCount || 0) > 0);
+  const without = rows.filter((v) => !Number(v.videoCount || 0));
+  pg.innerHTML = `
+  ${pgHead('VEHICLE MANAGEMENT', 'Vehicle videos', `${withVideo.length} vehicles have a playable video. A published listing requires a working video.`)}
+  <div class="cards-3">${withVideo.map((v) => `<div class="card"><div class="card-head">
+    ${v.cover ? `<img class="veh-th" src="${esc(v.cover)}" alt="">` : `<span class="card-ico">${ico('video')}</span>`}
+    <div><h3>${esc(v.brand)} ${esc(v.model)}</h3><p>${v.year} · ${v.videoCount} video${v.videoCount === 1 ? '' : 's'}</p></div>
+    <span class="badge-dot on">ready</span></div>
+    <a class="btn btn-ghost sm" href="#/vehicles/${v.id}">${ico('edit')} Manage media</a></div>`).join('') || emptyState('No vehicle videos yet')}</div>
+  ${without.length ? `<div class="panel" style="margin-top:16px"><h3>${ico('alert')} Missing video (${without.length})</h3>
+    <div class="cards-3">${without.map((v) => `<div class="kv"><span>${esc(v.brand)} ${esc(v.model)} ${esc(v.year)}</span><a href="#/vehicles/${v.id}">Add video</a></div>`).join('')}</div></div>` : ''}`;
+}
+
+/* ==========================================================================
+   SALES & ORDERS — production API (orders) with real stage management
+   ========================================================================== */
+const ORDER_FILTERS = {
+  pending: ['new', 'deposit_paid', 'in_progress'],
+  completed: ['completed'],
+  cancelled: ['cancelled'],
+};
+async function ordersPage(filter = '') {
+  const data = await api('/api/admin/orders').catch(() => []);
+  const rows = Array.isArray(data) ? data : (data.orders || []);
+  const stages = (rows[0] && rows[0].stages) || [];
+  const shown = filter ? rows.filter((o) => (ORDER_FILTERS[filter] || []).includes(o.status) || o.status === filter) : rows;
+  const titles = { pending: 'Pending orders', completed: 'Completed sales', cancelled: 'Cancelled orders' };
+  pg.innerHTML = `
+  ${pgHead('SALES & ORDERS', titles[filter] || 'All orders', `${shown.length} order${shown.length === 1 ? '' : 's'} in this view.`,
+    `<a class="btn btn-ghost" href="#/reservations">${ico('calendar')} Booking management</a>${reloadBtn('ordersPage(' + (filter ? `'${filter}'` : '') + ')')}`)}
+  <div class="toolbar segmented">
+    <a class="btn btn-ghost sm ${!filter ? 'on' : ''}" href="#/orders">All</a>
+    <a class="btn btn-ghost sm ${filter === 'pending' ? 'on' : ''}" href="#/orders/pending">Pending</a>
+    <a class="btn btn-ghost sm ${filter === 'completed' ? 'on' : ''}" href="#/orders/completed">Completed</a>
+    <a class="btn btn-ghost sm ${filter === 'cancelled' ? 'on' : ''}" href="#/orders/cancelled">Cancelled</a>
+  </div>
+  <div class="panel"><div class="table-wrap"><table class="tbl" id="ordList">
+    <thead><tr><th>Order</th><th>Customer</th><th>Vehicle</th><th>Vehicle price</th><th>Reference</th><th>Method</th><th>Status</th><th>Date</th><th>Transaction ref</th><th>Stage</th><th>Documents</th></tr></thead><tbody>
+    ${shown.map((o) => `<tr data-id="${o.id}">
+      <td>#${o.id}<br><span class="muted">${esc(o.type || '')} · ${esc(String(o.createdAt || '').slice(0, 10))}</span></td>
+      <td><b>${esc((o.customer && o.customer.name) || '—')}</b><br><span class="muted">${esc((o.customer && o.customer.email) || '')}${o.customer && o.customer.phone ? `<br>${esc(o.customer.phone)}` : ''}${o.customer && o.customer.address ? `<br>${esc([o.customer.city, o.customer.country].filter(Boolean).join(', '))}` : ''}</span></td>
+      <td><a href="/vehicles/${esc(o.vehicleSlug || '')}" target="_blank" rel="noopener">${esc(o.vehicleTitle || '—')}</a></td>
+      <td><b>${esc(o.currency || 'USD')} ${Number(o.amount || 0).toLocaleString()}</b></td>
+      <td><code>${esc(o.reference || '')}</code></td>
+      <td class="muted">${esc(o.paymentMethod === 'flutterwave' ? 'Flutterwave card' : o.paymentMethod === 'reservation' ? 'Reservation' : 'Bank transfer')}</td>
+      <td><span class="status ${o.status === 'completed' ? 'published' : o.status === 'cancelled' ? 'sold' : 'draft'}">${esc(o.stageLabel || o.status)}</span></td>
+      <td class="muted">${esc(String(o.createdAt || '').slice(0, 19).replace('T', ' '))}</td>
+      <td class="muted">${esc(o.transactionReference || '—')}</td>
+      <td><select data-order-stage="${o.id}">
+        ${(o.stages || stages).map((s) => `<option value="${esc(s.key)}" ${s.key === o.stage ? 'selected' : ''}>${esc(s.label)}</option>`).join('')}
+      </select></td>
+      <td><a class="btn btn-ghost sm" href="/api/admin/orders/${o.id}/invoice.pdf" target="_blank" rel="noopener">${ico('download')} Invoice</a></td>
+    </tr>`).join('') || `<tr><td colspan="11">${emptyState('No orders in this view')}</td></tr>`}
+    </tbody></table></div></div>`;
+  $$('#ordList [data-order-stage]').forEach((s) => s.onchange = async () => {
+    try { await api(`/api/admin/orders/${s.dataset.orderStage}/stage`, { method: 'PUT', body: { stage: s.value } }); toast('Order stage updated and the customer notified.'); ordersPage(filter); }
+    catch (e) { toast(e.message, true); }
+  });
+}
+async function paymentHistoryPage() { return paymentsPage('history'); }
+
+/* ==========================================================================
+   PAYMENT SETTINGS — keys masked, validation server-side, real test + webhook
+   ========================================================================== */
+async function paymentSettingsPage() {
+  if (state.user.role !== 'admin') {
+    pg.innerHTML = `${pgHead(FW_BREADCRUMB, 'Payment Settings')}<div class="panel">${emptyState('Restricted', 'Only full administrators can view or change payment configuration.')}</div>`;
+    return;
+  }
+  const [cfg, banks, pay] = await Promise.all([
+    api('/api/admin/payment-settings'),
+    api('/api/admin/bank-accounts').catch(() => ({ accounts: [] })),
+    api('/api/admin/payments').catch(() => ({ payments: [] })),
+  ]);
+  const accounts = banks.accounts || [];
+  const reviewed = (pay.payments || []).filter((p) => p.reviewedBy || p.reviewedAt).slice(0, 10);
+  const clearable = new Set();
+  pg.innerHTML = `
+  ${pgHead('ADMIN DASHBOARD / SETTINGS', 'Payment Settings', 'Manage payment providers and review verification activity.',
+    `<a class="btn btn-gold" href="#/flutterwave_settings">${ico('plug')} Flutterwave Payment Settings</a><a class="btn btn-ghost" href="#/bank_accounts">${ico('bank')} Bank Transfer Settings</a>`)}
+  <div class="callout">${ico('key')}<div><b>Flutterwave Payment Settings</b>
+    <p>Enter Flutterwave Public Key, Secret Key, Encryption Key and Webhook Secret Hash on the dedicated page. You can save, test, update keys and enable or disable payments there.</p>
+    <a class="btn btn-ghost sm" href="#/flutterwave_settings">Open Flutterwave Payment Settings ${ico('external')}</a></div></div>
+  <div class="callout">${ico('shield')}<div><b>Server-side verification is always on</b>
+    <p>A payment is never shown as successful unless Flutterwave itself confirms it. Card numbers and CVV are handled on Flutterwave's hosted checkout and are never stored on our servers.</p></div></div>
+
+  <div class="grid-2">
+    <div class="panel"><h3>${ico('credit')} Flutterwave configuration</h3>
+      <form id="fwForm"><div class="fgrid">
+        <div><label>Payment provider</label><select name="provider">
+          <option value="none" ${cfg.provider === 'none' ? 'selected' : ''}>None — bank transfer only</option>
+          <option value="flutterwave" ${cfg.provider === 'flutterwave' ? 'selected' : ''}>Flutterwave — online card payments</option>
+        </select></div>
+        <div><label>Mode</label><select name="mode">
+          <option value="test" ${cfg.mode === 'test' ? 'selected' : ''}>Test mode (test keys)</option>
+          <option value="live" ${cfg.mode === 'live' ? 'selected' : ''}>Live mode (real payments)</option>
+        </select></div>
+        <div class="full"><label>Flutterwave public key</label><input name="publicKey" value="${esc(cfg.publicKey)}" placeholder="FLWPUBK_…" autocomplete="off">
+          <p class="masked-hint">Public key — safe for the website to display.</p></div>
+        <div class="full"><label>Flutterwave secret key ${cfg.secretConfigured ? `<span style="color:var(--gold2)">· saved ${esc(cfg.secretMasked)}</span>` : '<span style="color:var(--faint)">· not set</span>'}</label>
+          <div class="masked-field"><input name="secretKey" type="password" autocomplete="new-password" placeholder="${cfg.secretConfigured ? 'Leave blank to keep the saved key' : 'FLWSECK_…'}"></div>
+          <p class="masked-hint">${cfg.secretConfigured ? `${ico('check')} Saved on the server. Enter a new key to replace it.` : 'Used only on the server to create and verify payments.'}</p></div>
+        <div class="full"><label>Encryption key (optional, if your integration uses one)</label>
+          <input name="encryptionKey" type="password" autocomplete="new-password" placeholder="${cfg.encryptionConfigured ? 'Leave blank to keep' : 'Only if required'}">
+          <p class="masked-hint">${cfg.encryptionConfigured ? `${ico('check')} Saved: ${esc(cfg.encryptionMasked)}` : 'Not set — optional.'}</p></div>
+        <div class="full"><label>Webhook verification secret (optional)</label>
+          <input name="webhookSecret" type="password" autocomplete="new-password" placeholder="${cfg.webhookSecretConfigured ? 'Leave blank to keep' : 'Paste your webhook hash'}">
+          <p class="masked-hint">${cfg.webhookSecretConfigured ? `${ico('check')} Saved: ${esc(cfg.webhookSecretMasked)}` : 'When set, Flutterwave webhooks must present this hash.'}</p></div>
+      </div>
+      <div class="switch-row"><div><strong>Card payments</strong><small>Allow secure debit and credit card payments through Flutterwave.</small></div>
+        <button type="button" class="switch ${cfg.cardPayments ? 'on' : ''}" id="cardSwitch" aria-label="Toggle card payments"></button></div>
+      <div class="form-actions"><button class="btn btn-gold" type="submit">${ico('check')} Save payment settings</button>
+        <button class="btn btn-ghost" type="button" id="testPay">${ico('plug')} Test connection</button>
+        ${cfg.secretConfigured ? '<button class="btn btn-danger" type="button" id="clearSecret">Remove saved secret key</button>' : ''}
+      </div></form>
+      <div id="payVerdict"></div>
+    </div>
+
+    <div>
+      <div class="panel"><h3>${ico('plug')} Webhook & verification</h3>
+        <div class="kv"><span>Webhook endpoint</span><code>${esc(cfg.webhookUrl)}</code></div>
+        <div class="kv"><span>Verification</span><b>Server-side (always)</b></div>
+        <div class="kv"><span>Secret key</span><b>${cfg.secretConfigured ? esc(cfg.secretMasked) : 'Not configured'}</b></div>
+        <div class="kv"><span>Card payments</span><b>${cfg.cardPayments ? 'Enabled' : 'Disabled'}</b></div>
+        <button class="btn btn-ghost sm" id="copyHook" style="margin-top:12px">${ico('list')} Copy webhook URL</button>
+        <p class="muted" style="margin-top:10px">Paste this URL in your Flutterwave dashboard, set the webhook hash to the verification secret above, then select <b>charge.completed</b>. Every webhook is signature-checked and the transaction is re-verified with Flutterwave before a payment is confirmed.</p>
+      </div>
+      <div class="panel"><h3>${ico('lock')} Security controls</h3>
+        <div class="switch-row"><div><strong>Authorised administrators only</strong><small>Payment settings require the admin role; viewers and managers cannot read keys.</small></div><span class="badge-dot on">active</span></div>
+        <div class="switch-row"><div><strong>Audit log</strong><small>Every change is recorded with your name and time.</small></div><a class="btn btn-ghost sm" href="#/recent_activity">View log</a></div>
+        <div class="switch-row"><div><strong>No card data stored</strong><small>Card details are entered on Flutterwave's checkout, never on our servers.</small></div><span class="badge-dot on">enforced</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="panel"><h3>${ico('bank')} Manual bank transfer</h3>
+      <p class="muted">${accounts.length} receiving account${accounts.length === 1 ? '' : 's'} configured. Customers only see active accounts matching their payment currency.</p>
+      ${accounts.slice(0, 5).map((a) => `<div class="kv"><span>${esc(a.bankName)} · ${esc(a.currency)}</span><b>${esc(a.accountNumber)}</b></div>`).join('') || emptyState('No bank accounts', 'Add an account before offering manual transfer.')}
+      <div style="margin-top:12px"><a class="btn btn-ghost sm" href="#/bank_accounts">${ico('edit')} Manage bank accounts</a></div>
+    </div>
+    <div class="panel"><h3>${ico('history')} Bank transfer verification history</h3>
+      ${reviewed.map((p) => `<div class="kv"><span>${esc(p.reference || '')} · ${esc(p.customer && p.customer.name || '')}</span><b>${esc(p.statusLabel || p.status)} · ${esc(p.reviewedBy || '')}</b></div>`).join('') || emptyState('No reviewed transfers yet')}
+      <div style="margin-top:12px"><a class="btn btn-ghost sm" href="#/payments/under_verification">${ico('bank')} Review pending transfers</a></div>
+    </div>
+  </div>`;
+
+  const cardSwitch = $('#cardSwitch');
+  cardSwitch.onclick = () => cardSwitch.classList.toggle('on');
+  $('#copyHook').onclick = async () => {
+    try { await navigator.clipboard.writeText(cfg.webhookUrl); toast('Webhook URL copied.'); }
+    catch { prompt('Copy this webhook URL:', cfg.webhookUrl); }
+  };
+  $('#fwForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const fd = Object.fromEntries(new FormData(e.target));
+    const body = { provider: fd.provider, mode: fd.mode, cardPayments: cardSwitch.classList.contains('on'), clear: [...clearable] };
+    if (fd.publicKey.trim()) body.publicKey = fd.publicKey.trim();
+    if (fd.secretKey.trim()) body.secretKey = fd.secretKey.trim();
+    if (fd.encryptionKey.trim()) body.encryptionKey = fd.encryptionKey.trim();
+    if (fd.webhookSecret.trim()) body.webhookSecret = fd.webhookSecret.trim();
+    try { await api('/api/admin/payment-settings', { method: 'PUT', body }); toast('Payment settings saved and validated.'); paymentSettingsPage(); }
+    catch (err) { toast(err.message, true); }
+  };
+  $('#testPay').onclick = async () => {
+    const out = $('#payVerdict'); out.innerHTML = '<div class="verdict">Testing the saved Flutterwave key on the server…</div>';
+    try {
+      const r = await api('/api/admin/payment-settings/test', { method: 'POST', body: {} });
+      out.innerHTML = `<div class="verdict ${r.status === 'connected' ? 'ok' : 'bad'}">${ico(r.status === 'connected' ? 'check' : 'alert')} <span>${esc(r.detail)}</span></div>`;
+    } catch (e) { out.innerHTML = `<div class="verdict bad">${ico('alert')} <span>${esc(e.message)}</span></div>`; }
+  };
+  const clearBtn = $('#clearSecret');
+  if (clearBtn) clearBtn.onclick = () => {
+    if (!confirm('Remove the saved Flutterwave secret key? Online card payments will stop working until a new key is saved.')) return;
+    clearable.add('flutterwave_secret_key');
+    clearBtn.textContent = 'Secret key will be removed — save to confirm';
+    clearBtn.disabled = true;
+  };
+}
+
+/* ==========================================================================
+   API & INTEGRATIONS — real configuration state and working connection tests
+   ========================================================================== */
+async function integrationsPage() {
+  let ov;
+  try { ov = await api('/api/admin/integrations/overview'); }
+  catch (e) {
+    pg.innerHTML = `${pgHead('SYSTEM & SETTINGS', 'API & integrations')}<div class="panel"><h3>Integration status unavailable</h3><p class="muted">${esc(e.message)}</p><button class="btn btn-ghost" onclick="location.hash='#/system_health'">Check system health</button></div>`;
+    return;
+  }
+  const kindIcon = { payment: 'credit', ai: 'bot', email: 'mail', database: 'database', storage: 'cloud', infra: 'cloud', social: 'video' };
+  const cards = (ov.integrations || []).map((it) => `
+    <div class="card" data-int="${esc(it.id)}"><div class="card-head"><span class="card-ico">${ico(kindIcon[it.kind] || 'plug')}</span>
+      <div><h3>${esc(it.name)}</h3><p>${esc(it.purpose || '')}</p></div>
+      <span class="badge-dot ${it.status === 'connected' ? 'on' : 'off'}">${esc(it.status)}</span></div>
+    <div class="kv"><span>Purpose</span><b>${esc(it.kind)}</b></div>
+    <div class="kv"><span>Key</span><b>${it.masked ? esc(it.masked) : (it.configured ? 'configured' : 'not configured')}</b></div>
+    <div class="kv"><span>Stored in</span><b>${esc(it.source || 'server')}</b></div>
+    ${it.manage ? `<div class="kv"><span>Manage</span><a href="${esc(it.manage)}">Open settings</a></div>` : ''}
+    <div class="verdict" data-verdict hidden></div>
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+      ${it.testable ? `<button class="btn btn-ghost sm" data-test="${esc(it.id)}">${ico('plug')} Test connection</button>` : ''}
+      ${it.manage ? `<a class="btn btn-ghost sm" href="${esc(it.manage)}">${ico('key')} ${it.id === 'flutterwave' ? 'Manage keys' : 'Replace key'}</a>` : ''}
+    </div></div>`).join('');
+  let metadata = [];
+  try { metadata = await api('/api/admin/integrations').catch(() => []); } catch { metadata = []; }
+  pg.innerHTML = `
+  ${pgHead('SYSTEM & SETTINGS', 'API & integrations', 'Every live integration used by the platform, with real configuration state. Secrets are stored server-side and shown masked only.',
+    reloadBtn('integrationsPage()'))}
+  ${ov.lastTest ? `<div class="note" style="margin-bottom:16px">Last connection test: <b>${esc(ov.lastTest.action)}</b> — ${esc(ov.lastTest.detail)} · ${esc(ov.lastTest.at)}</div>` : ''}
+  <div class="cards-3">${cards || emptyState('No integrations detected')}</div>
+  <div class="panel" style="margin-top:18px"><h3>${ico('key')} Custom integration records</h3>
+    <p class="muted">Optional metadata records for third parties you work with. Never paste a secret here — keys are entered on the provider's dedicated settings page.</p>
+    <div class="table-wrap"><table class="tbl"><thead><tr><th>Provider</th><th>Name</th><th>Kind</th><th>Status</th><th>Masked value</th><th>Actions</th></tr></thead><tbody>
+      ${metadata.map((r) => `<tr><td><b>${esc(r.provider)}</b></td><td>${esc(r.name)}</td><td>${esc(r.kind)}</td>
+        <td><span class="status ${r.status === 'connected' ? 'published' : 'draft'}">${esc(r.status)}</span></td>
+        <td class="muted">${esc(r.masked_value || '—')}</td>
+        <td><div class="starrow"><button data-ie="${esc(r.id)}">Edit</button><button data-idel="${esc(r.id)}">Delete</button></div></td></tr>`).join('') || `<tr><td colspan="6">${emptyState('No custom integrations registered')}</td></tr>`}
+    </tbody></table></div>
+    <button class="btn btn-ghost" id="addI" style="margin-top:12px">${ico('plus')} Add integration record</button>
+  </div>`;
+  $$('#pg [data-test]').forEach((b) => b.onclick = async () => {
+    const card = b.closest('[data-int]'); const out = $('[data-verdict]', card);
+    out.hidden = false; out.className = 'verdict'; out.textContent = 'Testing…';
+    try {
+      const r = await api('/api/admin/integrations/test', { method: 'POST', body: { provider: b.dataset.test } });
+      const ok = r.status === 'connected';
+      out.className = `verdict ${ok ? 'ok' : 'bad'}`;
+      out.textContent = ok ? (r.detail || 'Connection successful.') : (r.last_error || r.detail || 'Connection failed. Not configured on the server.');
+    } catch (e) { out.className = 'verdict bad'; out.textContent = e.message; }
+  });
+  $('#addI').onclick = () => integrationForm(null, metadata);
+  $$('[data-ie]').forEach((b) => b.onclick = () => integrationForm(metadata.find((r) => String(r.id) === b.dataset.ie), metadata));
+  $$('[data-idel]').forEach((b) => b.onclick = async () => {
+    if (!confirm('Delete this integration record?')) return;
+    try { await api(`/api/admin/integrations/${encodeURIComponent(b.dataset.idel)}`, { method: 'DELETE' }); toast('Integration record deleted.'); integrationsPage(); }
+    catch (e) { toast(e.message, true); }
+  });
+}
+async function integrationForm(row, metadata) {
+  const r = row || { provider: '', name: '', kind: 'other', status: 'disconnected', masked_value: '' };
+  const kinds = ['ai', 'database', 'infra', 'email', 'payment', 'social', 'other'];
+  modal(`<h2>${row ? 'Edit integration record' : 'Add integration record'}</h2>
+    <div class="fgrid">
+      <div><label>Provider</label><input id="i_provider" value="${esc(r.provider)}" placeholder="e.g. gemini"></div>
+      <div><label>Display name</label><input id="i_name" value="${esc(r.name)}"></div>
+      <div><label>Kind</label><select id="i_kind">${kinds.map((k) => `<option ${r.kind === k ? 'selected' : ''}>${k}</option>`).join('')}</select></div>
+      <div><label>Status</label><select id="i_status"><option value="connected" ${r.status === 'connected' ? 'selected' : ''}>connected</option><option value="disconnected" ${r.status !== 'connected' ? 'selected' : ''}>disconnected</option></select></div>
+      <div class="full"><label>Masked label (display only — never a key)</label><input id="i_masked" value="${esc(r.masked_value || '')}" placeholder="e.g. ••••1234"></div>
+    </div>
+    <div class="form-actions"><button class="btn btn-gold" id="iGo">${ico('check')} Save record</button><button class="btn btn-ghost" onclick="closeModal()">Cancel</button></div>`);
+  $('#iGo').onclick = async () => {
+    const body = { provider: $('#i_provider').value.trim(), name: $('#i_name').value.trim() || $('#i_provider').value.trim(), kind: $('#i_kind').value, status: $('#i_status').value, masked_value: $('#i_masked').value.trim() };
+    try {
+      if (row) await api(`/api/admin/integrations/${encodeURIComponent(row.id)}`, { method: 'PUT', body });
+      else await api('/api/admin/integrations', { method: 'POST', body });
+      closeModal(); toast(row ? 'Integration record updated.' : 'Integration record added.'); integrationsPage();
+    } catch (e) { toast(e.message, true); }
+  };
+}
+
+/* ==========================================================================
+   SALES (production) — purchases, payment verification and terms from orders
+   ========================================================================== */
+async function salesPage() {
+  const [orders, payments] = await Promise.all([
+    api('/api/admin/orders').catch(() => []),
+    api('/api/admin/payments').catch(() => ({ payments: [] })),
+  ]);
+  const od = Array.isArray(orders) ? orders : (orders.orders || []);
+  const pay = payments.payments || [];
+  const total = od.reduce((a, o) => a + Number(o.amount || 0), 0);
+  const completed = od.filter((o) => o.status === 'completed');
+  pg.innerHTML = `
+  ${pgHead('SALES & ORDERS', 'Sales & payments', 'Order lifecycle and verified payment activity across the dealership.',
+    `<a class="btn btn-ghost" href="#/sales_performance">${ico('chart')} Performance</a><a class="btn btn-ghost" href="#/payment_settings">${ico('settings')} Payment settings</a>`)}
+  <div class="stat-grid">
+    ${statCard('Total order value', money(total), 'wallet')}
+    ${statCard('Orders', od.length, 'orders')}
+    ${statCard('Completed', completed.length, 'check')}
+    ${statCard('Payments recorded', pay.length, 'credit')}
+  </div>
+  <div class="panel"><h3>${ico('orders')} Recent orders</h3>
+    <div class="table-wrap"><table class="tbl"><thead><tr><th>Order</th><th>Customer</th><th>Vehicle</th><th>Amount</th><th>Status</th><th>Documents</th></tr></thead><tbody>
+    ${od.slice(0, 40).map((o) => `<tr><td>#${o.id}<br><span class="muted">${esc(o.type || '')}</span></td>
+      <td>${esc((o.customer && o.customer.name) || '—')}</td><td>${esc(o.vehicleTitle || '—')}</td>
+      <td>${esc(o.currency || 'USD')} ${Number(o.amount || 0).toLocaleString()}</td>
+      <td><span class="status ${o.status === 'completed' ? 'published' : 'draft'}">${esc(o.stageLabel || o.status)}</span></td>
+      <td><a class="btn btn-ghost sm" href="/api/admin/orders/${o.id}/invoice.pdf" target="_blank" rel="noopener">${ico('download')} Invoice</a></td></tr>`).join('') || `<tr><td colspan="6">${emptyState('No orders yet')}</td></tr>`}
+    </tbody></table></div>
+    <div style="margin-top:12px"><a class="btn btn-ghost sm" href="#/orders">${ico('list')} Manage all orders</a></div>
+  </div>
+  <div class="panel"><h3>${ico('shield')} Payment verification queue</h3>
+    <div class="table-wrap"><table class="tbl"><thead><tr><th>Reference</th><th>Customer</th><th>Amount</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+    ${pay.slice(0, 30).map((p) => `<tr><td><code>${esc(p.reference || '')}</code></td>
+      <td>${esc((p.customer && p.customer.name) || p.customerName || '—')}</td>
+      <td>${esc(p.currency || 'USD')} ${Number(p.amount || 0).toLocaleString()}</td>
+      <td><span class="status ${p.status === 'confirmed' ? 'published' : 'draft'}">${esc(p.statusLabel || p.status)}</span></td>
+      <td><a class="btn btn-ghost sm" href="#/payments">${ico('eye')} Review</a></td></tr>`).join('') || `<tr><td colspan="5">${emptyState('No payments recorded')}</td></tr>`}
+    </tbody></table></div>
+  </div>`;
+}
+
+/* ==========================================================================
+   SETTINGS CENTRE — each subpage writes to real, already-connected settings
+   ========================================================================== */
+async function settingsFormPage({ section, title, subtitle, fields, extra = '', onSaved }) {
+  const s = await api('/api/admin/settings');
+  if (state.user.role !== 'admin') { pg.innerHTML = `${pgHead(section, title)}<div class="panel">${emptyState('Restricted', 'Dealership settings are restricted to full administrators.')}</div>`; return; }
+  pg.innerHTML = `${pgHead(section, title, subtitle || '')}
+    <form id="centerForm"><div class="panel"><div class="fgrid">${fields.map((f) => f[2] === 'textarea' ? T(s, f[0], f[1]) : F(s, f[0], f[1], f[3] || '')).join('')}</div></div>
+    ${extra}
+    <button class="btn btn-gold" type="submit">${ico('check')} Save changes</button></form>`;
+  $('#centerForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(e.target));
+    try { await api('/api/admin/settings', { method: 'PUT', body: d }); toast('Settings saved.'); if (onSaved) onSaved(); }
+    catch (err) { toast(err.message, true); }
+  };
+}
+async function settingsWebsite() { return settingsFormPage({
+  section: 'SYSTEM & SETTINGS', title: 'Website & appearance',
+  subtitle: 'Content shown across the public website and mobile app.',
+  fields: [['company_name', 'Company name'], ['company_logo', 'Logo image URL'], ['tagline', 'Website tagline'],
+    ['social_instagram', 'Instagram URL'], ['social_facebook', 'Facebook URL'], ['social_youtube', 'YouTube URL'], ['social_linkedin', 'LinkedIn URL']],
+  extra: `<div class="callout">${ico('palette')}<div><b>Homepage appearance</b><p>Homepage banners and customer testimonials are managed on their own pages.</p>
+    <a class="btn btn-ghost sm" href="#/banners">Banners</a> <a class="btn btn-ghost sm" href="#/testimonials">Testimonials</a></div></div>`,
+}); }
+async function settingsAppearance() { return settingsFormPage({
+  section: 'SYSTEM & SETTINGS', title: 'Website appearance',
+  subtitle: 'The brand details customers see on every page.',
+  fields: [['company_name', 'Company name'], ['tagline', 'Tagline shown in the footer'], ['company_logo', 'Logo image URL'], ['verification_status', 'Verification status (verified / not verified)']],
+  extra: `<div class="callout">${ico('palette')}<div><b>Visual content</b><p>Update the homepage banners and testimonials from their dedicated pages.</p>
+    <a class="btn btn-ghost sm" href="#/banners">Manage banners</a> <a class="btn btn-ghost sm" href="#/testimonials">Manage testimonials</a></div></div>`,
+}); }
+async function settingsRegional() { return settingsFormPage({
+  section: 'SYSTEM & SETTINGS', title: 'Regional & currency',
+  subtitle: 'Currency, showroom address and published opening hours.',
+  fields: [['currency', 'Default currency code (e.g. USD)'], ['country', 'Country'], ['city', 'City'],
+    ['address_primary', 'Primary showroom address', 'textarea'], ['address_secondary', 'Secondary address', 'textarea'], ['hours', 'Opening hours', 'textarea']],
+}); }
+async function settingsSeo() { return settingsFormPage({
+  section: 'SYSTEM & SETTINGS', title: 'SEO settings',
+  subtitle: 'Search metadata applied to the public website.',
+  fields: [['seo_title', 'Brand name used in page titles'], ['seo_description', 'Default meta description', 'textarea'], ['seo_keywords', 'Meta keywords (comma separated)', 'textarea']],
+  extra: `<div class="note">Vehicle pages generate their own titles and descriptions from live listing data. These values set the site-wide defaults.</div>`,
+}); }
+async function settingsPrivacy() { return settingsFormPage({
+  section: 'SYSTEM & SETTINGS', title: 'Privacy & security',
+  subtitle: 'Legal identity and policy details used on the public legal pages.',
+  fields: [['verification_status', 'Verification status'], ['verification_legal_name', 'Legal company name'], ['verification_registration_no', 'Registration number'],
+    ['verification_verified_at', 'Verified on'], ['legal_company_name', 'Legal name on policies'], ['legal_registration_no', 'Registration number on policies'],
+    ['legal_address', 'Registered address', 'textarea'], ['support_hours', 'Support hours'], ['support_response_hours', 'Target response (hours)']],
+  extra: `<div class="callout">${ico('external')}<div><b>Public pages</b><p>These values fill the Terms, Privacy, Refund and Delivery pages automatically.</p>
+    <a class="btn btn-ghost sm" href="/privacy" target="_blank" rel="noopener">View privacy page</a></div></div>`,
+}); }
+async function settingsProfile() {
+  const me = await api('/api/auth/me');
+  const u = me.user || {};
+  if (!u.id) { pg.innerHTML = `${pgHead('SYSTEM & SETTINGS', 'Admin profile')}${emptyState('Not signed in')}`; return; }
+  pg.innerHTML = `
+  ${pgHead('SYSTEM & SETTINGS', 'Admin profile', 'Your staff account details.', `<a class="btn btn-ghost" href="#/settings_security">${ico('lock')} Password & security</a>`)}
+  <div class="grid-2">
+    <div class="panel"><h3>${ico('user')} Personal details</h3>
+      <form id="profForm"><div class="fgrid">
+        <div class="full"><label>Email (read only)</label><input value="${esc(u.email || '')}" readonly></div>
+        ${F({ name: u.name }, 'name', 'Full name')}${F({ phone: u.phone }, 'phone', 'Telephone')}
+        <div class="full"><label>Address</label><textarea name="address">${esc(u.address || '')}</textarea></div>
+      </div><div class="form-actions"><button class="btn btn-gold" type="submit">${ico('check')} Save profile</button></div></form>
+    </div>
+    <div class="panel"><h3>${ico('shield')} Access</h3>
+      <div class="kv"><span>Role</span><b><span class="status ${u.role === 'admin' ? 'published' : 'draft'}">${esc(u.role || '')}</span></b></div>
+      <div class="kv"><span>Account ID</span><b>${esc(u.id)}</b></div>
+      <div class="kv"><span>Staff management</span><a href="#/settings_staff">Open staff accounts</a></div>
+    </div>
+  </div>`;
+  $('#profForm').onsubmit = async (e) => {
+    e.preventDefault(); const d = Object.fromEntries(new FormData(e.target));
+    try { await api('/api/auth/profile', { method: 'PUT', body: d }); toast('Profile saved.'); settingsProfile(); }
+    catch (err) { toast(err.message, true); }
+  };
+}
+async function settingsSecurity() {
+  pg.innerHTML = `
+  ${pgHead('SYSTEM & SETTINGS', 'Password & security', 'Change your password and manage active access.', `<a class="btn btn-ghost" href="#/settings_profile">${ico('user')} My profile</a>`)}
+  <div class="grid-2">
+    <div class="panel"><h3>${ico('lock')} Change password</h3>
+      <form id="pwForm"><div class="fgrid">
+        <div class="full"><label>Current password</label><input name="currentPassword" type="password" autocomplete="current-password" required></div>
+        <div class="full"><label>New password (minimum 8 characters)</label><input name="password" type="password" autocomplete="new-password" minlength="8" required></div>
+      </div><div class="form-actions"><button class="btn btn-gold" type="submit">${ico('check')} Update password</button></div></form>
+    </div>
+    <div class="panel"><h3>${ico('shield')} Session controls</h3>
+      <div class="switch-row"><div><strong>Secure sign-in</strong><small>Sessions are renewed automatically and expire when inactive.</small></div><span class="badge-dot on">active</span></div>
+      <div class="switch-row"><div><strong>Admin audit log</strong><small>Important changes are recorded with your email and time.</small></div><a class="btn btn-ghost sm" href="#/recent_activity">View</a></div>
+      <div class="switch-row"><div><strong>Sign out on this device</strong><small>Clear the stored session token.</small></div><button class="btn btn-ghost sm" id="signOutBtn">${ico('logout')} Sign out</button></div>
+      <div class="note" style="margin-top:12px">Never share your staff credentials. The admin email is fixed on the sign-in screen; only authorised staff know the password.</div>
+    </div>
+  </div>`;
+  $('#pwForm').onsubmit = async (e) => {
+    e.preventDefault(); const d = Object.fromEntries(new FormData(e.target));
+    try { await api('/api/auth/profile', { method: 'PUT', body: d }); e.target.reset(); toast('Password updated.'); }
+    catch (err) { toast(err.message, true); }
+  };
+  $('#signOutBtn').onclick = async () => { try { await api('/api/auth/logout', { method: 'POST' }); } catch {} clearAdminSession(); state.user = null; showLogin(); };
+}
+async function settingsStaff() { return customers(); }
+async function settingsNotifications() {
+  await notificationsPage();
+  $('#pg').insertAdjacentHTML('beforeend', `
+    <div class="panel"><h3>${ico('bell')} Notification sources</h3>
+      <div class="switch-row"><div><strong>Order and enquiry notifications</strong><small>Sent automatically when a buyer enquires, reserves or pays.</small></div><a class="btn btn-ghost sm" href="#/orders">View orders</a></div>
+      <div class="switch-row"><div><strong>AI customer service alerts</strong><small>Escalations, daily caps and follow-up behaviour are configured with the assistant.</small></div><a class="btn btn-ghost sm" href="#/ai_settings">Open support settings</a></div>
+      <div class="switch-row"><div><strong>System notifications</strong><small>API health, failed jobs and integration tests are recorded in the audit log.</small></div><a class="btn btn-ghost sm" href="#/system_health">System health</a></div>
+    </div>`);
+}
+async function settingsBackup() {
+  const [health, acts] = await Promise.all([api('/api/health').catch((e) => ({ ok: false, error: e.message })), api('/api/admin/activity?limit=50').catch(() => [])]);
+  pg.innerHTML = `
+  ${pgHead('SYSTEM & SETTINGS', 'Backup & system health', 'Platform status and a portable copy of the recent audit trail.',
+    `<a class="btn btn-ghost" href="#/system_health">${ico('health')} Full health report</a>`)}
+  <div class="stat-grid">
+    ${statCard('API status', health.ok ? 'Healthy' : 'Unavailable', 'health')}
+    ${statCard('Latency', health.latencyMs ? `${health.latencyMs} ms` : '—', 'clock')}
+    ${statCard('Audit entries', (acts || []).length, 'history')}
+  </div>
+  <div class="panel"><h3>${ico('history')} Recent audit trail</h3>
+    <div class="table-wrap"><table class="tbl"><thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Detail</th></tr></thead><tbody>
+      ${(acts || []).slice(0, 25).map((a) => `<tr><td>${esc(a.created_at)}</td><td>${esc(a.actor)}</td><td><b>${esc(a.action)}</b></td><td>${esc(a.detail)}</td></tr>`).join('') || `<tr><td colspan="4">${emptyState('No audit entries')}</td></tr>`}
+    </tbody></table></div>
+    <button class="btn btn-ghost" id="exportLog" style="margin-top:12px">${ico('download')} Export audit log (JSON)</button>
+  </div>
+  <div class="note">Backups of the production database are managed by the hosting platform. This page reports live system health and lets you export the audit trail for your records.</div>`;
+  $('#exportLog').onclick = () => {
+    const blob = new Blob([JSON.stringify(acts || [], null, 2)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `dm-audit-${new Date().toISOString().slice(0, 10)}.json`; a.click(); URL.revokeObjectURL(a.href);
+    toast('Audit log exported.');
+  };
+}
+
+/* ==========================================================================
+   SETTINGS — real service names, easy to find on mobile and desktop
+   ========================================================================== */
+const FW_BREADCRUMB = 'ADMIN DASHBOARD / SETTINGS / PAYMENT SETTINGS';
+async function flutterwaveSettingsPage() {
+  if (state.user.role !== 'admin') {
+    pg.innerHTML = `${pgHead(FW_BREADCRUMB, 'FLUTTERWAVE PAYMENT SETTINGS')}<div class="panel">${emptyState('Restricted', 'Only full administrators can view or change Flutterwave payment settings.')}</div>`;
+    return;
+  }
+  const [cfg, banks, pay, ov] = await Promise.all([
+    api('/api/admin/payment-settings'),
+    api('/api/admin/bank-accounts').catch(() => ({ accounts: [] })),
+    api('/api/admin/payments').catch(() => ({ payments: [] })),
+    api('/api/admin/integrations/overview').catch(() => ({ lastTest: null })),
+  ]);
+  const accounts = banks.accounts || [];
+  const lastTest = (ov.lastTest && String(ov.lastTest.detail || '').includes('flutterwave')) ? ov.lastTest : null;
+  const connected = !!(lastTest && String(lastTest.detail).includes('connected'));
+  const status = connected ? 'Connected — Flutterwave verified the key' : cfg.secretConfigured ? 'Configured — key saved, not yet tested' : 'Not configured';
+  const statusClass = connected ? 'published' : cfg.secretConfigured ? 'reserved' : 'draft';
+  const reviewed = (pay.payments || []).filter((p) => p.reviewedBy || p.reviewedAt).slice(0, 8);
+
+  pg.innerHTML = `
+  <div class="pg-head"><div>
+    <span class="crumb">${FW_BREADCRUMB}</span>
+    <h1>FLUTTERWAVE PAYMENT SETTINGS</h1>
+    <p>Enter your Flutterwave API keys here. Keys are stored securely on the server, shown masked, and are never sent to the customer-facing website.</p>
+  </div><div class="pg-actions">
+    <a class="btn btn-ghost" href="#/payment_settings">${ico('credit')} Payment Settings</a>
+    <a class="btn btn-ghost" href="#/bank_accounts">${ico('bank')} Bank Transfer Settings</a>
+  </div></div>
+
+  <div class="callout" style="border-color:var(--gold)">${ico('shield')}<div>
+    <b>Flutterwave status: <span class="status ${statusClass}">${esc(status)}</span></b>
+    <p>${lastTest ? `Last connection test: ${esc(lastTest.detail)} · ${esc(lastTest.at)}` : 'No connection test has been run yet. Save your keys, then use Test Flutterwave Connection.'}</p>
+  </div></div>
+
+  <div class="grid-2">
+    <div class="panel"><h3>${ico('key')} Flutterwave API keys</h3>
+      <form id="fwKeysForm"><div class="fgrid">
+        <div class="full"><label>Flutterwave Public Key</label>
+          <input name="publicKey" id="fwPublic" value="${esc(cfg.publicKey)}" placeholder="FLWPUBK_…" autocomplete="off">
+          <p class="masked-hint">Public key — safe for the website to display.</p></div>
+        <div class="full"><label>Flutterwave Secret Key ${cfg.secretConfigured ? `<span style="color:var(--gold2)">· saved ${esc(cfg.secretMasked)}</span>` : '<span style="color:var(--faint)">· not set</span>'}</label>
+          <input name="secretKey" id="fwSecret" type="password" autocomplete="new-password" placeholder="${cfg.secretConfigured ? 'Leave blank to keep the saved key' : 'FLWSECK_…'}">
+          <p class="masked-hint">${cfg.secretConfigured ? `${ico('check')} Saved securely on the server. Enter a new key to replace it.` : 'Used only on the server to create and verify payments.'}</p></div>
+        <div class="full"><label>Flutterwave Encryption Key (only if required by the integration)</label>
+          <input name="encryptionKey" id="fwEncrypt" type="password" autocomplete="new-password" placeholder="${cfg.encryptionConfigured ? 'Leave blank to keep the saved key' : 'Optional'}">
+          <p class="masked-hint">${cfg.encryptionConfigured ? `${ico('check')} Saved: ${esc(cfg.encryptionMasked)}` : 'Optional — leave empty if your integration does not use one.'}</p></div>
+        <div class="full"><label>Flutterwave Webhook Secret Hash (if required by the configured webhook)</label>
+          <input name="webhookSecret" id="fwWebhook" type="password" autocomplete="new-password" placeholder="${cfg.webhookSecretConfigured ? 'Leave blank to keep the saved hash' : 'Paste the hash from your Flutterwave dashboard'}">
+          <p class="masked-hint">${cfg.webhookSecretConfigured ? `${ico('check')} Saved: ${esc(cfg.webhookSecretMasked)}` : 'Used to verify incoming Flutterwave webhooks.'}</p></div>
+      </div></form>
+      <div class="form-actions">
+        <button class="btn btn-gold" id="fwSaveAll">${ico('check')} Save Flutterwave Settings</button>
+        <button class="btn btn-ghost" id="fwUpdateKeys">${ico('key')} Update API Keys</button>
+      </div>
+      <div id="fwVerdict"></div>
+    </div>
+
+    <div>
+      <div class="panel"><h3>${ico('plug')} Test Flutterwave Connection</h3>
+        <p class="muted">This call goes to the server, which asks Flutterwave whether the saved secret key is valid. No key value is displayed or returned.</p>
+        <button class="btn btn-gold" id="fwTest">${ico('plug')} Test Flutterwave Connection</button>
+        <div id="fwTestOut"></div>
+      </div>
+      <div class="panel"><h3>${ico('toggle')} Enable / Disable Flutterwave</h3>
+        <div class="switch-row"><div><strong>Enable Flutterwave Payments</strong><small>Turn on online card payments through Flutterwave.</small></div>
+          <button class="btn btn-gold sm" id="fwEnable">Enable</button></div>
+        <div class="switch-row"><div><strong>Disable Flutterwave Payments</strong><small>Stop online payments; manual bank transfer stays available.</small></div>
+          <button class="btn btn-danger sm" id="fwDisable">Disable</button></div>
+        <div class="kv" style="margin-top:10px"><span>Current setting</span><b>${cfg.provider === 'flutterwave' && cfg.cardPayments ? 'Enabled' : 'Disabled'}</b></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="panel"><h3>${ico('sliders')} Payment configuration</h3>
+      <form id="fwConfigForm"><div class="fgrid">
+        <div><label>Test mode</label><select name="mode">
+          <option value="test" ${cfg.mode === 'test' ? 'selected' : ''}>Test mode — use Flutterwave test keys</option>
+          <option value="live" ${cfg.mode === 'live' ? 'selected' : ''}>Live mode — real payments</option>
+        </select></div>
+        <div><label>Live mode</label><div class="note" style="margin:0;padding:9px 12px">${cfg.mode === 'live' ? 'Live mode is active.' : 'Live mode is not active.'}</div></div>
+      </div>
+      <div class="switch-row"><div><strong>Flutterwave card payments</strong><small>Allow secure debit and credit cards via Flutterwave hosted checkout.</small></div>
+        <button type="button" class="switch ${cfg.cardPayments ? 'on' : ''}" id="fwCards"></button></div>
+      <div class="form-actions"><button class="btn btn-gold" type="submit">${ico('check')} Save Flutterwave Settings</button></div>
+      </form>
+    </div>
+    <div class="panel"><h3>${ico('list')} Supported payment methods</h3>
+      <div class="switch-row"><div><strong>Flutterwave card payments</strong><small>Hosted checkout · debit and credit cards</small></div>
+        <span class="status ${cfg.cardPayments ? 'published' : 'draft'}">${cfg.cardPayments ? 'enabled' : 'disabled'}</span></div>
+      <div class="switch-row"><div><strong>Manual bank transfer</strong><small>${accounts.length} receiving account${accounts.length === 1 ? '' : 's'} configured</small></div>
+        <a class="btn btn-ghost sm" href="#/bank_accounts">${ico('bank')} Bank Transfer Settings</a></div>
+      <div class="switch-row"><div><strong>Payment verification</strong><small>Server-side verification through Flutterwave — always enforced</small></div>
+        <span class="badge-dot on">active</span></div>
+      <div class="note" style="margin-top:12px">We never store card numbers or CVV. Customers pay on Flutterwave's secure checkout page and a payment is only marked successful after Flutterwave verifies it.</div>
+    </div>
+  </div>
+
+  <div class="panel"><h3>${ico('plug')} Webhook configuration</h3>
+    <div class="kv"><span>Webhook endpoint URL</span><code>${esc(cfg.webhookUrl)}</code></div>
+    <div class="kv"><span>Webhook secret hash</span><b>${cfg.webhookSecretConfigured ? esc(cfg.webhookSecretMasked) : 'Not configured'}</b></div>
+    <div class="kv"><span>Events accepted</span><b>charge.completed (verified before confirmation)</b></div>
+    <button class="btn btn-ghost sm" id="fwCopyHook" style="margin-top:12px">${ico('list')} Copy webhook URL</button>
+    <p class="muted" style="margin-top:10px">Set this URL in your Flutterwave dashboard, enter the same hash in “Flutterwave Webhook Secret Hash” above, and select the <b>charge.completed</b> event. Every webhook is signature-checked and the transaction is re-verified with Flutterwave before a payment is confirmed.</p>
+  </div>
+
+  <div class="panel"><h3>${ico('history')} Payment verification history</h3>
+    ${reviewed.map((p) => `<div class="kv"><span>${esc(p.reference || '')} · ${esc((p.customer && p.customer.name) || '')}</span><b>${esc(p.statusLabel || p.status)} · ${esc(p.reviewedBy || '')}</b></div>`).join('') || emptyState('No reviewed payments yet')}
+    <div style="margin-top:12px"><a class="btn btn-ghost sm" href="#/payments/under_verification">${ico('bank')} Review pending transfers</a></div>
+  </div>`;
+
+  const verdict = (msg, ok) => {
+    const out = $('#fwVerdict');
+    out.innerHTML = `<div class="verdict ${ok ? 'ok' : 'bad'}">${ico(ok ? 'check' : 'alert')} <span>${esc(msg)}</span></div>`;
+    toast(msg, !ok);
+  };
+  const keyBody = () => {
+    const b = {};
+    const pub = $('#fwPublic').value.trim(), sec = $('#fwSecret').value.trim();
+    const enc = $('#fwEncrypt').value.trim(), wh = $('#fwWebhook').value.trim();
+    if (pub) b.publicKey = pub; if (sec) b.secretKey = sec;
+    if (enc) b.encryptionKey = enc; if (wh) b.webhookSecret = wh;
+    return b;
+  };
+  const cardSwitch = $('#fwCards');
+  cardSwitch.onclick = () => cardSwitch.classList.toggle('on');
+  $('#fwCopyHook').onclick = async () => {
+    try { await navigator.clipboard.writeText(cfg.webhookUrl); toast('Webhook URL copied.'); }
+    catch { prompt('Copy this webhook URL:', cfg.webhookUrl); }
+  };
+  $('#fwSaveAll').onclick = async () => {
+    const body = { ...keyBody(), mode: $('#fwConfigForm [name=mode]').value, cardPayments: cardSwitch.classList.contains('on') };
+    try { await api('/api/admin/payment-settings', { method: 'PUT', body }); verdict('Flutterwave settings saved successfully.', true); flutterwaveSettingsPage(); }
+    catch (e) { verdict(e.message, false); }
+  };
+  $('#fwConfigForm').onsubmit = async (e) => { e.preventDefault(); $('#fwSaveAll').click(); };
+  $('#fwUpdateKeys').onclick = async () => {
+    const body = keyBody();
+    if (!Object.keys(body).length) { verdict('Enter at least one API key before updating.', false); return; }
+    try { await api('/api/admin/payment-settings', { method: 'PUT', body }); verdict('Flutterwave API keys updated securely.', true); flutterwaveSettingsPage(); }
+    catch (e) { verdict(e.message, false); }
+  };
+  $('#fwTest').onclick = async () => {
+    const out = $('#fwTestOut'); out.innerHTML = '<div class="verdict">Testing Flutterwave connection on the server…</div>';
+    try {
+      const r = await api('/api/admin/payment-settings/test', { method: 'POST', body: {} });
+      const ok = r.status === 'connected';
+      out.innerHTML = `<div class="verdict ${ok ? 'ok' : 'bad'}">${ico(ok ? 'check' : 'alert')} <span>${esc(r.detail)}</span></div>`;
+      toast(ok ? 'Flutterwave connection successful.' : 'Flutterwave connection failed.', !ok);
+    } catch (e) { out.innerHTML = `<div class="verdict bad">${esc(e.message)}</div>`; toast(e.message, true); }
+  };
+  $('#fwEnable').onclick = async () => {
+    try { await api('/api/admin/payment-settings', { method: 'PUT', body: { provider: 'flutterwave', cardPayments: true } }); verdict('Flutterwave payments enabled.', true); flutterwaveSettingsPage(); }
+    catch (e) { verdict(e.message, false); }
+  };
+  $('#fwDisable').onclick = async () => {
+    try { await api('/api/admin/payment-settings', { method: 'PUT', body: { provider: 'none', cardPayments: false } }); verdict('Flutterwave payments disabled. Bank transfer remains available.', true); flutterwaveSettingsPage(); }
+    catch (e) { verdict(e.message, false); }
+  };
+}
+
+async function aiApiSettingsPage() {
+  if (state.user.role !== 'admin') { pg.innerHTML = `${pgHead('SYSTEM & SETTINGS', 'AI API Settings')}${emptyState('Restricted', 'Only full administrators can manage AI API keys.')}`; return; }
+  const creds = await api('/api/admin/ai/credentials');
+  const fields = [
+    ['gemini_api_key', 'Google Gemini API Key', 'Primary AI provider for vehicle analysis and customer replies'],
+    ['openai_api_key', 'OpenAI API Key', 'Alternative AI provider'],
+  ];
+  pg.innerHTML = `
+  ${pgHead('SYSTEM & SETTINGS', 'AI API Settings', 'API keys are stored on the server and never returned in plain text.', `<a class="btn btn-ghost" href="#/ai_service">${ico('bot')} AI Customer Service</a>`)}
+  <div class="panel"><form id="aiApiForm"><div class="fgrid">
+    ${fields.map(([k, label, hint]) => `<div class="full"><label>${label} ${creds[k] && creds[k].configured ? `<span style="color:var(--gold2)">· saved ${esc(creds[k].masked || '')} (${esc(creds[k].source || '')})</span>` : '<span style="color:var(--faint)">· not set</span>'}</label>
+      <input name="${k}" type="password" autocomplete="new-password" placeholder="${creds[k] && creds[k].configured ? 'Leave blank to keep the saved key' : 'Paste key'}"><p class="masked-hint">${hint}</p></div>`).join('')}
+  </div><div class="form-actions"><button class="btn btn-gold" type="submit">${ico('check')} Save AI API Settings</button>
+    <button class="btn btn-ghost" type="button" onclick="testIntegration('gemini')">${ico('plug')} Test Gemini</button>
+    <button class="btn btn-ghost" type="button" onclick="testIntegration('openai')">${ico('plug')} Test OpenAI</button></div></form>
+    <div id="intVerdict"></div></div>`;
+  $('#aiApiForm').onsubmit = async (e) => {
+    e.preventDefault(); const d = Object.fromEntries(new FormData(e.target));
+    for (const k of Object.keys(d)) if (!d[k].trim()) delete d[k];
+    if (!Object.keys(d).length) { toast('Enter at least one key to save.', true); return; }
+    try { const r = await api('/api/admin/ai/credentials', { method: 'PUT', body: d }); toast(`${r.updated} AI key(s) saved.`); aiApiSettingsPage(); }
+    catch (err) { toast(err.message, true); }
+  };
+}
+async function emailSettingsPage() {
+  if (state.user.role !== 'admin') { pg.innerHTML = `${pgHead('SYSTEM & SETTINGS', 'Email Service Settings')}${emptyState('Restricted', 'Only full administrators can manage email service keys.')}`; return; }
+  const creds = await api('/api/admin/ai/credentials');
+  const fields = [
+    ['resend_api_key', 'Resend API Key', 'Primary email delivery provider'],
+    ['brevo_api_key', 'Brevo API Key', 'Optional fallback email provider'],
+    ['resend_webhook_secret', 'Resend Webhook Signing Secret', 'Verifies inbound email webhooks'],
+  ];
+  pg.innerHTML = `
+  ${pgHead('SYSTEM & SETTINGS', 'Email Service Settings', 'Email credentials are encrypted on the server and shown masked only.', `<a class="btn btn-ghost" href="#/ai_service">${ico('mail')} AI Customer Service</a>`)}
+  <div class="panel"><form id="emailForm"><div class="fgrid">
+    ${fields.map(([k, label, hint]) => `<div class="full"><label>${label} ${creds[k] && creds[k].configured ? `<span style="color:var(--gold2)">· saved ${esc(creds[k].masked || '')}</span>` : '<span style="color:var(--faint)">· not set</span>'}</label>
+      <input name="${k}" type="password" autocomplete="new-password" placeholder="${creds[k] && creds[k].configured ? 'Leave blank to keep the saved key' : 'Paste key'}"><p class="masked-hint">${hint}</p></div>`).join('')}
+  </div><div class="form-actions"><button class="btn btn-gold" type="submit">${ico('check')} Save Email Service Settings</button>
+    <button class="btn btn-ghost" type="button" onclick="testIntegration('resend')">${ico('plug')} Test Email Connection</button></div></form>
+    <div id="intVerdict"></div></div>`;
+  $('#emailForm').onsubmit = async (e) => {
+    e.preventDefault(); const d = Object.fromEntries(new FormData(e.target));
+    for (const k of Object.keys(d)) if (!d[k].trim()) delete d[k];
+    if (!Object.keys(d).length) { toast('Enter at least one key to save.', true); return; }
+    try { const r = await api('/api/admin/ai/credentials', { method: 'PUT', body: d }); toast(`${r.updated} email key(s) saved.`); emailSettingsPage(); }
+    catch (err) { toast(err.message, true); }
+  };
+}
+async function supabaseSettingsPage() {
+  if (state.user.role !== 'admin') { pg.innerHTML = `${pgHead('SYSTEM & SETTINGS', 'Supabase Settings')}${emptyState('Restricted', 'Only full administrators can view integration settings.')}`; return; }
+  const ov = await api('/api/admin/integrations/overview').catch(() => ({ integrations: [] }));
+  const sb = (ov.integrations || []).find((i) => i.id === 'supabase') || { configured: false, status: 'disconnected', source: 'environment' };
+  pg.innerHTML = `
+  ${pgHead('SYSTEM & SETTINGS', 'Supabase Settings', 'Supabase provides the database, authentication and storage for this platform.')}
+  <div class="panel"><div class="kv"><span>Connection status</span><b><span class="status ${sb.configured ? 'published' : 'draft'}">${esc(sb.status)}</span></b></div>
+    <div class="kv"><span>Credentials location</span><b>${esc(sb.source)} (server environment)</b></div>
+    <div class="kv"><span>Key exposure</span><b>Never sent to the browser</b></div>
+    <div class="form-actions"><button class="btn btn-ghost" onclick="testIntegration('supabase')">${ico('plug')} Test Supabase Connection</button>
+      <a class="btn btn-ghost" href="#/system_health">${ico('health')} System Health</a></div>
+    <div id="intVerdict"></div>
+    <div class="note" style="margin-top:12px">Supabase credentials are configured at deployment time as server environment secrets, so they cannot be entered here. The connection test below verifies the live server configuration — no keys are shown.</div>
+  </div>`;
+}
+window.testIntegration = async (provider) => {
+  const out = $('#intVerdict');
+  if (out) out.innerHTML = '<div class="verdict">Testing connection on the server…</div>';
+  try {
+    const r = await api('/api/admin/integrations/test', { method: 'POST', body: { provider } });
+    const ok = r.status === 'connected';
+    const html = `<div class="verdict ${ok ? 'ok' : 'bad'}">${ico(ok ? 'check' : 'alert')} <span>${esc(r.detail || r.last_error || 'Connection failed.')}</span></div>`;
+    if (out) out.innerHTML = html; else toast(r.detail || r.last_error || 'Connection failed.', !ok);
+    toast(`${provider} connection: ${ok ? 'successful' : 'failed'}.`, !ok);
+  } catch (e) { if (out) out.innerHTML = `<div class="verdict bad">${esc(e.message)}</div>`; toast(e.message, true); }
+};
+
+/* ==========================================================================
+   AI VEHICLE VIDEO SCANNER — real reports from the laptop scanner
+   ========================================================================== */
+async function videoScannerPage() {
+  if (state.user.role !== 'admin') {
+    pg.innerHTML = `${pgHead('AUTOMATION & CONTENT', 'AI Vehicle Video Scanner')}<div class="panel">${emptyState('Restricted', 'Only full administrators can manage vehicle video scanning.')}</div>`;
+    return;
+  }
+  const data = await api('/api/admin/video-scan/overview').catch(() => ({ reports: [], stats: {} }));
+  const reports = data.reports || [], st = data.stats || {};
+  const total = Math.max(st.videosProcessed || 0, 1);
+  const pct = Math.round(((st.priceVerified || 0) / total) * 100);
+  const idText = (r) => {
+    const i = r.identified || {};
+    return `${i.make || 'Not verified'} ${i.model || ''} ${i.year || ''} ${i.trim || ''}`.trim() || 'Not identified';
+  };
+  const statusBadge = (r) => `<span class="status ${r.status === 'published' ? 'published' : r.status === 'approved' ? 'reserved' : r.status === 'rejected' ? 'sold' : 'draft'}">${esc(r.status || 'needs_review')}</span>`;
+  pg.innerHTML = `
+  ${pgHead('AUTOMATION & CONTENT', 'AI Vehicle Video Scanner',
+    'Every WhatsApp vehicle video is examined individually. Identification comes from the video; prices come only from recorded research.',
+    `<button class="btn btn-gold" id="scanAll">${ico('video')} Scan All Videos</button>${reloadBtn('videoScannerPage()')}`)}
+  <div class="stat-grid">
+    ${statCard('Vehicles identified (all)', st.vehiclesIdentified || 0, 'car')}
+    ${statCard('Fully identified (make + model)', st.fullyIdentified || 0, 'car')}
+    ${statCard('Need identification review', st.needsIdentification || 0, 'alert')}
+    ${statCard('Unique models', st.uniqueModels || 0, 'car')}
+    ${statCard('Duplicate videos or vehicles', st.duplicates || 0, 'layers')}
+    ${statCard('Videos requiring review', st.needsReview || 0, 'alert')}
+    ${statCard('Price research completed', st.priceVerified || 0, 'search')}
+    ${statCard('Google research sources', st.sources || 0, 'globe')}
+  </div>
+  <div class="panel"><h3>${ico('activity')} Scanning progress</h3>
+    <div class="kv"><span>Reports with verified prices</span><b>${st.priceVerified || 0} / ${st.videosProcessed || 0}</b></div>
+    <div class="progress-line" style="height:10px;margin-top:10px"><i style="width:${pct}%"></i></div>
+    <p class="muted" style="margin-top:10px"> scanning runs on the computer holding the original videos: <code>node scripts/vehicle-video-scanner.mjs --folder "C:\\Users\\HP\\Downloads" --limit 200</code>. Nothing is published automatically.</p>
+  </div>
+  ${reports.length ? reports.map((r) => `<div class="panel" data-report="${esc(r.hash)}">
+    <div class="card-head"><span class="card-ico">${ico('car')}</span><div><h3>${esc(idText(r))}</h3><p>${esc(r.sourceFile || r.hash)}</p></div>${statusBadge(r)}</div>
+    <div class="kv"><span>Confidence</span><b>${esc(r.confidence || 'Not verified')}</b></div>
+    <div class="kv"><span>Evidence from video</span><b style="max-width:65%">${esc(r.evidence || 'Not verified')}</b></div>
+    <div class="kv"><span>Unconfirmed details</span><b>${esc((r.notVerified || []).join(', ') || 'None recorded')}</b></div>
+    <div class="kv"><span>Price research</span><b>${r.priceResearch && r.priceResearch.status === 'verified' ? `${esc(r.priceResearch.currency)} ${Number(r.priceResearch.recommended || 0).toLocaleString()} · ${(r.priceResearch.sources || []).length} sources` : 'PRICE NOT VERIFIED'}</b></div>
+    ${r.duplicateOf ? `<div class="kv"><span>Duplicate</span><b>${esc(r.duplicateOf)}</b></div>` : ''}
+    ${r.error ? `<div class="verdict bad">${esc(r.error)}</div>` : ''}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+      <button class="btn btn-ghost sm" data-a="research" data-h="${esc(r.hash)}">${ico('search')} Vehicle Price Research</button>
+      <button class="btn btn-gold sm" data-a="fill" data-h="${esc(r.hash)}">${ico('edit')} Fill Listing Form</button>
+      <button class="btn btn-ghost sm" data-a="approve" data-h="${esc(r.hash)}">${ico('check')} Approve Vehicle Listing</button>
+      <button class="btn btn-gold sm" data-a="publish" data-h="${esc(r.hash)}">${ico('external')} Publish Approved Listing</button>
+    </div></div>`).join('') : emptyState('No scan reports yet', 'Run the scanner on the computer holding the original videos, then refresh this page.')}`;
+
+  $('#scanAll').onclick = async () => {
+    try {
+      const r = await api('/api/admin/video-scan/scan', { method: 'POST', body: {} });
+      toast(r.note || 'Scan started.');
+      if (!r.started) modal(`<h2>Scan from your computer</h2><p class="muted">${esc(r.error || 'Run the local scanner to read your video files.')}</p><pre style="background:var(--bg2);padding:12px;border-radius:8px;overflow:auto">node scripts/vehicle-video-scanner.mjs --folder "C:\\Users\\HP\\Downloads" --limit 200 --api</pre>`);
+    } catch (e) {
+      modal(`<h2>Scan from your computer</h2><p class="muted">${esc(e.message)}</p><pre style="background:var(--bg2);padding:12px;border-radius:8px;overflow:auto">node scripts/vehicle-video-scanner.mjs --folder "C:\\Users\\HP\\Downloads" --limit 200 --api</pre>`);
+    }
+  };
+  $$('#pg [data-report] [data-a]').forEach((b) => b.onclick = async () => {
+    const hash = b.dataset.h, r = reports.find((x) => x.hash === hash);
+    if (b.dataset.a === 'fill') {
+      location.hash = `#/vehicles/new?scan=${encodeURIComponent(hash)}`;
+      return;
+    }
+    if (b.dataset.a === 'approve') {
+      if (!confirm(`Approve the listing for ${idText(r)}? It will still need researched price and sources before publishing.`)) return;
+      try { await api(`/api/admin/video-scan/report/${encodeURIComponent(hash)}`, { method: 'PUT', body: { status: 'approved' } }); toast('Vehicle listing approved.'); videoScannerPage(); }
+      catch (e) { toast(e.message, true); }
+    }
+    if (b.dataset.a === 'publish') {
+      if (!confirm(`Publish ${idText(r)} as a draft listing using the original video?`)) return;
+      try { const out = await api(`/api/admin/video-scan/publish/${encodeURIComponent(hash)}`, { method: 'POST', body: {} }); toast(`Listing #${out.id} created as a draft — review before going live.`); videoScannerPage(); }
+      catch (e) { toast(e.message, true); }
+    }
+    if (b.dataset.a === 'research') {
+      const pr = r.priceResearch || {};
+      modal(`<h2>Vehicle Price Research — ${esc(idText(r))}</h2>
+        <div class="note">Enter only prices you have actually researched. Include the links you used. If you have no reliable evidence, keep <b>PRICE NOT VERIFIED</b>.</div>
+        <form id="researchForm"><div class="fgrid">
+          <div class="full"><label>Research status</label><select name="status"><option value="PRICE NOT VERIFIED" ${pr.status !== 'verified' ? 'selected' : ''}>PRICE NOT VERIFIED</option><option value="verified" ${pr.status === 'verified' ? 'selected' : ''}>Verified with sources</option></select></div>
+          <div><label>Low estimate</label><input name="low" type="number" min="0" value="${Number((pr.range || [])[0]) || ''}"></div>
+          <div><label>High estimate</label><input name="high" type="number" min="0" value="${Number((pr.range || [])[1]) || ''}"></div>
+          <div><label>Recommended listing price</label><input name="recommended" type="number" min="0" value="${Number(pr.recommended) || ''}"></div>
+          <div><label>Currency</label><input name="currency" value="${esc(pr.currency || 'USD')}"></div>
+          <div class="full"><label>Google research sources (one URL per line)</label><textarea name="sources" rows="4" placeholder="https://…">${esc((pr.sources || []).map((s) => typeof s === 'string' ? s : s.url).filter(Boolean).join('\n'))}</textarea></div>
+          <div class="full"><label>Method / comparables considered</label><textarea name="method" rows="2">${esc(pr.method || '')}</textarea></div>
+        </div>
+        <div class="form-actions"><button class="btn btn-gold" type="submit">${ico('check')} Save price research</button><button class="btn btn-ghost" type="button" onclick="closeModal()">Cancel</button></div></form>`);
+      $('#researchForm').onsubmit = async (e) => {
+        e.preventDefault(); const fd = Object.fromEntries(new FormData(e.target));
+        const sources = String(fd.sources || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean).map((url) => ({ title: url, url }));
+        try {
+          await api(`/api/admin/video-scan/report/${encodeURIComponent(hash)}`, { method: 'PUT', body: {
+            priceResearch: { status: fd.status, range: [Number(fd.low) || 0, Number(fd.high) || 0], recommended: Number(fd.recommended) || 0, currency: fd.currency || 'USD', sources, method: fd.method, researchedAt: new Date().toISOString() },
+          } });
+          closeModal(); toast('Price research saved.'); videoScannerPage();
+        } catch (err) { toast(err.message, true); }
+      };
+    }
+  });
+}
+
+/* ==========================================================================
+   ADD MOTOR — video-first upload, AI listing draft and human approval
+   ========================================================================== */
+/* Sample frames evenly across the whole video on the client. Gemini accepts
+ * images reliably; Workers cannot run ffmpeg. The original video is still
+ * uploaded and stored — these frames are only for AI analysis. */
+async function extractVideoFrames(file, count = 6) {
+  const url = URL.createObjectURL(file);
+  const video = document.createElement('video');
+  video.preload = 'auto'; video.muted = true; video.playsInline = true; video.src = url;
+  const frames = [];
+  try {
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('Video could not be decoded for scanning.')), 20000);
+      video.onloadedmetadata = () => { clearTimeout(timer); resolve(); };
+      video.onerror = () => { clearTimeout(timer); reject(new Error('Video could not be opened for scanning.')); };
+    });
+    const duration = Number(video.duration || 0);
+    if (!duration || !Number.isFinite(duration)) throw new Error('Video has no readable duration.');
+    for (let i = 0; i < count; i++) {
+      const t = Math.min(Math.max(duration * ((i + 0.5) / count), 0.1), Math.max(duration - 0.1, 0.1));
+      await new Promise((resolve) => {
+        let done = false;
+        const finish = () => { if (!done) { done = true; resolve(); } };
+        video.onseeked = finish;
+        setTimeout(finish, 1500);
+        try { video.currentTime = t; } catch { finish(); }
+      });
+      const canvas = document.createElement('canvas');
+      const scale = Math.min(1, 640 / (video.videoWidth || 640));
+      canvas.width = Math.max(1, Math.round((video.videoWidth || 640) * scale));
+      canvas.height = Math.max(1, Math.round((video.videoHeight || 360) * scale));
+      canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+      const data = canvas.toDataURL('image/jpeg', 0.7).split(',')[1];
+      if (data) frames.push({ name: `frame-${i + 1}.jpg`, mimeType: 'image/jpeg', dataBase64: data });
+    }
+  } finally { URL.revokeObjectURL(url); }
+  if (!frames.length) throw new Error('No frames could be extracted from the video.');
+  return frames;
+}
+const readAsBase64 = (file) => new Promise((resolve, reject) => {
+  const r = new FileReader();
+  r.onload = () => resolve(String(r.result || '').split(',')[1] || '');
+  r.onerror = () => reject(new Error(`Could not read ${file.name}`));
+  r.readAsDataURL(file);
+});
+const humanSize = (n) => n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.round(n / 1024)} KB`;
+
+async function addMotorPage() {
+  pg.innerHTML = `
+  ${pgHead('VEHICLE MANAGEMENT', 'Add Motor — video & AI scan',
+    'Upload the original car video. The AI analyses the whole video, reads any documents you add, and prepares a listing for your review. Nothing is published automatically.',
+    `<a class="btn btn-ghost" href="#/add_motor_review">${ico('list')} Review drafts</a>`)}
+  <div class="callout">${ico('video')}<div><b>Videos first — no generated pictures</b>
+    <p>The original video you upload is saved and displayed on the vehicle page. We never create or substitute photographs. Maximum video size: 90 MB. Documents: JPG, PNG, WebP or PDF, 8 MB each.</p></div></div>
+  <div class="grid-2">
+    <div class="panel"><h3>${ico('upload')} 1. Choose the car video</h3>
+      <div class="dropzone" id="amDrop">${ico('video')}
+        <b>Drop a vehicle video here</b><div class="muted">or click to browse your phone / laptop</div></div>
+      <input type="file" id="amVideo" accept="video/mp4,video/webm,video/x-m4v,video/quicktime,video/*" hidden>
+      <div id="amVideoInfo"></div>
+    </div>
+    <div class="panel"><h3>${ico('folder')} 2. Documents (optional)</h3>
+      <p class="muted">Registration document, service book, invoice or anything with a readable VIN / engine number.</p>
+      <button class="btn btn-ghost" id="amPickDocs">${ico('plus')} Add documents</button>
+      <input type="file" id="amDocs" accept="image/*,application/pdf" multiple hidden>
+      <div id="amDocsInfo"></div>
+    </div>
+  </div>
+  <div class="panel"><h3>${ico('bot')} 3. Scan & prepare listing</h3>
+    <button class="btn btn-gold" id="amScan" disabled>${ico('bot')} Upload & run AI scan</button>
+    <div class="progress" style="margin-top:14px"><i id="amBar"></i></div>
+    <p class="muted" id="amStatus" style="margin-top:8px">Select a video to begin.</p>
+    <div id="amVerdict"></div>
+  </div>`;
+
+  let videoFile = null, docFiles = [];
+  const drop = $('#amDrop'), vi = $('#amVideo'), di = $('#amDocs');
+  drop.onclick = () => vi.click();
+  drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('drag'); };
+  drop.ondragleave = () => drop.classList.remove('drag');
+  drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('drag'); if (e.dataTransfer.files[0]) { videoFile = e.dataTransfer.files[0]; renderFiles(); } };
+  vi.onchange = () => { if (vi.files[0]) { videoFile = vi.files[0]; renderFiles(); } };
+  $('#amPickDocs').onclick = () => di.click();
+  di.onchange = () => { docFiles = [...di.files]; renderFiles(); };
+  const renderFiles = () => {
+    $('#amVideoInfo').innerHTML = videoFile ? `<div class="kv"><span>Video</span><b>${esc(videoFile.name)} · ${humanSize(videoFile.size)}</b></div>` : '';
+    $('#amDocsInfo').innerHTML = docFiles.length ? docFiles.map((f) => `<div class="kv"><span>Document</span><b>${esc(f.name)} · ${humanSize(f.size)}</b></div>`).join('') : '<p class="muted">No documents selected.</p>';
+    $('#amScan').disabled = !videoFile;
+  };
+  $('#amScan').onclick = async () => {
+    if (!videoFile) return;
+    const btn = $('#amScan'), status = $('#amStatus'), out = $('#amVerdict');
+    btn.disabled = true; status.textContent = 'Reading video…'; out.innerHTML = '';
+    try {
+      const video = { name: videoFile.name, mimeType: videoFile.type || 'video/mp4', dataBase64: await readAsBase64(videoFile) };
+      const documents = [];
+      for (const f of docFiles) documents.push({ name: f.name, mimeType: f.type || 'application/pdf', dataBase64: await readAsBase64(f) });
+      status.textContent = 'Sampling frames across the whole video…';
+      const frames = await extractVideoFrames(videoFile, 6);
+      status.textContent = 'Uploading and scanning — this may take a few minutes…';
+      const r = await uploadJson('/api/admin/add-motor/scan', { video, frames, documents }, (pct) => {
+        $('#amBar').style.width = pct + '%'; status.textContent = `Uploading… ${pct}%`;
+      });
+      out.innerHTML = `<div class="verdict ok">${ico('check')} <span>Scan complete. Vehicle <b>#${r.vehicleId}</b> created as a draft. Review every field before publishing.</span></div>`;
+      toast('AI scan complete — open the review screen.');
+      location.hash = `#/add_motor_review?id=${encodeURIComponent(r.draft.id)}`;
+    } catch (e) {
+      out.innerHTML = `<div class="verdict bad">${ico('alert')} <span>${esc(e.message)}</span></div>`;
+      toast(e.message, true);
+      status.textContent = 'Scan failed. See message above.';
+    } finally { btn.disabled = false; $('#amBar').style.width = '0%'; }
+  };
+}
+
+async function addMotorReviewPage() {
+  const id = new URLSearchParams((location.hash.split('?')[1] || '')).get('id') || '';
+  const data = await api('/api/admin/add-motor/drafts').catch(() => []);
+  const drafts = Array.isArray(data) ? data : [];
+  if (!id) {
+    pg.innerHTML = `${pgHead('VEHICLE MANAGEMENT', 'Add Motor — review drafts', 'Select a scanned listing to review.', `<a class="btn btn-gold" href="#/add_motor">${ico('video')} Upload another video</a>`)}
+      ${drafts.length ? drafts.map((d) => `<div class="panel"><div class="card-head"><span class="card-ico">${ico('car')}</span>
+        <div><h3>${esc(d.listing?.brand || 'Unknown')} ${esc(d.listing?.model || '')} ${esc(d.listing?.year || '')}</h3><p>${esc(d.sourceFile || '')}</p></div>
+        <span class="status ${d.status === 'published' ? 'published' : d.status === 'approved' ? 'reserved' : 'draft'}">${esc(d.status)}</span></div>
+        <a class="btn btn-ghost sm" href="#/add_motor_review?id=${encodeURIComponent(d.id)}">${ico('edit')} Review</a></div>`).join('') : emptyState('No scans yet', 'Upload a car video first.')}`;
+    return;
+  }
+  const d = drafts.find((x) => x.id === id);
+  if (!d) { pg.innerHTML = `${pgHead('VEHICLE MANAGEMENT', 'Draft not found')}<div class="panel">${emptyState('Draft not found', 'It may have been removed.')}</div>`; return; }
+  const l = d.listing || {}, pr = d.priceResearch || {};
+  const fld = (label, key) => `<div><label>${label}</label><input name="${key}" value="${esc(l[key] == null ? '' : l[key])}"></div>`;
+  const lines = (arr) => (Array.isArray(arr) ? arr : []).join('\n');
+  const sources = (pr.sources || []).map((s) => `<div class="kv"><span>${esc(s.title || 'Source')}</span><a href="${esc(s.url || '#')}" target="_blank" rel="noopener">${esc(String(s.url || '').slice(0, 80))}</a></div>`).join('');
+
+  pg.innerHTML = `
+  ${pgHead('VEHICLE MANAGEMENT', 'Review AI listing', `Draft ${id.slice(0, 8)} · ${esc(d.sourceFile || '')} · status: ${esc(d.status)}`,
+    `<a class="btn btn-ghost" href="#/add_motor_review">${ico('list')} All drafts</a><a class="btn btn-ghost" href="#/add_motor">${ico('video')} New scan</a>`)}
+  <div class="callout">${ico('shield')}<div><b>Review before publishing</b>
+    <p>Fields marked <b>Not Verified</b> were not proven by the video or documents. Edit them only from your own inspection. The price stays on request until you add source-backed research.</p></div></div>
+  <div class="grid-2">
+    <div>
+      <div class="panel"><h3>${ico('video')} Original video</h3>
+        ${d.videoUrl ? `<video controls style="width:100%;max-height:320px;background:#000;border-radius:10px" src="${esc(d.videoUrl)}"></video>` : '<div class="empty">No video attached.</div>'}
+        <p class="muted" style="margin-top:8px">${esc(d.sourceFile || '')}</p>
+      </div>
+      <form id="amForm"><div class="panel"><h3>${ico('edit')} Vehicle details</h3><div class="fgrid">
+        ${fld('Brand', 'brand')}${fld('Model', 'model')}${fld('Year (Not Verified if unknown)', 'year')}${fld('Registration year', 'registrationYear')}
+        ${fld('Trim', 'trim')}${fld('Body type', 'bodyType')}${fld('Engine capacity', 'engineCapacity')}${fld('Engine type', 'engineType')}
+        ${fld('Transmission', 'transmission')}${fld('Fuel type', 'fuelType')}${fld('Mileage', 'mileage')}${fld('Condition', 'condition')}
+        ${fld('Exterior colour', 'exteriorColor')}${fld('Interior colour', 'interiorColor')}${fld('VIN / chassis', 'vin')}${fld('Engine number', 'engineNumber')}
+        <div class="full"><label>Full description</label><textarea name="description" rows="6">${esc(d.description || '')}</textarea></div>
+        <div class="full"><label>Features (one per line)</label><textarea name="features" rows="3">${esc(lines(l.features))}</textarea></div>
+      </div></div></form>
+    </div>
+    <div>
+      <div class="panel"><h3>${ico('search')} Identification evidence</h3>
+        <div class="kv"><span>Confidence</span><b>${esc(l.confidence || 'Not verified')}</b></div>
+        <div class="kv"><span>Not verified fields</span><b>${esc((l.unverified || []).join(', ') || 'None')}</b></div>
+        <div class="kv"><span>Documents scanned</span><b>${(d.documentUrls || []).length}</b></div>
+        <p class="muted" style="margin-top:10px">${esc(l.evidence || 'No evidence recorded.')}</p>
+        ${(l.visibleDamage || []).length ? `<div class="verdict bad">Visible damage: ${esc(l.visibleDamage.join('; '))}</div>` : ''}
+        ${(l.documentFindings || []).length ? `<div class="verdict ok">Documents: ${esc(l.documentFindings.join('; '))}</div>` : ''}
+      </div>
+      <div class="panel"><h3>${ico('trend')} Market valuation</h3>
+        <div class="kv"><span>Status</span><b>${pr.status === 'verified' ? 'Verified with sources' : 'PRICE NOT VERIFIED'}</b></div>
+        <div class="kv"><span>Range</span><b>${(pr.range || []).length ? `${pr.currency || 'USD'} ${Number(pr.range[0]).toLocaleString()} – ${Number(pr.range[1]).toLocaleString()}` : '—'}</b></div>
+        <div class="kv"><span>Recommended</span><b>${Number(pr.recommended || 0) > 0 ? `${pr.currency || 'USD'} ${Number(pr.recommended).toLocaleString()}` : '—'}</b></div>
+        <div class="kv"><span>Market / location</span><b>${esc(pr.location || '—')}</b></div>
+        <div class="kv"><span>Researched</span><b>${esc(pr.researchedAt ? String(pr.researchedAt).slice(0, 19).replace('T', ' ') : '—')}</b></div>
+        <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-ghost sm" id="amResearch">${ico('globe')} Research market value</button>
+          <button class="btn btn-ghost sm" id="amManualPrice">${ico('edit')} Add research manually</button>
+        </div>
+        <div id="amResearchOut"></div>
+        ${sources ? `<div style="margin-top:12px"><h4>Sources</h4>${sources}</div>` : ''}
+        <p class="muted" style="margin-top:10px">${esc(pr.method || '')}</p>
+      </div>
+    </div>
+  </div>
+  <div class="panel"><h3>${ico('check')} Approve & publish</h3>
+    <div class="form-actions">
+      <button class="btn btn-ghost" id="amSave">${ico('check')} Save review</button>
+      <button class="btn btn-ghost" id="amApprove">${ico('shield')} Approve listing</button>
+      <button class="btn btn-gold" id="amPublish">${ico('external')} Publish approved listing</button>
+    </div>
+    <div id="amActionOut"></div>
+  </div>`;
+
+  const collect = () => {
+    const fd = Object.fromEntries(new FormData($('#amForm')));
+    const listing = { ...l };
+    for (const k of ['brand', 'model', 'year', 'registrationYear', 'trim', 'bodyType', 'engineCapacity', 'engineType', 'transmission', 'fuelType', 'mileage', 'condition', 'exteriorColor', 'interiorColor', 'vin', 'engineNumber']) listing[k] = fd[k] || 'Not Verified';
+    listing.features = String(fd.features || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+    return { listing, description: fd.description || '' };
+  };
+  const action = async (body, endpoint = `/api/admin/add-motor/draft/${encodeURIComponent(id)}`, method = 'PUT') => {
+    const out = $('#amActionOut'); out.innerHTML = '<div class="verdict">Saving…</div>';
+    try {
+      const r = await api(endpoint, { method, body });
+      out.innerHTML = `<div class="verdict ok">${ico('check')} <span>${esc(r.ok ? 'Done.' : '')}</span></div>`;
+      toast('Saved.');
+      setTimeout(() => addMotorReviewPage(id), 500);
+    } catch (e) { out.innerHTML = `<div class="verdict bad">${esc(e.message)}</div>`; toast(e.message, true); }
+  };
+  $('#amSave').onclick = () => action({ ...collect(), status: 'reviewed' });
+  $('#amApprove').onclick = () => {
+    if (!confirm('Approve this listing? It will not be published until you press Publish.')) return;
+    action({ ...collect(), status: 'approved' });
+  };
+  $('#amPublish').onclick = async () => {
+    if (!confirm('Publish this approved listing to the website?')) return;
+    const out = $('#amActionOut'); out.innerHTML = '<div class="verdict">Publishing…</div>';
+    try {
+      const r = await api(`/api/admin/add-motor/publish/${encodeURIComponent(id)}`, { method: 'POST', body: {} });
+      out.innerHTML = `<div class="verdict ok">${ico('check')} Published vehicle #${r.vehicleId}.</div>`;
+      toast('Listing published.'); setTimeout(() => addMotorReviewPage(id), 600);
+    } catch (e) { out.innerHTML = `<div class="verdict bad">${esc(e.message)}</div>`; toast(e.message, true); }
+  };
+  $('#amResearch').onclick = async () => {
+    const out = $('#amResearchOut'); out.innerHTML = '<div class="verdict">Researching market value…</div>';
+    try {
+      const r = await api(`/api/admin/add-motor/research/${encodeURIComponent(id)}`, { method: 'POST', body: {} });
+      out.innerHTML = `<div class="verdict ${r.priceResearch.status === 'verified' ? 'ok' : 'bad'}">${esc(r.priceResearch.status === 'verified' ? `Verified: ${r.priceResearch.currency} ${Number(r.priceResearch.recommended).toLocaleString()} from ${r.priceResearch.sources.length} sources.` : 'PRICE NOT VERIFIED — ' + r.priceResearch.method)}</div>`;
+      setTimeout(() => addMotorReviewPage(id), 700);
+    } catch (e) { out.innerHTML = `<div class="verdict bad">${esc(e.message)}</div>`; }
+  };
+  $('#amManualPrice').onclick = () => {
+    modal(`<h2>Add market research</h2><div class="note">Enter only prices you have actually researched with links. Leave status as PRICE NOT VERIFIED if you have no reliable evidence.</div>
+      <form id="amPriceForm"><div class="fgrid">
+        <div class="full"><label>Status</label><select name="status"><option value="PRICE NOT VERIFIED">PRICE NOT VERIFIED</option><option value="verified" ${pr.status === 'verified' ? 'selected' : ''}>Verified with sources</option></select></div>
+        <div><label>Low estimate</label><input name="low" type="number" min="0" value="${Number((pr.range || [])[0]) || ''}"></div>
+        <div><label>High estimate</label><input name="high" type="number" min="0" value="${Number((pr.range || [])[1]) || ''}"></div>
+        <div><label>Recommended price</label><input name="recommended" type="number" min="0" value="${Number(pr.recommended) || ''}"></div>
+        <div><label>Currency</label><input name="currency" value="${esc(pr.currency || 'USD')}"></div>
+        <div><label>Market / location</label><input name="location" value="${esc(pr.location || '')}"></div>
+        <div class="full"><label>Sources (one URL per line)</label><textarea name="sources" rows="4">${esc((pr.sources || []).map((s) => s.url).join('\n'))}</textarea></div>
+        <div class="full"><label>Method / comparables</label><textarea name="method" rows="2">${esc(pr.method || '')}</textarea></div>
+      </div><div class="form-actions"><button class="btn btn-gold" type="submit">${ico('check')} Save research</button><button class="btn btn-ghost" type="button" onclick="closeModal()">Cancel</button></div></form>`);
+    $('#amPriceForm').onsubmit = async (e) => {
+      e.preventDefault(); const fd = Object.fromEntries(new FormData(e.target));
+      const sources = String(fd.sources || '').split(/\r?\n/).map((u) => u.trim()).filter(Boolean).map((url) => ({ title: url, url }));
+      try {
+        await api(`/api/admin/add-motor/draft/${encodeURIComponent(id)}`, { method: 'PUT', body: { priceResearch: { status: fd.status, range: [Number(fd.low) || 0, Number(fd.high) || 0], recommended: Number(fd.recommended) || 0, currency: fd.currency || 'USD', location: fd.location, sources, method: fd.method, researchedAt: new Date().toISOString() } } });
+        closeModal(); toast('Research saved.'); addMotorReviewPage(id);
+      } catch (err) { toast(err.message, true); }
+    };
+  };
+}
+
+/* ==========================================================================
+   AI VEHICLE VERIFICATION — full digital vehicle files, evidence and approval
+   ========================================================================== */
+async function aiVerificationPage() {
+  const drafts = await api('/api/admin/add-motor/drafts').catch(() => []);
+  const id = new URLSearchParams((location.hash.split('?')[1] || '')).get('id') || '';
+  if (!id) {
+    pg.innerHTML = `${pgHead('SYSTEM & SETTINGS', 'AI Vehicle Verification', 'Every AI-generated vehicle file, its evidence and approval status.', `<a class="btn btn-gold" href="#/add_motor">${ico('video')} Scan a new video</a>`)}
+      ${drafts.length ? drafts.map((d) => {
+        const l = d.listing || {}, f = d.specFile || {};
+        return `<div class="panel"><div class="card-head"><span class="card-ico">${ico('car')}</span>
+          <div><h3>${esc(l.brand || 'Unknown')} ${esc(l.model || '')} ${esc(l.trim || '')}</h3><p>${esc(d.sourceFile || '')}</p></div>
+          <span class="status ${d.status === 'approved' ? 'reserved' : d.status === 'published' ? 'published' : 'draft'}">${esc(d.status)}</span></div>
+          <div class="kv"><span>Confidence</span><b>${esc(l.confidence || 'Not verified')}</b></div>
+          <div class="kv"><span>Research</span><b>${esc(f.researchStatus || 'NOT RESEARCHED')}</b></div>
+          <div class="kv"><span>Missing critical info</span><b>${esc((l.missingInformation || []).join(', ') || 'None recorded')}</b></div>
+          <a class="btn btn-ghost sm" href="#/ai_verification?id=${encodeURIComponent(d.id)}">${ico('eye')} Open file</a></div>`;
+      }).join('') : emptyState('No AI vehicle files yet', 'Upload a car video through Add Motor to generate one.')}`;
+    return;
+  }
+  const d = drafts.find((x) => x.id === id);
+  if (!d) { pg.innerHTML = `${pgHead('SYSTEM & SETTINGS', 'Vehicle file not found')}<div class="panel">${emptyState('File not found')}</div>`; return; }
+  const l = d.listing || {}, f = d.specFile || {};
+  const rows = (obj) => Object.entries(obj || {}).filter(([, v]) => v != null && v !== '' && !Array.isArray(v) && typeof v !== 'object').map(([k, v]) => `<div class="kv"><span>${esc(k.replace(/([A-Z])/g, ' $1'))}</span><b>${esc(v)}</b></div>`).join('');
+  const list = (arr) => (Array.isArray(arr) && arr.length ? arr.map((x) => `<div class="kv"><span></span><b>${esc(x)}</b></div>`).join('') : '');
+  pg.innerHTML = `
+  ${pgHead('SYSTEM & SETTINGS', 'AI vehicle file', `${esc(d.sourceFile || '')} · status ${esc(d.status)}`,
+    `<a class="btn btn-ghost" href="#/ai_verification">${ico('list')} All files</a><a class="btn btn-ghost" href="#/add_motor_review?id=${encodeURIComponent(d.id)}">${ico('edit')} Edit listing</a>`)}
+  <div class="grid-2">
+    <div class="panel"><h3>${ico('bot')} AI identification</h3>${rows(l)}
+      <h4 style="margin-top:16px">Evidence map</h4>${rows(l.evidenceMap)}
+      <h4 style="margin-top:16px">Visual coverage</h4>${rows(l.visualCoverage)}
+    </div>
+    <div>
+      <div class="panel"><h3>${ico('shield')} Verification control</h3>
+        <div class="kv"><span>Confidence</span><b>${esc(l.confidence || 'Not verified')}</b></div>
+        <div class="kv"><span>VIN</span><b>${esc(l.vin || 'Not supplied')}</b></div>
+        <div class="kv"><span>Documents</span><b>${(d.documentUrls || []).length}</b></div>
+        <div class="kv"><span>Research status</span><b>${esc(f.researchStatus || 'NOT RESEARCHED')}</b></div>
+        <div class="kv"><span>Research sources</span><b>${(f.researchSources || []).length}</b></div>
+        <div class="kv"><span>Approval</span><b>${esc(f.approvalStatus || d.status)}</b></div>
+        <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-ghost sm" id="avApprove">${ico('check')} Approve file</button>
+          <button class="btn btn-gold sm" id="avResearch">${ico('globe')} Research specifications</button>
+        </div><div id="avOut"></div>
+      </div>
+      <div class="panel"><h3>${ico('alert')} Missing information</h3>${list(l.missingInformation) || '<p class="muted">No critical fields recorded.</p>'}
+        <h4 style="margin-top:14px">Research needed</h4>${list(l.researchNeeded) || '<p class="muted">None recorded.</p>'}</div>
+      <div class="panel"><h3>${ico('link')} Research sources</h3>${(f.researchSources || []).map((s) => `<div class="kv"><span>${esc(s.title || 'Source')}</span><a href="${esc(s.url || '#')}" target="_blank" rel="noopener">Open</a></div>`).join('') || '<p class="muted">No sources recorded yet.</p>'}</div>
+    </div>
+  </div>
+  <div class="panel"><h3>${ico('list')} Features & evidence</h3>
+    <div class="fgrid"><div><h4>Exterior</h4>${list(l.exteriorFeatures)}</div><div><h4>Interior</h4>${list(l.interiorFeatures)}</div>
+    <div><h4>Technology</h4>${list(l.technologyFeatures)}</div><div><h4>Safety</h4>${list(l.safetyFeatures)}</div></div>
+    <p class="muted" style="margin-top:12px">${esc(l.evidence || '')}</p>
+  </div>`;
+  const out = $('#avOut');
+  $('#avApprove').onclick = async () => {
+    if (!confirm('Approve this AI vehicle file? Publishing still requires a source-backed price.')) return;
+    try { await api(`/api/admin/add-motor/draft/${encodeURIComponent(id)}`, { method: 'PUT', body: { status: 'approved' } }); toast('File approved.'); aiVerificationPage(id); }
+    catch (e) { toast(e.message, true); }
+  };
+  $('#avResearch').onclick = async () => {
+    out.innerHTML = '<div class="verdict">Researching specifications…</div>';
+    try {
+      const r = await api(`/api/admin/add-motor/research/${encodeURIComponent(id)}`, { method: 'POST', body: {} });
+      out.innerHTML = `<div class="verdict ${r.priceResearch.status === 'verified' ? 'ok' : 'bad'}">${esc(r.priceResearch.status === 'verified' ? 'Research saved with sources.' : 'Research unavailable: ' + r.priceResearch.method)}</div>`;
+      setTimeout(() => aiVerificationPage(id), 700);
+    } catch (e) { out.innerHTML = `<div class="verdict bad">${esc(e.message)}</div>`; }
+  };
+}
+
 /* ---------------- boot ---------------- */
 async function boot() {
   try {
     const me = await api('/api/auth/me');
     if (!me.user || !['admin', 'manager', 'viewer'].includes(me.user.role)) return showLogin(me.user ? 'This is a customer account — staff access required.' : null);
     state.user = me.user;
-    $('#whoami').innerHTML = `<b>${esc(state.user.name)}</b>${esc(state.user.email)}<br><span style="color:var(--gold2)">${esc(state.user.role)}</span>`;
+    $('#whoami').innerHTML = `<b>${esc(state.user.name || '')}</b>${esc(state.user.email || '')}<br><span>${esc(state.user.role || '')}</span>`;
+    renderNav();
+    updateNotifBadge();
     location.hash || (location.hash = '#/dashboard');
     renderRoute();
   } catch (e) { showLogin(); }
