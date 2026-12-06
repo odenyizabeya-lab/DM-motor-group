@@ -9,7 +9,8 @@
     "serve": "node server.js",
     "details": "node scripts/generate-details.mjs",
     "test:sql": "node scripts/test-migrations-pg.mjs",
-    "audit:platform": "node scripts/audit-platform.mjs"
+    "audit:platform": "node scripts/audit-platform.mjs",
+    "verify:collection": "node scripts/verify-collection.mjs"
   },
   "engines": {
     "node": ">=22.5.0"

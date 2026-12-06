@@ -123,7 +123,7 @@ function updatedFields(b, currentVehicle) {
 route('GET', '/api/meta', async ({ env }) => {
   const [brands, models, locs, price] = await Promise.all([
     L.rest.rpc(env, 'distinct_brands'),
-    L.rest.get(env, 'vehicles', { select: 'brand,model', status: 'eq.published', order: 'brand.asc,model.asc' }),
+    L.rest.get(env, 'vehicles', { select: 'brand,model', order: 'brand.asc,model.asc' }),
     L.rest.rpc(env, 'distinct_locations'),
     L.rest.rpc(env, 'public_price_range'),
   ]);
@@ -147,13 +147,11 @@ route('GET', '/api/meta', async ({ env }) => {
 route('GET', '/api/home', async ({ env }) => {
   const [banners, featured, latest, videos, testimonials, settings, stats] = await Promise.all([
     L.rest.get(env, 'banners', { select: '*', active: 'eq.true', order: 'position.asc,id.asc' }),
-    L.rest.get(env, 'vehicles', { select: '*', status: 'eq.published', is_featured: 'eq.true', order: 'updated_at.desc', limit: '8' }),
-    L.rest.get(env, 'vehicles', { select: '*', status: 'eq.published', order: 'created_at.desc', limit: '12' }),
+    L.rest.get(env, 'vehicles', { select: '*', is_featured: 'eq.true', order: 'updated_at.desc', limit: '8' }),
+    L.rest.get(env, 'vehicles', { select: '*', order: 'created_at.desc', limit: '12' }),
     L.rest.get(env, 'media', {
-      /* !inner keeps the status filter in the database; a LEFT join here would
-       * spend the 8-row limit on draft vehicles and leave the homepage empty. */
-      select: 'id,type,url,thumb_url,caption,category,vehicle_id,vehicles!media_vehicle_id_fkey!inner(slug,brand,model,year)',
-      type: 'eq.video', 'vehicles.status': 'in.(published,reserved)', order: 'id.desc', limit: '8',
+      select: 'id,type,url,thumb_url,caption,category,vehicle_id,vehicles!media_vehicle_id_fkey(slug,brand,model,year)',
+      type: 'eq.video', order: 'id.desc', limit: '8',
     }),
     L.rest.get(env, 'testimonials', { select: '*', status: 'eq.approved', order: 'id.desc', limit: '9' }),
     L.rest.get(env, 'settings', { select: '*' }),
@@ -166,7 +164,7 @@ route('GET', '/api/home', async ({ env }) => {
 
   const cats = ['luxury', 'suv', 'sedan', 'sports', 'electric', 'truck', 'family'];
   const catLists = await Promise.all(cats.map((c) =>
-    L.rest.get(env, 'vehicles', { select: '*', status: 'eq.published', category: `eq.${c}`, order: 'updated_at.desc', limit: '6' }).catch(() => [])));
+    L.rest.get(env, 'vehicles', { select: '*', category: `eq.${c}`, order: 'updated_at.desc', limit: '6' }).catch(() => [])));
   const cmd = await L.mediaFor(env, [...new Set(catLists.flat().map((v) => v.id))]);
 
   return L.json({
@@ -719,13 +717,10 @@ route('GET', '/api/vehicles', async ({ env, request, q }) => {
   const staffList = !!(u && ['admin', 'manager', 'viewer'].includes(u.role) && q('scope') === 'admin');
 
   const filters = {};
-  /* scope=collection is the intentional "show every car we hold" view used by
-   * the public showroom. It includes drafts and sold cars so customers can
-   * browse the entire collection; the default remains available stock only. */
-  const wholeCollection = q('scope') === 'collection' || q('status') === 'all';
-  if (staffList) {
-    if (q('status') && !wholeCollection) filters.status = `eq.${imp(q('status'))}`;
-  } else if (!wholeCollection) filters.status = 'in.(published,reserved)';
+  /* No default status filter: every vehicle we hold is part of the collection.
+   * A status is applied only when a caller explicitly asks for one. This means
+   * a car added later is visible immediately, whatever stage it is in. */
+  if (staffList && q('status')) filters.status = `eq.${imp(q('status'))}`;
 
   if (q('q')) {
     const w = `(brand.ilike."%${imp(q('q'))}%",model.ilike."%${imp(q('q'))}%",description.ilike."%${imp(q('q'))}%",vin.ilike."%${imp(q('q'))}%",location.ilike."%${imp(q('q'))}%")`;
@@ -802,18 +797,18 @@ route('GET', '/api/vehicles/:slug', async ({ env, request, g, ctx }) => {
 route('GET', '/api/videos', async ({ env, q }) => {
   const page = Math.max(+(q('page')) || 1, 1);
   const per = Math.min(+(q('per')) || 18, 50);
-  /* scope=collection shows the entire fleet's footage, including videos on
-   * draft vehicles — the same whole-collection view used by the showroom. */
-  const whole = q('scope') === 'collection' || q('status') === 'all';
+  /* Every video attached to a vehicle is part of the collection. Status is
+   * applied only if explicitly requested, so newly uploaded footage is never
+   * hidden by a publication stage. */
   const match = { type: 'eq.video' };
-  if (!whole) match['vehicles.status'] = 'in.(published,reserved)';
-  const embed = whole
-    ? 'vehicles!media_vehicle_id_fkey(slug,brand,model,year,price,currency)'
-    : 'vehicles!media_vehicle_id_fkey!inner(slug,brand,model,year,price,currency)';
+  if (q('status')) match['vehicles.status'] = `eq.${imp(q('status'))}`;
+  const embed = q('status')
+    ? 'vehicles!media_vehicle_id_fkey!inner(slug,brand,model,year,price,currency)'
+    : 'vehicles!media_vehicle_id_fkey(slug,brand,model,year,price,currency)';
   const [total, rows] = await Promise.all([
-    whole
-      ? L.rest.count(env, 'media', match)
-      : countOf(env, 'media', { ...match, select: 'id,vehicles!media_vehicle_id_fkey!inner(status)' }),
+    q('status')
+      ? countOf(env, 'media', { ...match, select: 'id,vehicles!media_vehicle_id_fkey!inner(status)' })
+      : L.rest.count(env, 'media', match),
     L.rest.get(env, 'media', {
       /* !inner filters parent media rows by vehicle status BEFORE limit/offset.
        * Without it pagination consumes unmatched videos and the JS filter then

@@ -1454,7 +1454,7 @@ const SP_ICONS = {
 let __spInv = null;
 async function spInventory() {
   if (__spInv) return __spInv;
-  try { const r = await api('/api/vehicles?per=100&sort=newest'); __spInv = (r.items || []).filter((v) => v.status === 'published' || v.status === 'reserved'); }
+  try { __spInv = await fetchAllVehicles('sort=newest&scope=collection'); }
   catch { __spInv = []; }
   return __spInv;
 }
@@ -1698,13 +1698,13 @@ async function viewShowroom(_, sp) {
       <div class="grid showroom-grid" id="resGrid" style="margin-bottom:14px"></div>
     </div>
   </div>`;
-  buildFilters($('#filters'), curFilters, state.meta);
   $('#sortSel').value = curFilters.sort || 'newest';
   $('#catChips').onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return; const p = new URLSearchParams(location.search); if (b.dataset.cat) p.set('category', b.dataset.cat); else p.delete('category'); p.delete('page'); route('/vehicles' + (p.toString() ? '?' + p : '')); };
   const grid = $('#resGrid');
   /* The showroom is the whole collection view: include every car we hold, not
    * just the currently buyable ones, so customers can browse all of them. */
   const qs = () => { const p = new URLSearchParams(sp); p.delete('page'); p.delete('per'); p.set('scope', 'collection'); return p; };
+  let loadedVehicles = [];
   async function loadQuery(_q) {
     const allItems = []; let pageNo = 1, pages = 1, total = 0;
     do {
@@ -1714,6 +1714,7 @@ async function viewShowroom(_, sp) {
       pages = Math.max(1, Number(res.pages || 1)); total = Number(res.total || allItems.length);
       pageNo++;
     } while (pageNo <= pages && pageNo < 10000);
+    loadedVehicles = allItems;
     cacheVehicles(allItems);
     $('#resCount').textContent = `${total} vehicle${total === 1 ? '' : 's'} found · showing all`;
     $('#sortSel').value = _q.get('sort') || 'newest';
@@ -1721,6 +1722,19 @@ async function viewShowroom(_, sp) {
     bindCards(grid);
   }
   await loadQuery(qs());
+  /* Build filter options from the cars actually loaded, so a newly added car
+   * becomes searchable without waiting for metadata to be refreshed. */
+  const uniqSorted = (vals) => [...new Set(vals.filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b)));
+  const filterMeta = {
+    ...(state.meta || {}),
+    brands: uniqSorted(loadedVehicles.map((v) => v.brand)),
+    models: uniqSorted(loadedVehicles.map((v) => `${v.brand}|${v.model}`)).map((s) => { const [brand, model] = s.split('|'); return { brand, model }; }),
+    bodyTypes: uniqSorted(loadedVehicles.map((v) => v.bodyType)),
+    locations: uniqSorted(loadedVehicles.map((v) => v.location)),
+    transmissions: uniqSorted(loadedVehicles.map((v) => v.transmission)),
+    fuels: uniqSorted(loadedVehicles.map((v) => v.fuel)),
+  };
+  buildFilters($('#filters'), curFilters, filterMeta);
   $('#sortSel').onchange = () => { const p = new URLSearchParams(sp); p.set('sort', $('#sortSel').value); p.delete('page'); p.delete('per'); route('/vehicles?' + p); };
 }
 function buildFilters(host, cur, m) {
@@ -3087,7 +3101,7 @@ window.addEventListener('pageshow', () => {});
   getMeta().catch(() => {});
   api('/api/home').then((h) => { state.settings = (h && h.settings) || {}; applySettings(h); }).catch(() => {});
   await route(location.pathname + location.search, true);
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=90').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=91').catch(() => {});
 })();
 /* Android app installation (Chrome "Add to Home screen" flow) */
 window.__pwaPrompt = null;
