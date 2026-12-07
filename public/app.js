@@ -10,8 +10,8 @@ const state = { user: null, favourites: new Set(), unread: 0, meta: null, settin
 const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const fmtMoney = (n, cur = 'USD') => `${cur === 'USD' ? '$' : esc(cur) + ' '}${Number(n || 0).toLocaleString('en-US')}`;
 const priceText = (n, cur = 'USD') => (Number(n) > 0 ? fmtMoney(n, cur) : 'Price on request');
-const fmtKm = (n) => Number(n || 0).toLocaleString('en-US') + ' km';
-const mileageText = (v) => (Number(v && v.mileage) > 0 ? fmtKm(v.mileage) : '');
+const fmtMi = (n) => Number(n || 0).toLocaleString('en-US') + ' mi';
+const mileageText = (v) => (Number(v && v.mileage) > 0 ? fmtMi(v.mileage) : '');
 const yearText = (v) => (Number(v && v.year) > 0 ? String(v.year) : '');
 /* Wikipedia-first research. Every link is resolved through Wikipedia's API to
  * a real article URL — never a search results page, never a fabricated title. */
@@ -543,7 +543,7 @@ function enquiryModal({ vehicleId, vehicleTitle = 'General enquiry', type = 'que
     : (vehicleTitle !== 'General enquiry' ? `Please send me the full details and drive-away price for the ${vehicleTitle}.` : 'Hello DM Motor Group, I would like to enquire about…');
   const types = [['price', 'Request selling price'], ['question', 'Ask a question'], ['delivery', 'Request delivery information']];
   modal(`
-    <h3>${esc(type === 'whatsapp' ? 'WhatsApp enquiry' : 'Vehicle enquiry')}</h3>
+    <h3>Vehicle enquiry</h3>
     <p class="sub">${esc(vehicleTitle)} — our team replies by email. We never ask for deposits by text or messaging apps.</p>
     <form id="enqForm">
       <div class="qs-grid" style="grid-template-columns:1fr">
@@ -729,7 +729,7 @@ const INFO_SETTINGS = {
   policy_delivery_lead_time: '4-8 weeks after cleared payment',
   policy_deposit_percent: '10',
   policy_deposit_refund_days: '7',
-  support_hours: 'Monday to Saturday, 09:00-19:00 (GMT+4)',
+  support_hours: 'Monday to Saturday, 09:00-19:00 (Central Time)',
   support_response_hours: '24',
 };
 const infoSettings = Object.assign({}, INFO_SETTINGS, state.settings || {});
@@ -742,16 +742,16 @@ const ul = (items) => `<ul class="info-ul">${items.map((i) => `<li>${i}</li>`).j
 const INFO_PAGES = {
   about: {
     title: 'About DM Motor Group',
-    lede: 'An international dealership that shows you the actual car before it asks for a cent.',
+    lede: 'A United States automobile dealership that shows you the actual car before it asks for a cent.',
     blocks: [
-      h2('Who we are') + p(`<b>${infoSettings.legal_company_name}</b> is a${infoSettings.legal_entity_form === '[your legal entity type]' ? '' : ' ' + infoSettings.legal_entity_form} international automobile dealership. We buy and sell hand-selected cars - classics, performance cars, luxury SUVs and modern electric vehicles - for buyers in more than one country.`) + p(`Every vehicle in our catalogue is presented with its own full-length video rather than a set of flattering photographs. You can watch the walk-around, the engine bay and the interior before you travel, call or transfer anything.`),
+      h2('Who we are') + p(`<b>${infoSettings.legal_company_name}</b> is a United States-based automobile dealership. We buy and sell hand-selected cars - classics, performance cars, luxury SUVs and modern electric vehicles - for customers across the United States and around the world.`) + p(`Every vehicle in our catalogue is presented with its own full-length video rather than a set of flattering photographs. You can watch the walk-around, the engine bay and the interior before you arrange delivery or transfer anything.`),
       h2('How we work') + ul([
         '<b>Video first.</b> The video attached to each listing is of the vehicle described on that page. Where it was supplied to us by another dealer we say so in the listing.',
         '<b>Evidence-led specifications.</b> We publish specifications supported by the vehicle video, manufacturer data or supplied documents. Details we cannot establish are omitted rather than guessed.',
         '<b>One price, in writing.</b> The asking price is shown on the page and the final figure is confirmed in writing before you commit.',
         '<b>Records you can keep.</b> Your enquiry, reservation and order history stay in your account, with the details of the vehicle you chose.',
       ]),
-      h2('Buying from another country') + p('Most of our buyers are in a different country from the car. We handle the paperwork, the payment and the transport, and we keep you updated at every stage from enquiry to delivery. Your contract, the invoice and the receipt are issued in the currency you pay in.'),
+      h2('Buying across the United States and internationally') + p('Most of our buyers are in a different state or country from the car. We handle the paperwork, the payment and the transport, and we keep you updated at every stage from enquiry to delivery. Your contract, the invoice and the receipt are issued in the currency you pay in.'),
       h2('What we will not claim') + p('We do not attach invented inspection badges, we do not publish reviews we have not received, and we do not describe a car as "mint" when the video shows otherwise. Listings are held back from the showroom until their essential details are supported by evidence.'),
       h2('Talk to us') + p(`Use the <a href="/contact">contact page</a> or email ${esc(state.settings?.email_sales || 'sales@dmmotorgroup.com')}. Support hours: ${infoSettings.support_hours}.`),
     ],
@@ -872,6 +872,52 @@ const INFO_PAGES = {
       h2('Complaints') + p('If something has gone wrong, write to us with the details and the person you dealt with. We acknowledge every complaint, give you a single point of contact and tell you what we are doing about it.'),
     ],
   },
+  international: {
+    title: 'International Shipping & Delivery',
+    lede: 'How a vehicle leaves the United States and reaches buyers around the world.',
+    blocks: [
+      h2('Vehicle collection and preparation') + p('Before any vehicle is offered to an international buyer, it is collected or prepared, inspected against the evidence held for it, detailed and documented. Collection, preparation and the condition at collection are recorded before the vehicle is offered for sale.'),
+      h2('Export documentation') + p('The export file is prepared from the purchase agreement, the invoice, the payment receipt and the vehicle documents. Title, ownership and history documents are copied where they exist and are marked as verified or unverified; where a document has not been independently verified we say so.'),
+      h2('Shipping arrangements') + p('Transport is arranged by agreement in writing before dispatch. The carrier, the route, the insurance level and the delivery point are confirmed with the buyer in writing, and the buyer receives tracking details while the vehicle is in transit.'),
+      h2('Available destinations') + p('Shipping is offered to buyers in countries beyond the United States. The destinations we can currently quote are listed by the purchasing desk; availability for a specific country is confirmed before any commitment is made.'),
+      h2('Estimated delivery periods') + p(`The delivery period after cleared payment is normally ${infoSettings.policy_delivery_lead_time}, and depends on the route, the shipping method and the paperwork. It is an estimate: the confirmed schedule is written into your order.`),
+      h2('Shipping costs and quotations') + p('Shipping and insurance costs are quoted in writing before dispatch and depend on the route, the vehicle and the level of cover. The buyer may use their own carrier where they prefer; the choice is confirmed in writing.'),
+      h2('Port delivery arrangements') + p('Where the vehicle is delivered to a port or bonded warehouse, the transfer of risk, the insurance and the onward delivery to the final consignee are agreed in writing before the vehicle is handed over.'),
+      h2('Customs clearance responsibilities') + p('Export documentation is prepared for the destination market. Customs clearance, import registration and local paperwork are the responsibility of the buyer or the buyer’s agent unless we agree otherwise in writing, and we will tell you what we can prepare and what you must arrange.'),
+      h2('Import duties and taxes') + p('Import duties, taxes, registration requirements and other charges depend on the destination country and are the responsibility of the buyer. We do not promise duties or taxes that do not apply to a specific shipment, and any cost we state is confirmed in writing before payment.'),
+      h2('Customer responsibilities') + ul([
+        'The buyer is responsible for the destination country’s import requirements, duties and taxes.',
+        'The buyer is responsible for providing accurate delivery and consignee details in good time.',
+        'The buyer is responsible for any inspection or third-party costs arranged at the destination.',
+      ]),
+    ],
+  },
+  inspection: {
+    title: 'Vehicle Inspection Policy',
+    lede: 'How every vehicle we offer is inspected, and how honestly we report what we find.',
+    blocks: [
+      h2('The inspection process') + ul([
+        '<b>Physical inspection.</b> The vehicle is inspected against the evidence held for it: the video, the specification record and any supplied documents.',
+        '<b>Mechanical and cosmetic checks.</b> The inspection covers the mechanical systems, the body, the interior and the recorded condition.',
+        '<b>Odometer and history.</b> Mileage and history information, where available, is compared with the condition reported by the inspection.',
+      ]),
+      h2('Inspection reports') + p('Reports are produced when an inspection has been completed and are stored with the vehicle. Reports include the inspection date, the findings and, where applicable, the agreed condition. We do not display a report we have not produced, and we do not claim an inspection that has not taken place.'),
+      h2('Inspection dates') + p('The date of each inspection is recorded with the report. Where a later inspection supersedes an earlier one, the later report is the one shown.'),
+      h2('Known issues') + p('Any known mechanical or cosmetic issue is recorded in the report and described on the vehicle page. Known issues are listed without dramatisation and without concealment; where an issue has been addressed, the report says so.'),
+      h2('Evidence') + p('Where an inspection is disputed or outstanding, the vehicle page states that clearly instead of asserting a result. We never attach an inspection badge without a report behind it.'),
+    ],
+  },
+  trust: {
+    title: 'Customer Trust',
+    lede: 'How we make buying a vehicle from DM Motor Group a confident decision.',
+    blocks: [
+      h2('Vehicle inspection') + p('Every vehicle in the showroom is inspected before it is offered. Inspection findings, reports and known issues are published with the listing, and nothing is claimed without evidence.'),
+      h2('Real customer testimonials') + p('Testimonials are collected from real customers and published only with permission. No review is created for a sale that did not happen, and no name or experience is invented.'),
+      h2('Dealership verification') + p('Company identity, registration details and verification status are managed through the <a href="/company">company information and verification page</a>. Confidential identifiers and documents are never published.'),
+      h2('Secure payments') + p('Payments are verified by our accounts team before an order moves forward, and payment confirmations are issued in writing. Card details are never stored by us and are never asked for through messages.'),
+      h2('Refund and cancellation') + p('Our refund and cancellation policy sets out exactly when a deposit or payment is refunded, and how claims are handled. The position is always explained before money moves.'),
+    ],
+  },
 };
 
 async function viewInfo(kind) {
@@ -896,20 +942,24 @@ async function viewInfo(kind) {
 }
 
 const routes = [
-  { re: /^\/$/, view: viewHome, titlev: () => 'DM Motor Group — Premium International Automobile Dealership' },
+  { re: /^\/$/, view: viewHome, titlev: () => 'DM Motor Group — United States Automobile Dealership' },
   { re: /^\/vehicles$/, view: viewShowroom, title: 'Vehicle Showroom — DM Motor Group' },
   { re: /^\/vehicles\/([a-z0-9-]+)\/?$/, view: viewVehicle, title: 'Vehicle Details — DM Motor Group' },
   { re: /^\/checkout\/([a-z0-9-]+)\/?$/, view: viewCheckout, title: 'Secure Checkout — DM Motor Group' },
+  { re: /^\/bank-transfer\/([a-z0-9A-Z-]+)\/?$/, view: viewBankTransfer, title: 'Bank Transfer Payment — DM Motor Group' },
   { re: /^\/videos\/?$/, view: viewVideos, title: 'Video Showroom — Full-length vehicle presentations | DM Motor Group' },
   { re: /^\/compare\/?$/, view: viewCompare, title: 'Compare Vehicles — DM Motor Group' },
   { re: /^\/account\/?$/, view: viewAccount, title: 'Customer Account — DM Motor Group' },
-  { re: /^\/contact\/?$/, view: viewContact, title: 'Contact & Purchasing — DM Motor Group' },
+  { re: /^\/contact\/?$/, view: viewContact, title: 'Contact Us — DM Motor Group' },
   { re: /^\/about\/?$/, view: () => viewInfo('about'), title: 'About DM Motor Group' },
   { re: /^\/faq\/?$/, view: () => viewInfo('faq'), title: 'Frequently Asked Questions — DM Motor Group' },
   { re: /^\/terms\/?$/, view: () => viewInfo('terms'), title: 'Terms and Conditions — DM Motor Group' },
   { re: /^\/privacy\/?$/, view: () => viewInfo('privacy'), title: 'Privacy Policy — DM Motor Group' },
   { re: /^\/refund\/?$/, view: () => viewInfo('refund'), title: 'Refund and Cancellation Policy — DM Motor Group' },
   { re: /^\/delivery\/?$/, view: () => viewInfo('delivery'), title: 'Delivery Information — DM Motor Group' },
+  { re: /^\/international\/?$/, view: () => viewInfo('international'), title: 'International Shipping & Delivery — DM Motor Group' },
+  { re: /^\/inspection\/?$/, view: () => viewInfo('inspection'), title: 'Vehicle Inspection Policy — DM Motor Group' },
+  { re: /^\/trust\/?$/, view: () => viewInfo('trust'), title: 'Customer Trust — DM Motor Group' },
   { re: /^\/support\/?$/, view: () => viewInfo('support'), title: 'Customer Support — DM Motor Group' },
   { re: /^\/verification\/?$/, view: viewVerification, title: 'Business Verification — DM Motor Group' },
   { re: /^\/company\/?$/, view: viewCompany, title: 'Company Information — DM Motor Group' },
@@ -1299,10 +1349,10 @@ async function viewHome() {
     <div class="hero-texture" aria-hidden="true"></div>
     ${banners.length ? `<div class="hero-backdrop" aria-hidden="true"><img src="${esc(banners[0].image)}" alt="" fetchpriority="high"></div>` : ''}
     <div class="hero-copy"><div class="wrap">
-      <div class="hero-kicker"><span class="hk-rule" aria-hidden="true"></span>International Automobile Dealership<span class="hk-rule" aria-hidden="true"></span></div>
+      <div class="hero-kicker"><span class="hk-rule" aria-hidden="true"></span>United States Automobile Dealership<span class="hk-rule" aria-hidden="true"></span></div>
       <h1 class="hero-title">DM Motor Group</h1>
       <p class="hero-tag">Exceptional Automobiles. Distinctive Standards.</p>
-      <p class="hero-desc">Discover a carefully presented collection of exceptional automobiles, with detailed vehicle presentations, transparent information and personalised purchasing assistance.</p>
+      <p class="hero-desc">Discover a carefully presented collection of exceptional automobiles from a United States-based dealership, with detailed vehicle presentations, transparent information and personalised purchasing assistance.</p>
       <div class="hero-cta">
         <a class="btn btn-gold" href="/vehicles">Explore the collection</a>
         <a class="btn btn-ghost" href="/videos">Watch the presentations</a>
@@ -1343,8 +1393,8 @@ async function viewHome() {
     ${secHead('About DM Motor Group', 'who we are')}
     <div class="about-grid">
       <div>
-        <p class="detail-desc" style="font-size:16px">DM Motor Group is an independently owned international motor company built on a simple principle: <b style="color:var(--gold2)">the vehicle is presented exactly as it is.</b> Every listing carries full-length video presentations, complete specification information and clear pricing. We supply inspection documentation where it exists and label every figure as dealership-supplied so you can judge for yourself.</p>
-        <p class="detail-desc" style="margin-top:14px">Our showrooms serve private buyers, families and trade customers, with logistics partners for worldwide delivery and a purchasing desk that answers every enquiry within one business day.</p>
+        <p class="detail-desc" style="font-size:16px">DM Motor Group is an independently owned United States automobile company built on a simple principle: <b style="color:var(--gold2)">the vehicle is presented exactly as it is.</b> Every listing carries full-length video presentations, complete specification information and clear pricing. We supply inspection documentation where it exists and label every figure as dealership-supplied so you can judge for yourself.</p>
+        <p class="detail-desc" style="margin-top:14px">Our dealership serves private buyers, families and trade customers across the United States and abroad, with export logistics for worldwide delivery and a purchasing desk that answers every enquiry within one business day.</p>
         <div class="note" style="margin-top:18px"><b>Buying with confidence.</b> Every listing is supported by its own video and the details we hold. Availability is confirmed by our team — not by enquiry volume.</div>
       </div>
       <div class="panel">
@@ -1352,7 +1402,7 @@ async function viewHome() {
         <div class="info-rows">
           ${state.settings.email_sales ? `<div><span>Email</span><a href="mailto:${esc(state.settings.email_sales)}">${esc(state.settings.email_sales)}</a></div>` : ''}
           ${state.settings.address_primary ? `<div><span>Showroom</span><span>${esc(state.settings.address_primary)}</span></div>` : ''}
-          ${state.settings.address_secondary ? `<div><span>Qatar office</span><span>${esc(state.settings.address_secondary)}</span></div>` : ''}
+          ${state.settings.address_secondary ? `<div><span>Additional office</span><span>${esc(state.settings.address_secondary)}</span></div>` : ''}
           ${state.settings.hours ? `<div><span>Opening hours</span><span>${esc(state.settings.hours)}</span></div>` : ''}
         </div>
         ${state.wa ? '<a id="waHref2" class="btn btn-wa wide" style="margin-top:16px" target="_blank" rel="noopener">✆ WhatsApp the dealership</a>' : ''}
@@ -1565,7 +1615,7 @@ function buildSearchPanel(host) {
         <div class="sp-card">
           <div class="sp-card-head"><b>${esc(v.brand)} ${esc(v.model)} <span>${esc(String(v.year))}</span></b>
           <span class="sp-price">${fmtPrice(v)}</span></div>
-          <div class="sp-card-meta">${esc(v.bodyType || '—')} · ${esc(v.fuel || '—')} · ${v.mileage ? Number(v.mileage).toLocaleString() + ' km' : 'mileage on request'}</div>
+          <div class="sp-card-meta">${esc(v.bodyType || '—')} · ${esc(v.fuel || '—')} · ${v.mileage ? Number(v.mileage).toLocaleString() + ' mi' : 'mileage on request'}</div>
           ${v.matchReason ? `<p class="sp-why">${esc(v.matchReason)}</p>` : ''}
           <div class="sp-card-foot"><a class="btn btn-gold sm" href="/vehicles/${esc(v.slug)}">View details</a></div>
         </div>`).join('')}</div>`;
@@ -1751,7 +1801,7 @@ function buildFilters(host, cur, m) {
     <h4>Model</h4><select name="model">${opt(m.models.filter((x) => !cur.brand || x.brand === cur.brand).map((x) => x.model), 'Any model', cur.model)}</select>
     <h4>Price</h4><div class="row2"><input type="number" name="priceMin" placeholder="Min" value="${esc(cur.priceMin || '')}"><input type="number" name="priceMax" placeholder="Max" value="${esc(cur.priceMax || '')}"></div>
     <h4>Year</h4><div class="row2"><input type="number" name="yearMin" placeholder="From" value="${esc(cur.yearMin || '')}"><input type="number" name="yearMax" placeholder="To" value="${esc(cur.yearMax || '')}"></div>
-    <h4>Max mileage (km)</h4><input type="number" name="mileageMax" placeholder="e.g. 50000" value="${esc(cur.mileageMax || '')}">
+    <h4>Max mileage (mi)</h4><input type="number" name="mileageMax" placeholder="e.g. 10000" value="${esc(cur.mileageMax || '')}">
     <h4>Body type</h4><select name="bodyType">${opt(m.bodyTypes, 'Any body type', cur.bodyType)}</select>
     <h4>Transmission</h4><select name="transmission">${opt(m.transmissions, 'Any transmission', cur.transmission)}</select>
     <h4>Fuel</h4><select name="fuel">${opt(m.fuels, 'Any fuel', cur.fuel)}</select>
@@ -1800,7 +1850,7 @@ function detailsBlock(d, v) {
   const spec = Object.assign({}, d.spec || {}, (v && v.spec) || {});
   /* a mileage figure typed into the listing record is the dealer's own number
    * and is shown as such */
-  if (v && Number(v.mileage) > 0) spec.mileage = Number(v.mileage).toLocaleString() + ' km (listing record)';
+  if (v && Number(v.mileage) > 0) spec.mileage = Number(v.mileage).toLocaleString() + ' mi (listing record)';
   const asking = d.market.askingPrice
     ? `<span class="cur">${esc(d.market.currency)}</span>${Number(d.market.askingPrice).toLocaleString()}`
     : '<b>Price on request</b>';
@@ -2237,8 +2287,9 @@ async function checkoutModal(v) {
     }
   });
 
-  /* manual bank transfer — accounts, reference, receipt upload, status */
-  $('#pmBankPay') && ($('#pmBankPay').onclick = () => { closeModal(); bankTransferModal(v); });
+  /* manual bank transfer — proceed to checkout, which creates the order
+     and opens the professional bank transfer page */
+  $('#pmBankPay') && ($('#pmBankPay').onclick = () => { closeModal(); route('/checkout/' + encodeURIComponent(v.slug)); });
 }
 
 function renderOrderConfirmation(out, { reference, vehicle, amount, currency, confirmed }) {
@@ -2329,7 +2380,7 @@ async function viewCheckout(m) {
             <div><label>Full name *</label><input name="name" id="coName" autocomplete="name" required value="${esc(u.name || '')}"></div>
             <div><label>Email address *</label><input name="email" id="coEmail" type="email" autocomplete="email" required value="${esc(u.email || '')}"></div>
             <div><label>Telephone</label><input name="phone" autocomplete="tel" value="${esc(u.phone || '')}"></div>
-            <div><label>Country</label><input name="country" autocomplete="country-name" placeholder="e.g. United Arab Emirates"></div>
+            <div><label>Country</label><input name="country" autocomplete="country-name" placeholder="e.g. United States"></div>
             <div><label>City</label><input name="city" autocomplete="address-level2"></div>
             <div class="full"><label>Delivery address</label><input name="address" autocomplete="street-address" placeholder="Street, building, area"></div>
             <div class="full"><label>Delivery notes (optional)</label><textarea name="deliveryNotes" rows="2" placeholder="Anything our team should know about delivery or collection"></textarea></div>
@@ -2381,8 +2432,8 @@ async function viewCheckout(m) {
         const accountId = bankAccounts[0] && bankAccounts[0].id;
         if (!accountId) throw new Error('No active bank account is available for this currency.');
         const r = await api('/api/payments', { method: 'POST', body: { ...base, accountId } });
-        out.innerHTML = `<div class="verdict ok"><b>Order ${esc(r.reference)} created.</b><br>Transfer ${fmtMoney(r.amount, r.currency)} to ${esc(r.account.bankName)} · ${esc(r.account.accountName)} · ${esc(r.account.accountNumber)}<br>Status: Awaiting Bank Transfer Verification. Our team confirms after checking the funds.</div>`;
-        btn.disabled = false;
+        /* Redirect to the professional bank transfer page with the order reference */
+        location.href = '/bank-transfer/' + encodeURIComponent(r.reference);
       }
     } catch (e) {
       out.innerHTML = `<div class="verdict bad">${esc(e.message || 'Could not start the order.')}</div>`;
@@ -2405,6 +2456,349 @@ async function viewCheckout(m) {
   }
 }
 
+/* Client-side mirror of the server PAYMENT_STATUS_LABELS so the
+   bank-transfer page can show honest status names without a round trip. */
+const PAYMENT_STATUS_LABELS_CLIENT = {
+  pending: 'Pending',
+  awaiting_verification: 'Awaiting Bank Transfer Verification',
+  verified: 'Paid',
+  rejected: 'Rejected',
+  failed: 'Failed',
+  refunded: 'Refunded',
+};
+const PAYMENT_STATUS_LABEL_CLIENT = (s) => PAYMENT_STATUS_LABELS_CLIENT[s] || (s || '').replace(/_/g, ' ');
+
+/* ============================================================
+   MANUAL BANK TRANSFER — professional banking-style payment page
+   Opened after the customer creates an order and chooses bank
+   transfer. Shows the exact bank details, the amount due, the
+   unique order reference and a receipt-upload confirmation form.
+   ============================================================ */
+async function viewBankTransfer(m, sp) {
+  title('Bank Transfer Payment — DM Motor Group');
+  const reference = String(m[1] || '').trim();
+  if (!reference) {
+    app.innerHTML = `<div class="wrap" style="padding:60px 0"><div class="err-card"><h2>Payment reference missing</h2><p>No payment reference was supplied. Please return to the vehicle and start the purchase again.</p><a class="btn btn-gold" href="/vehicles">Back to showroom</a></div></div>`;
+    return;
+  }
+
+  /* Load the order and its payment record. */
+  let p, pm, v;
+  try {
+    const [purchase, payments] = await Promise.all([
+      api(`/api/purchase/view/${encodeURIComponent(reference)}`).catch(() => null),
+      fetch('/api/payments/lookup?reference=' + encodeURIComponent(reference)).then((r) => r.ok ? r.json() : null).catch(() => null),
+    ]);
+    p = purchase && purchase.purchase ? purchase.purchase : null;
+    pm = payments;
+    v = p && p.vehicle ? p.vehicle : null;
+  } catch { p = null; pm = null; v = null; }
+
+  if (!p || !pm) {
+    app.innerHTML = `<div class="wrap" style="padding:60px 0"><div class="err-card"><h2>Order not found</h2><p>We could not find an order with reference <b>${esc(reference)}</b>. Please check the reference or contact the dealership.</p><a class="btn btn-gold" href="/vehicles">Back to showroom</a></div></div>`;
+    return;
+  }
+
+  const amount = Number(pm.amount || p.vehicle_price || 0);
+  const currency = String(pm.currency || p.currency || 'USD');
+  const status = String(pm.status || 'pending');
+  const statusLabel = PAYMENT_STATUS_LABEL_CLIENT(status) || status.replace(/_/g, ' ');
+
+  const bank = {
+    bankName: 'Bank of America, N.A.',
+    accountType: 'Checking Account',
+    accountNumber: '8981 7373 1324',
+    routingNumber: '063100277',
+    accountHolder: 'DONNA MOURRA',
+    addressLine1: '2546 SW 12TH ST',
+    addressLine2: 'BOYNTON BEACH, FL 33426',
+  };
+
+  const alreadySubmitted = status === 'awaiting_verification' || status === 'verified' || status === 'rejected';
+
+  app.innerHTML = `
+  <div class="wrap-page bank-transfer-page">
+    <a class="bt-back" href="/vehicles/${esc(v && v.slug || '')}">← Back to vehicle</a>
+
+    <div class="bt-head">
+      <div class="bt-brand">
+        <div class="bt-mark">DM</div>
+        <div class="bt-name">DM Motor Group <span class="bt-small">· Secure Bank Transfer</span></div>
+      </div>
+      <div class="bt-notice">
+        <span class="bt-notice-icon">!</span>
+        <span>This is the DM Motor Group payment page. You are making a manual bank transfer to our dealership account — you are not inside the Bank of America app or website.</span>
+      </div>
+    </div>
+
+    <div class="bt-grid">
+      <div class="bt-column bt-column-main">
+        <div class="bt-card bt-card-bank">
+          <div class="bt-section-title">
+            <span class="bt-ico-bank">🏦</span>
+            <h2>Pay by Bank Transfer</h2>
+          </div>
+          <p class="bt-sub">Transfer the exact amount below to our account. Use your <b>order reference</b> as the payment reference so we can match your transfer to this order.</p>
+
+          <div class="bt-account-panel">
+            <div class="bt-field">
+              <span class="bt-field-label">Bank</span>
+              <span class="bt-field-value bt-large">${esc(bank.bankName)}</span>
+            </div>
+            <div class="bt-field">
+              <span class="bt-field-label">Account type</span>
+              <span class="bt-field-value">${esc(bank.accountType)}</span>
+            </div>
+            <div class="bt-field">
+              <span class="bt-field-label">Account holder</span>
+              <span class="bt-field-value bt-large">${esc(bank.accountHolder)}</span>
+              <button class="bt-copy" data-copy="${esc(bank.accountHolder)}" title="Copy account holder">Copy</button>
+            </div>
+            <div class="bt-field">
+              <span class="bt-field-label">Account number</span>
+              <span class="bt-field-value bt-large">${esc(bank.accountNumber)}</span>
+              <button class="bt-copy" data-copy="${esc(bank.accountNumber)}" title="Copy account number">Copy</button>
+            </div>
+            <div class="bt-field">
+              <span class="bt-field-label">ACH routing number</span>
+              <span class="bt-field-value bt-large">${esc(bank.routingNumber)}</span>
+              <button class="bt-copy" data-copy="${esc(bank.routingNumber)}" title="Copy routing number">Copy</button>
+            </div>
+            <div class="bt-field bt-full">
+              <span class="bt-field-label">Bank address</span>
+              <span class="bt-field-value">${esc(bank.addressLine1)}<br>${esc(bank.addressLine2)}</span>
+            </div>
+            <div class="bt-field bt-full">
+              <span class="bt-field-label">Currency</span>
+              <span class="bt-field-value">${esc(currency)}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="bt-card bt-card-summary">
+          <div class="bt-section-title">
+            <span class="bt-ico-summary">🧾</span>
+            <h2>Transaction Summary</h2>
+          </div>
+
+          <div class="bt-summary-row">
+            <span>Vehicle</span>
+            <span class="bt-align-right">${v ? esc(`${v.brand} ${v.model} ${v.year}`) : '—'}</span>
+          </div>
+          <div class="bt-summary-row">
+            <span>Amount due</span>
+            <span class="bt-align-right bt-amount">${currency === 'USD' ? '$' : ''}${Number(amount).toLocaleString()}</span>
+          </div>
+          <div class="bt-summary-row bt-divider"></div>
+          <div class="bt-summary-row bt-total">
+            <span>Total to transfer</span>
+            <span class="bt-align-right bt-amount-big">${currency === 'USD' ? '$' : ''}${Number(amount).toLocaleString()}</span>
+          </div>
+
+          <div class="bt-reference-box">
+            <div class="bt-ref-label">Your order reference</div>
+            <div class="bt-ref-value">${esc(reference)}</div>
+            <button class="bt-copy bt-copy-wide" data-copy="${esc(reference)}" title="Copy order reference">Copy reference</button>
+          </div>
+
+          <div class="bt-status-box">
+            <div class="bt-status-label">Payment status</div>
+            <div class="bt-status-value bt-status-${status}">${esc(statusLabel)}</div>
+            ${status === 'awaiting_verification' ? `<p class="bt-status-note">Our accounts team will verify the funds in our bank account and confirm your order by hand. We never confirm payments automatically.</p>` : ''}
+            ${status === 'verified' ? `<p class="bt-status-note bt-status-ok">Your payment has been verified. Thank you — your order is now confirmed.</p>` : ''}
+            ${status === 'rejected' ? `<p class="bt-status-note bt-status-bad">This payment was not accepted. Please contact the dealership with your order reference.</p>` : ''}
+          </div>
+
+          ${!alreadySubmitted ? `
+          <div class="bt-action-card">
+            <h3>I Have Made Payment</h3>
+            <p class="bt-action-sub">Tell us you have sent the transfer so our accounts team can verify it.</p>
+            <form id="btConfirmForm">
+              <div class="bt-field bt-full">
+                <label>Payment reference <span class="bt-req">*</span></label>
+                <input name="paymentReference" type="text" placeholder="e.g. CHK123456789 or ACH transfer reference" required autocomplete="off">
+                <span class="bt-hint">Enter the reference shown on your bank transfer confirmation or receipt.</span>
+              </div>
+              <div class="bt-field bt-full">
+                <label>Upload payment evidence <span class="bt-req">*</span></label>
+                <input name="receipt" type="file" accept="image/*,application/pdf" required>
+                <span class="bt-hint">JPG, PNG, WEBP or PDF (max 8 MB). A photograph of your bank transfer receipt or confirmation.</span>
+              </div>
+              <button class="btn btn-gold wide" id="btSubmitConfirm" type="submit">Submit payment confirmation</button>
+            </form>
+            <div id="btConfirmResult" style="margin-top:12px"></div>
+            <p class="bt-action-note">Once submitted, your order moves to <b>Awaiting Payment Verification</b>. Our accounts team checks the funds in our bank account and will confirm your order by email, usually within one working day.</p>
+          </div>
+          ` : ''}
+        </div>
+      </div>
+
+      <div class="bt-column bt-column-side">
+        <div class="bt-card bt-card-info">
+          <div class="bt-section-title">
+            <span class="bt-ico-info">ℹ</span>
+            <h2>How bank transfer works</h2>
+          </div>
+          <ol class="bt-steps">
+            <li><strong>Create your order.</strong> Your purchase is recorded with reference <b>${esc(reference)}</b>.</li>
+            <li><strong>Transfer the exact amount.</strong> Send <b>${currency === 'USD' ? '$' : ''}${Number(amount).toLocaleString()}</b> to the account above, quoting the reference.</li>
+            <li><strong>Submit your receipt.</strong> Use the form below to upload your transfer evidence.</li>
+            <li><strong>We verify.</strong> Our accounts team checks the money in our bank account by hand.</li>
+            <li><strong>Order confirmed.</strong> Once verified, your payment status changes to Paid and your receipt is issued.</li>
+          </ol>
+          <div class="bt-warning">
+            <strong>Please do not send card details.</strong> We never ask for card numbers, CVV or passwords by message, email or phone. Pay only to the account shown on this page.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <style>
+    .bank-transfer-page { padding-top: 20px; }
+    .bt-back { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-dim); font-size: 13px; margin-bottom: 14px; text-decoration: none; }
+    .bt-back:hover { color: var(--gold2); }
+    .bt-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
+    .bt-brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .bt-mark { width: 40px; height: 40px; border-radius: 10px; background: linear-gradient(135deg, #20242a, #0c0e11); border: 1px solid var(--line2); display: grid; place-items: center; font-family: var(--serif); font-weight: 700; color: var(--gold); font-size: 15px; letter-spacing: 1px; flex: 0 0 auto; }
+    .bt-name { font-size: 17px; font-weight: 700; letter-spacing: 2px; color: var(--ink); white-space: nowrap; }
+    .bt-small { font-size: 11px; letter-spacing: 1.4px; color: var(--ink-faint); text-transform: uppercase; display: block; margin-top: 2px; }
+    .bt-notice { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border: 1px solid var(--line2); border-radius: var(--r-sm); background: rgba(255, 255, 255, .02); font-size: 13px; color: var(--ink-dim); flex: 1; min-width: 200px; }
+    .bt-notice-icon { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; font-size: 13px; flex: 0 0 auto; color: var(--gold2); }
+    .bt-grid { display: grid; grid-template-columns: 1fr 340px; gap: 18px; align-items: start; }
+    @media (max-width: 900px) { .bt-grid { grid-template-columns: 1fr; } }
+
+    /* Cards */
+    .bt-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 24px; margin-bottom: 16px; min-width: 0; }
+    .bt-card-bank { border-top: 3px solid var(--blue); }
+    .bt-card-summary { border-top: 3px solid var(--gold); position: sticky; top: 90px; }
+    @media (max-width: 900px) { .bt-card-summary { position: static; } }
+    .bt-section-title { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+    .bt-ico-bank, .bt-ico-summary, .bt-ico-info { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; font-size: 16px; flex: 0 0 auto; }
+    .bt-ico-bank { background: rgba(111, 179, 216, .1); color: var(--blue); border: 1px solid rgba(111, 179, 216, .3); }
+    .bt-ico-summary { background: rgba(201, 164, 92, .1); color: var(--gold2); border: 1px solid rgba(201, 164, 92, .3); }
+    .bt-ico-info { background: rgba(111, 179, 216, .1); color: var(--blue); border: 1px solid rgba(111, 179, 216, .3); }
+    .bt-section-title h2 { font-size: 18px; margin: 0; color: var(--ink); font-family: var(--sans); font-weight: 600; letter-spacing: .2px; }
+    .bt-sub { font-size: 13.5px; color: var(--ink-dim); margin-bottom: 18px; line-height: 1.6; }
+
+    /* Account fields */
+    .bt-account-panel { display: flex; flex-direction: column; gap: 12px; }
+    .bt-field { display: flex; flex-direction: column; gap: 6px; }
+    .bt-field.bt-full { grid-column: 1 / -1; }
+    .bt-field-label { font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ink-faint); font-weight: 600; }
+    .bt-field-value { font-size: 17px; font-weight: 600; color: var(--ink); word-break: break-all; line-height: 1.5; }
+    .bt-field-value.bt-large { font-size: 21px; font-weight: 700; letter-spacing: .5px; font-family: var(--sans); }
+    .bt-copy { font-size: 11.5px; padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); color: var(--ink-dim); background: var(--panel2); align-self: flex-start; margin-top: 4px; transition: .2s; }
+    .bt-copy:hover { border-color: var(--gold); color: var(--gold2); background: rgba(201, 164, 92, .08); }
+    .bt-copy-wide { width: 100%; margin-top: 10px; padding: 10px 14px; font-size: 13px; font-weight: 600; }
+
+    /* Summary */
+    .bt-summary-row { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; flex-wrap: wrap; }
+    .bt-summary-row.bt-divider { border-bottom: 0; border-top: 1px solid var(--line2); margin-top: 8px; padding-top: 12px; }
+    .bt-summary-row.bt-total { border-bottom: 0; border-top: 2px solid var(--line2); margin-top: 10px; padding-top: 14px; font-size: 16px; }
+    .bt-summary-row.bt-total span:first-child { color: var(--ink-dim); font-size: 15px; }
+    .bt-align-right { text-align: right; white-space: nowrap; }
+    .bt-amount { color: var(--ink); font-weight: 700; font-size: 17px; }
+    .bt-amount-big { color: var(--gold2); font-family: var(--serif); font-weight: 700; font-size: 26px; }
+
+    /* Reference box */
+    .bt-reference-box { border: 1px solid var(--line); border-radius: var(--r-sm); padding: 16px; margin-top: 18px; background: var(--panel2); }
+    .bt-ref-label { font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ink-faint); font-weight: 600; margin-bottom: 6px; }
+    .bt-ref-value { font-size: 19px; font-weight: 700; color: var(--gold2); letter-spacing: .5px; font-family: var(--sans); margin-bottom: 10px; word-break: break-all; }
+
+    /* Status box */
+    .bt-status-box { margin-top: 18px; }
+    .bt-status-label { font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ink-faint); font-weight: 600; margin-bottom: 6px; }
+    .bt-status-value { font-size: 15px; font-weight: 700; letter-spacing: .3px; }
+    .bt-status-pending, .bt-status-awaiting_verification { color: var(--gold2); }
+    .bt-status-verified { color: var(--green); }
+    .bt-status-rejected, .bt-status-failed { color: var(--red); }
+    .bt-status-note { font-size: 12.5px; color: var(--ink-dim); margin-top: 6px; line-height: 1.6; }
+    .bt-status-note.bt-status-ok { color: var(--green); }
+    .bt-status-note.bt-status-bad { color: var(--red); }
+
+    /* Action card (I Have Made Payment) */
+    .bt-action-card { margin-top: 20px; border: 1px solid var(--line); border-radius: var(--r-sm); padding: 20px; background: var(--panel2); }
+    .bt-action-card h3 { font-size: 17px; margin: 0 0 6px 0; color: var(--ink); font-family: var(--sans); font-weight: 600; }
+    .bt-action-sub { font-size: 13px; color: var(--ink-dim); margin-bottom: 16px; line-height: 1.6; }
+    .bt-action-note { font-size: 12px; color: var(--ink-faint); margin-top: 14px; line-height: 1.6; }
+    .bt-req { color: var(--red); }
+    .bt-hint { font-size: 11.5px; color: var(--ink-faint); margin-top: 4px; }
+    #btConfirmResult { padding: 10px 12px; border-radius: var(--r-sm); font-size: 12.5px; line-height: 1.5; }
+
+    /* Side panel */
+    .bt-card-info { border-top: 3px solid var(--blue); }
+    .bt-steps { margin: 14px 0; padding-left: 0; list-style: none; }
+    .bt-steps li { display: flex; gap: 10px; margin-bottom: 12px; font-size: 13px; color: var(--ink-dim); line-height: 1.6; }
+    .bt-steps li strong { color: var(--ink); }
+    .bt-warning { margin-top: 16px; padding: 12px 14px; border: 1px solid rgba(192, 57, 43, .25); border-radius: var(--r-sm); background: rgba(192, 57, 43, .08); color: #e6a29a; font-size: 12.5px; line-height: 1.6; }
+    .bt-warning strong { color: #ffb3a8; }
+  </style>
+  `;
+
+  /* Copy button handlers */
+  $$('.bt-copy').forEach((btn) => {
+    btn.onclick = async (e) => {
+      e.preventDefault();
+      const text = btn.dataset.copy || '';
+      try {
+        await navigator.clipboard.writeText(text);
+        const orig = btn.textContent;
+        btn.textContent = 'Copied ✓';
+        btn.style.color = 'var(--green)';
+        setTimeout(() => { btn.textContent = orig; btn.style.color = ''; }, 1400);
+      } catch { toast('Copy failed — please copy it manually.', true); }
+    };
+  });
+
+  /* Submit payment confirmation form */
+  const form = $('#btConfirmForm');
+  const result = $('#btConfirmResult');
+  const submitBtn = $('#btSubmitConfirm');
+  if (form) {
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      const fd = Object.fromEntries(new FormData(form));
+      const paymentReference = String(fd.paymentReference || '').trim();
+      const fileInput = form.querySelector('input[name="receipt"]');
+      const file = fileInput && fileInput.files[0];
+      if (!paymentReference) { toast('Please enter the payment reference.', true); return; }
+      if (!file) { toast('Please upload your payment receipt.', true); return; }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Submitting…';
+      result.innerHTML = '';
+
+      try {
+        const maxMB = 8;
+        if (file.size > maxMB * 1024 * 1024) throw new Error(`File is too large. Maximum ${maxMB} MB.`);
+
+        const dataUrl = await new Promise((res, rej) => {
+          const rd = new FileReader();
+          rd.onload = () => res(String(rd.result || ''));
+          rd.onerror = () => rej(new Error('Could not read the file.'));
+          rd.readAsDataURL(file);
+        });
+        const b64 = String(dataUrl).split(',')[1] || '';
+
+        const r = await api(`/api/payments/${pm.id}/receipt`, {
+          method: 'POST',
+          body: { fileName: file.name, mimeType: file.type || 'application/octet-stream', dataBase64: b64, paymentReference },
+        });
+
+        result.innerHTML = `<div class="verdict ok"><b>Receipt received.</b><br>Your payment confirmation (<b>${esc(reference)}</b>) has been submitted to our accounts team. Your order is now <b>Awaiting Payment Verification</b>. We will verify the funds in our bank account and confirm your order by email, usually within one working day.</div>`;
+        form.reset();
+        /* refresh the status */
+        setTimeout(() => { location.reload(); }, 1500);
+      } catch (err) {
+        result.innerHTML = `<div class="verdict bad">${esc(err.message || 'The receipt could not be submitted. Please try again.')}</div>`;
+        toast(err.message || 'Submission failed.', true);
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Submit payment confirmation';
+      }
+    };
+  }
+}
 async function viewVehicle(m) {
   return (async () => {
     const [v, all] = await Promise.all([api(`/api/vehicles/${m[1]}`), fetchAllVehicles()]);
@@ -3000,7 +3394,6 @@ function companyCards(c) {
     <div class="co-public-card"><span class="co-ico">✉</span><h3>Official contact</h3>
       <div class="info-rows" style="margin-top:8px">
         ${c.biz_email ? `<div><span>Email</span><b><a href="mailto:${v(c.biz_email)}">${v(c.biz_email)}</a></b></div>` : ''}
-        ${c.biz_phone ? `<div><span>Phone</span><b>${v(c.biz_phone)}</b></div>` : ''}
         ${c.biz_website ? `<div><span>Website</span><b><a href="${v(c.biz_website)}" target="_blank" rel="noopener">${v(c.biz_website)}</a></b></div>` : ''}
         ${!c.biz_email && !c.biz_phone && !c.biz_website ? '<div><span>Contact</span><b>Use the contact page</b></div>' : ''}
       </div>
@@ -3042,7 +3435,7 @@ async function viewContact() {
         <div class="form-grid">
           <div class="field"><label>Your name *</label><input name="name" required></div>
           <div class="field"><label>Email *</label><input name="email" type="email" required></div>
-          <div class="field"><label>Enquiry type</label><select name="type">${[['price', 'Request a selling price'], ['question', 'Ask a question'], ['pictures', 'Request more photos'], ['videos', 'Request more videos'], ['delivery', 'Request delivery information'], ['purchase', 'Submit a purchase enquiry'], ['livevideo', 'Request a live video presentation']].map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div>
+          <div class="field"><label>Enquiry type</label><select name="type">${[['price', 'Request a selling price'], ['question', 'Ask a question'], ['pictures', 'Request more photos'], ['videos', 'Request more videos'], ['delivery', 'Request delivery information'], ['purchase', 'Submit a purchase enquiry']].map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div>
           <div class="field full"><label>Message *</label><textarea name="message" required placeholder="Tell us what you are looking for (brand, model, budget) or ask about a specific vehicle…"></textarea></div>
         </div>
         <input type="text" name="website" style="position:absolute;left:-9000px" tabindex="-1" autocomplete="off">
@@ -3053,7 +3446,7 @@ async function viewContact() {
       <div class="panel" style="margin-bottom:16px"><h3 style="margin-bottom:10px">DM Motor Group</h3>
         <div class="info-rows">
           ${s.email_sales ? `<div><span>Email</span><a href="mailto:${esc(s.email_sales)}">${esc(s.email_sales)}</a></div>` : ''}
-          ${s.address_primary ? `<div><span>Dubai showroom</span><span>${esc(s.address_primary)}</span></div>` : ''}
+          ${s.address_primary ? `<div><span>Showroom</span><span>${esc(s.address_primary)}</span></div>` : ''}
           ${s.address_secondary ? `<div><span>Doha office</span><span>${esc(s.address_secondary)}</span></div>` : ''}
           ${s.hours ? `<div><span>Hours</span><span>${esc(s.hours)}</span></div>` : ''}
           ${s.trade_license ? `<div><span>Licence</span><span>${esc(s.trade_license)}</span></div>` : ''}

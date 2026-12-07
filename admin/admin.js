@@ -162,6 +162,7 @@ const NAV = [
     { r: 'payments/failed', label: 'Failed payments', i: 'alert' },
     { r: 'payments/refunded', label: 'Refunded payments', i: 'refund' },
     { r: 'payment_history', label: 'Payment history', i: 'history' },
+    { r: 'payments/manual', label: 'Manual Bank Transfer', i: 'bank' },
     { r: 'payment_settings', label: 'Payment Settings', i: 'settings' },
     { r: 'flutterwave_settings', label: 'Flutterwave Payment Settings', i: 'plug' },
     { r: 'bank_accounts', label: 'Bank Transfer Settings', i: 'bank' },
@@ -324,7 +325,7 @@ const PAGES = {
   customers, enquiries, messages: customerMessages, ai_service: aiService, verification: verificationPage,
   ai_sessions: aiSessionsPage, ai_settings: aiSettingsPage,
   orders: ordersPage, reservations: reservationsPage, sales: salesPage,
-  payments: paymentsPage, payment_history: paymentHistoryPage,
+  payments: paymentsPage, payment_history: paymentHistoryPage, payments_manual: paymentsManualPage,
   payment_settings: paymentSettingsPage, flutterwave_settings: flutterwaveSettingsPage,
   bank_accounts: bankAccountsPage, ai_api_settings: aiApiSettingsPage,
   email_settings: emailSettingsPage, supabase_settings: supabaseSettingsPage,
@@ -357,6 +358,7 @@ async function doRenderRoute() {
   setPageMeta(h0.replace(/^\//, ''));
   const fn = (name === 'vehicles' && param) ? editorPage
     : (name === 'specifications' && param) ? (id => specificationsPage(id))
+    : (name === 'payments' && param === 'manual') ? paymentsManualPage
     : (PAGES[name] || PAGES.dashboard);
   pg.innerHTML = `<div class="pg-head"><div><span class="crumb">${esc(pageMeta(h0.replace(/^\//, '')).section)}</span><h1>Loading…</h1></div></div>`;
   try {
@@ -874,7 +876,11 @@ async function paymentsPage(initialFilter = '') {
         <td class="muted">${p.method === 'flutterwave' ? 'Flutterwave (online)' : 'Bank transfer'}</td>
         <td><b>${esc(p.currency)} ${Number(p.amount).toLocaleString()}</b></td>
         <td class="muted">${esc(p.bankName)}<br>${esc(p.accountName)}<br><code>${esc(p.accountNumber)}</code></td>
-        <td>${p.hasReceipt ? `<button class="btn btn-ghost sm" data-a="receipt" data-id="${p.id}">View receipt</button><br><span class="muted">${esc(p.receiptName || '')}</span>` : '<span class="muted">none uploaded</span>'}</td>
+        <td>
+          ${p.receiptUrl
+            ? `<div style="display:flex;flex-direction:column;gap:4px"><button class="btn btn-ghost sm" data-a="receipt" data-id="${p.id}" data-url="${esc(p.receiptUrl)}">View receipt</button><span class="muted" style="font-size:10.5px">${esc(p.receiptUrl.split('/').pop() || 'receipt')}</span></div>`
+            : '<span class="muted">none uploaded</span>'}
+        </td>
         <td class="muted">${esc(String(p.submittedAt || p.createdAt || '').slice(0, 10))}${p.submittedAt ? '<br>submitted' : ''}</td>
         <td><span class="status ${p.status === 'confirmed' ? 'published' : p.status === 'rejected' ? 'sold' : 'draft'}">${esc(p.statusLabel)}</span>
           ${p.reviewedBy ? `<br><span class="muted">by ${esc(p.reviewedBy)}</span>` : ''}
@@ -892,6 +898,8 @@ async function paymentsPage(initialFilter = '') {
     const id = b.dataset.id;
     try {
       if (b.dataset.a === 'receipt') {
+        const url = b.dataset.url || '';
+        if (url) { window.open(url, '_blank', 'noopener'); return; }
         const r = await api(`/api/admin/payments/${id}/receipt`);
         window.open(r.url, '_blank', 'noopener');
         return;
@@ -926,6 +934,95 @@ async function paymentsPage(initialFilter = '') {
         }
       }
       paymentsPage();
+    } catch (err) { toast(err.message, true); }
+  };
+}
+
+/* ================================================== MANUAL BANK TRANSFER
+   Dedicated admin view for manual bank transfer payments. Shows all bank
+   transfer orders with customer details, amounts, uploaded receipts and
+   approve/reject controls. An order is marked Paid only after a staff
+   member verifies the funds in the company bank account. ==================================== */
+async function paymentsManualPage() {
+  const data = await api('/api/admin/payments');
+  const all = (data.payments || []).filter((p) => (p.payment_method || 'bank_transfer') === 'bank_transfer');
+  const titleMap = { all: 'Manual Bank Transfers', pending: 'Pending', under_verification: 'Awaiting Verification', verified: 'Verified', rejected: 'Rejected', failed: 'Failed', refunded: 'Refunded' };
+  let filter = 'all';
+
+  pg.innerHTML = `
+  ${pgHead('PAYMENTS & FINANCE', 'Manual Bank Transfer', 'All manual bank transfer payments. Verify each transfer against the company bank account before marking it Paid.',
+    `<div class="pg-actions">
+      <button class="btn btn-ghost" onclick="location.hash='#/payments'">${ico('wallet')} All payments</button>
+      <button class="btn btn-ghost" onclick="paymentsManualPage()">${ico('refresh')} Refresh</button>
+    </div>`)}
+  <div class="toolbar segmented" id="mbFilters">
+    <button class="on" data-st="all">All <span class="muted">${all.length}</span></button>
+    <button data-st="under_verification">Awaiting verification <span class="muted">${all.filter((p) => p.status === 'awaiting_verification').length}</span></button>
+    <button data-st="pending">Pending <span class="muted">${all.filter((p) => p.status === 'pending').length}</span></button>
+    <button data-st="verified">Verified / Paid <span class="muted">${all.filter((p) => p.status === 'verified').length}</span></button>
+    <button data-st="rejected">Rejected <span class="muted">${all.filter((p) => p.status === 'rejected').length}</span></button>
+  </div>
+  <div class="panel"><div class="table-wrap"><table class="tbl" id="mbTbl"></table></div></div>`;
+
+  $$('#mbFilters [data-st]').forEach((b) => b.onclick = () => {
+    $$('#mbFilters [data-st]').forEach((x) => x.classList.remove('on')); b.classList.add('on'); filter = b.dataset.st; draw();
+  });
+
+  const draw = () => {
+    const rows = filter === 'all' ? all : all.filter((p) => p.status === filter);
+    $('#mbTbl').innerHTML = `<thead><tr><th>Order reference</th><th>Customer</th><th>Vehicle</th><th>Amount</th><th>Currency</th><th>Receipt</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+      ${rows.map((p) => {
+      const submitted = String(p.created_at || '').slice(0, 16).replace('T', ' ');
+      const statusClass = p.status === 'verified' ? 'published' : p.status === 'rejected' || p.status === 'failed' ? 'sold' : p.status === 'under_verification' ? 'reserved' : 'draft';
+      return `<tr>
+        <td><code>${esc(p.purchaseReference || p.payment_reference)}</code></td>
+        <td><b>${esc(p.customerName || '—')}</b><br><span class="muted">${esc(p.customerEmail || '')}</span></td>
+        <td>${esc(p.vehicle || '—')}</td>
+        <td><b>${esc(p.currency)} ${Number(p.amount).toLocaleString()}</b></td>
+        <td><span class="status">${esc(p.currency)}</span></td>
+        <td>
+          ${p.receiptUrl
+            ? `<div style="display:flex;flex-direction:column;gap:4px"><button class="btn btn-ghost sm" data-a="receipt" data-url="${esc(p.receiptUrl)}">View receipt</button><span class="muted" style="font-size:10.5px">${esc(p.receiptUrl.split('/').pop() || 'receipt')}</span></div>`
+            : '<span class="muted">none uploaded</span>'}
+        </td>
+        <td class="muted">${esc(submitted)}</td>
+        <td><span class="status ${statusClass}">${esc(p.statusLabel || p.status.replace(/_/g, ' '))}</span></td>
+        <td><div class="starrow">
+          ${p.status === 'under_verification' || p.status === 'pending'
+            ? `<button class="btn btn-ghost sm" data-a="verify" data-id="${p.id}">Verify</button><button class="btn btn-ghost sm" data-a="reject" data-id="${p.id}">Reject</button>`
+            : p.status === 'verified'
+              ? `<button class="btn btn-ghost sm" data-a="reject" data-id="${p.id}">Reject</button>`
+              : ''}
+        </div></td>
+      </tr>`;
+    }).join('') || '<tr><td colspan="9" data-label="" style="justify-content:center;color:var(--faint);text-align:center">No manual bank transfer payments in this view yet.</td></tr>'}</tbody>`;
+  };
+  draw();
+
+  $('#mbTbl').onclick = async (e) => {
+    const b = e.target.closest('button[data-a]'); if (!b) return;
+    const id = b.dataset.id;
+    try {
+      if (b.dataset.a === 'receipt') {
+        const url = b.dataset.url || '';
+        if (url) { window.open(url, '_blank', 'noopener'); return; }
+        const r = await api(`/api/admin/payments/${id}/receipt`);
+        window.open(r.url, '_blank', 'noopener');
+        return;
+      }
+      let note = '';
+      if (b.dataset.a === 'verify') {
+        note = prompt('Confirm this bank transfer? Enter the amount you received in the company bank account:', '');
+        if (note === null) return;
+        if (!note.trim()) { toast('Confirmation needs the amount you actually received.', true); return; }
+        note = 'Bank verified: received ' + note.trim();
+      } else if (b.dataset.a === 'reject') {
+        note = prompt('Why is this payment rejected? The customer sees this note:', '');
+        if (note === null) return;
+      }
+      await api(`/api/admin/purchase-payments/${id}/verify`, { method: 'PUT', body: { status: b.dataset.a === 'verify' ? 'verified' : 'rejected', reviewNote: note || '' } });
+      toast('Payment updated.');
+      paymentsManualPage();
     } catch (err) { toast(err.message, true); }
   };
 }
@@ -1142,7 +1239,7 @@ async function editorPage(id) {
       <div class="panel"><h3>Pricing & condition</h3><div class="fgrid">
         ${f('Selling price (0 = price on request)', 'price', 'number', 'min=0 step=1')}${f('Currency', 'currency')}
         ${f('Mileage (km) *', 'mileage', 'number', 'required min=0')}${f('Condition', 'condition')}
-        <div><label>Availability / location</label><input name="location" value="${esc(v?.location || '')}" placeholder="e.g. Dubai, UAE Showroom"></div>
+        <div><label>Availability / location</label><input name="location" value="${esc(v?.location || '')}" placeholder="e.g. Garland, TX, USA"></div>
       </div></div>
       <div class="panel"><h3>Specification</h3><div class="fgrid">
         ${f('Engine size', 'engine')}${f('Transmission', 'transmission')}
@@ -1496,13 +1593,13 @@ async function youtubeAutomation() {
         <div><label>Automation</label><select id="ytEnabled"><option value="false">Disabled</option><option value="true">Enabled</option></select></div>
         <div><label>Status</label><select id="ytPaused"><option value="false">Running</option><option value="true">Paused</option></select></div>
         <div><label>Publishing time (HH:MM)</label><div style="display:flex;gap:8px"><input id="ytHour" type="number" min="0" max="23" style="width:70px"><input id="ytMinute" type="number" min="0" max="59" style="width:70px"></div></div>
-        <div><label>Time zone</label><input id="ytTz" type="text" placeholder="Asia/Dubai"></div>
+        <div><label>Time zone</label><input id="ytTz" type="text" placeholder="America/Chicago"></div>
         <div><label>Videos per day</label><select id="ytPerDay"><option>1</option><option>2</option><option>3</option><option>4</option></select></div>
         <div><label>Frequency — days before re-promoting the same vehicle</label><input id="ytFreq" type="number" min="1" max="3650"></div>
         <div><label>Vehicle selection</label><select id="ytSelection"><option value="auto">Automatic (least recently promoted)</option><option value="manual">Manual — I choose the vehicle</option></select></div>
         <div><label>Privacy of new videos</label><select id="ytPrivacy"><option value="private">Private (test first)</option><option value="unlisted">Unlisted</option><option value="public">Public</option></select></div>
         <div><label>Automatic thumbnail</label><select id="ytThumb"><option value="true">From the vehicle's own video frames</option><option value="false">Let YouTube choose</option></select></div>
-        <div class="full"><label>Extra tags (comma separated)</label><input id="ytTags" type="text" placeholder="Dubai cars, luxury cars for sale"></div>
+        <div class="full"><label>Extra tags (comma separated)</label><input id="ytTags" type="text" placeholder="American market, luxury cars for sale"></div>
       </div>
       <div class="rowbtns" style="margin-top:12px">
         <button class="btn btn-gold" id="ytSave">Save settings</button>
@@ -1566,7 +1663,7 @@ async function youtubeAutomation() {
     $('#ytPaused').value = s.paused ? 'true' : 'false';
     $('#ytHour').value = String(s.publishHour ?? 10);
     $('#ytMinute').value = String(s.publishMinute ?? 0);
-    $('#ytTz').value = s.timezone || 'Asia/Dubai';
+    $('#ytTz').value = s.timezone || 'America/Chicago';
     $('#ytPerDay').value = String(s.videosPerDay ?? 1);
     $('#ytFreq').value = String(s.frequencyDays ?? 30);
     $('#ytSelection').value = s.selectionMode || 'auto';
@@ -1606,7 +1703,7 @@ async function youtubeAutomation() {
       await api('/api/admin/youtube/settings', { method: 'PUT', body: {
         enabled: $('#ytEnabled').value === 'true', paused: $('#ytPaused').value === 'true',
         publish_hour: +$('#ytHour').value || 0, publish_minute: +$('#ytMinute').value || 0,
-        timezone: $('#ytTz').value.trim() || 'Asia/Dubai', videos_per_day: +$('#ytPerDay').value || 1,
+        timezone: $('#ytTz').value.trim() || 'America/Chicago', videos_per_day: +$('#ytPerDay').value || 1,
         frequency_days: +$('#ytFreq').value || 30, selection_mode: $('#ytSelection').value,
         auto_selection: true, auto_thumbnail: $('#ytThumb').value === 'true',
         privacy_status: $('#ytPrivacy').value, category_id: '2',
@@ -2009,7 +2106,6 @@ async function enquiries(filter) {
         <button class="btn btn-ghost sm" id="eqSaveNotes">Save notes</button>
         <button class="btn btn-gold sm" id="eqNotify">Notify customer (in-app)</button>
         ${e.email ? `<a class="btn btn-ghost sm" href="mailto:${esc(e.email)}?subject=Your DM Motor Group enquiry #${e.id}">Reply by email</a>` : ''}
-        ${e.phone ? `<a class="btn btn-ghost sm" href="https://wa.me/${esc(e.phone.replace(/[^0-9]/g, ''))}" target="_blank">WhatsApp customer</a>` : ''}
       </div>`);
     $$('#modal [data-s]').forEach((b) => b.onclick = async () => { await api(`/api/admin/enquiries/${e.id}`, { method: 'PUT', body: { status: b.dataset.s } }); toast(`Enquiry #${e.id} → ${b.dataset.s}.`); enquiries(location.hash.split('/')[2] || ''); });
     $('#eqSaveNotes').onclick = async () => { await api(`/api/admin/enquiries/${e.id}`, { method: 'PUT', body: { adminNotes: $('#eqNotes').value } }); toast('Notes saved to database.'); };
@@ -2062,7 +2158,7 @@ async function testimonials() {
       </div>
     </div>`).join('') || '<div class="empty">No testimonials yet. Add only genuine customer feedback — this system never fabricates reviews.</div>'}</div>`;
   $('#addT').onclick = () => modal(`<h2>Add a collected testimonial</h2><p class="muted" style="margin-bottom:12px">Record feedback collected by the dealership. Nothing is invented automatically.</p>
-    <div><label>Name</label><input id="t_name"></div><div><label>Location / context</label><input id="t_loc" placeholder="e.g. Doha, Qatar — bought LX 600"></div>
+    <div><label>Name</label><input id="t_name"></div><div><label>Location / context</label><input id="t_loc" placeholder="e.g. Garland, TX - bought LX 600"></div>
     <div><label>Rating (1–5)</label><input id="t_rate" type="number" min="1" max="5" value="5"></div>
     <div style="margin-top:8px"><label>Testimonial text</label><textarea id="t_text"></textarea></div>
     <button class="btn btn-gold" style="margin-top:14px" id="tGo">Save (published)</button>`);
@@ -2273,7 +2369,7 @@ const COMPANY_DOC_LABELS = {
   articles_incorporation: 'Articles of Incorporation',
   business_license: 'Applicable Business Licenses',
   tax_registration: 'Tax Registration Documents',
-  uae_trade_license: 'UAE Trade License (optional — only with genuine UAE registration)',
+  international_registration: 'International Registration Documents (optional — only if applicable)',
 };
 async function companyPage() {
   if (state.user.role !== 'admin') {
@@ -2402,7 +2498,7 @@ async function settingsPage() {
   <div class="pg-head"><div><span class="crumb">Configuration</span><h1>Dealership settings</h1></div></div>
   <form id="setForm"><div class="panel"><h3>Company profile</h3><div class="fgrid">
     ${F(s, 'company_name', 'Company name')}${F(s, 'company_logo', 'Company logo URL (https://… or /path)')}${F(s, 'tagline', 'Tagline')}${F(s, 'phone_main', 'Main telephone')}${F(s, 'phone_sales', 'Sales telephone')}
-    ${F(s, 'whatsapp', 'WhatsApp number (digits incl. country code)')}${F(s, 'email_sales', 'Sales email')}
+    ${F(s, 'whatsapp', 'WhatsApp number (retired — not used; contact is by email and messaging only)')}${F(s, 'email_sales', 'Sales email')}
     ${F(s, 'email_support', 'Support email')}${F(s, 'currency', 'Default currency code')}
     ${T(s, 'address_primary', 'Primary showroom address')}${T(s, 'address_secondary', 'Secondary address')}${T(s, 'hours', 'Opening hours')}
   </div></div>
@@ -2533,7 +2629,7 @@ async function aiService() {
       <div><label>Daily email cap</label><input name="daily_email_cap" type="number" min="0" max="500" value="${esc(String(s.daily_email_cap == null ? 100 : s.daily_email_cap))}"></div>
       <div><label>Reply delay (seconds)</label><input name="reply_delay_seconds" type="number" min="0" max="86400" value="${esc(String(s.reply_delay_seconds == null ? 20 : s.reply_delay_seconds))}"></div>
       <div><label>Follow-up after (hours, 0=off)</label><input name="followup_hours" type="number" min="0" max="720" value="${esc(String(s.followup_hours == null ? 48 : s.followup_hours))}"></div>
-      <div><label>Timezone</label><input name="timezone" value="${esc(s.timezone || 'Asia/Dubai')}"></div>
+      <div><label>Timezone</label><input name="timezone" value="${esc(s.timezone || 'America/Chicago')}"></div>
       <div class="full"><label>Communication tone</label><input name="tone" value="${esc(s.tone || 'warm, professional, respectful and reassuring')}"></div>
       <div class="full"><label>Custom instructions (applied to every AI email)</label><textarea name="instructions" style="min-height:90px">${esc(s.instructions || '')}</textarea></div>
       <div class="full"><label>Sign-off</label><input name="signature" value="${esc(s.signature || 'Warm regards,')}"></div>
@@ -3645,7 +3741,7 @@ async function videoScannerPage() {
   const statusBadge = (r) => `<span class="status ${r.status === 'published' ? 'published' : r.status === 'approved' ? 'reserved' : r.status === 'rejected' ? 'sold' : 'draft'}">${esc(r.status || 'needs_review')}</span>`;
   pg.innerHTML = `
   ${pgHead('AUTOMATION & CONTENT', 'AI Vehicle Video Scanner',
-    'Every WhatsApp vehicle video is examined individually. Identification comes from the video; prices come only from recorded research.',
+    'Every vehicle video is examined individually. Identification comes from the video; prices come only from recorded research.',
     `<button class="btn btn-gold" id="scanAll">${ico('video')} Scan All Videos</button>${reloadBtn('videoScannerPage()')}`)}
   <div class="stat-grid">
     ${statCard('Vehicles identified (all)', st.vehiclesIdentified || 0, 'car')}

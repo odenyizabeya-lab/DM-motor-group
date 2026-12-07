@@ -72,35 +72,35 @@ function shade(hex, amt) {
 }
 
 const CARS = [
-  { brand: 'Mercedes-Benz', model: 'S 580 4MATIC Sedan', year: 2023, price: 118900, mileage: 12400, engine: '4.0 L V8 Biturbo', transmission: 'Automatic 9G-TRONIC', fuel: 'Petrol', body: 'Sedan', ext: 'Obsidian Black', int: 'Macchiato Beige Nappa Leather', category: 'luxury', color: '#26272b', featured: 1, status: 'published', location: 'Dubai, UAE Showroom', vin: 'WDD2231761A342117',
+  { brand: 'Mercedes-Benz', model: 'S 580 4MATIC Sedan', year: 2023, price: 118900, mileage: 12400, engine: '4.0 L V8 Biturbo', transmission: 'Automatic 9G-TRONIC', fuel: 'Petrol', body: 'Sedan', ext: 'Obsidian Black', int: 'Macchiato Beige Nappa Leather', category: 'luxury', color: '#26272b', featured: 1, status: 'published', location: 'Garland, TX, USA', vin: 'WDD2231761A342117',
     desc: 'Flagship S-Class in immaculate condition, one owner, full Mercedes-Benz service history. Executive rear cabin with reclining seats, Burmester 4D Surround and augmented-reality head-up display. Imported, duty paid, with complete documentation.' },
-  { brand: 'BMW', model: 'X7 xDrive40i', year: 2022, price: 84500, mileage: 28900, engine: '3.0 L Inline-6 Mild-Hybrid', transmission: 'Automatic 8-Speed', fuel: 'Petrol', body: 'SUV', ext: 'Mineral White', int: 'Merino Coffee Leather', category: 'suv', color: '#e6e8ea', featured: 1, status: 'published', location: 'Dubai, UAE Showroom', vin: '5UX23EM06N9E12345',
+  { brand: 'BMW', model: 'X7 xDrive40i', year: 2022, price: 84500, mileage: 28900, engine: '3.0 L Inline-6 Mild-Hybrid', transmission: 'Automatic 8-Speed', fuel: 'Petrol', body: 'SUV', ext: 'Mineral White', int: 'Merino Coffee Leather', category: 'suv', color: '#e6e8ea', featured: 1, status: 'published', location: 'Garland, TX, USA', vin: '5UX23EM06N9E12345',
     desc: 'Seven-seat luxury SUV with panoramic Sky Lounge roof, Live Cockpit Professional and adaptive air suspension. Dealer maintained with full records. New tyres fitted at delivery.' },
-  { brand: 'Porsche', model: '911 Carrera (992)', year: 2021, price: 138000, mileage: 18600, engine: '3.0 L Flat-6 Twin-Turbo', transmission: 'PDK Dual-Clutch', fuel: 'Petrol', body: 'Coupe', ext: 'Guards Red', int: 'Black Leather', category: 'sports', color: '#b52a1e', featured: 1, status: 'reserved', location: 'Dubai, UAE Showroom', vin: 'WP0ZZZ99ZMS271208',
+  { brand: 'Porsche', model: '911 Carrera (992)', year: 2021, price: 138000, mileage: 18600, engine: '3.0 L Flat-6 Twin-Turbo', transmission: 'PDK Dual-Clutch', fuel: 'Petrol', body: 'Coupe', ext: 'Guards Red', int: 'Black Leather', category: 'sports', color: '#b52a1e', featured: 1, status: 'reserved', location: 'Garland, TX, USA', vin: 'WP0ZZZ99ZMS271208',
     desc: 'Immaculate 992 Carrera with Sport Chrono package, PASM sport suspension and BOSE Surround. Two owners, accident-free, Porsche Approved inspection completed this month. Reservation now under deposit.' },
-  { brand: 'Tesla', model: 'Model S Plaid', year: 2023, price: 99500, mileage: 9200, engine: 'Tri-Motor Electric 1,020 hp', transmission: 'Single-Speed Automatic', fuel: 'Electric', body: 'Sedan', ext: 'Pearl White', int: 'Black & White Vegan Leather', category: 'electric', color: '#f2f3f5', featured: 0, status: 'published', location: 'Dubai, UAE Showroom', vin: '5YJSA1E62PF482301',
+  { brand: 'Tesla', model: 'Model S Plaid', year: 2023, price: 99500, mileage: 9200, engine: 'Tri-Motor Electric 1,020 hp', transmission: 'Single-Speed Automatic', fuel: 'Electric', body: 'Sedan', ext: 'Pearl White', int: 'Black & White Vegan Leather', category: 'electric', color: '#f2f3f5', featured: 0, status: 'published', location: 'Garland, TX, USA', vin: '5YJSA1E62PF482301',
     desc: 'Three-motor Plaid with Full Self-Driving hardware, 21" Arachnid wheels and carbon-sleeved rotors. Battery health certified at 97%. Range 600 km (WLTP).' },
   { brand: 'Toyota', model: 'Land Cruiser 300 VX', year: 2022, price: 89000, mileage: 34800, engine: '3.5 L V6 Twin-Turbo', transmission: 'Automatic 10-Speed', fuel: 'Petrol', body: 'SUV', ext: 'Precious White Pearl', int: 'Beige Leather', category: 'suv', color: '#f4f1ea', featured: 1, status: 'published', location: 'Doha, Qatar Showroom', vin: 'JTMHV05J204109876',
     desc: 'GCC-specification Land Cruiser 300 VX-R with radar cruiser safety pack, rear entertainment and cool box. Single owner, Toyota service contract active until 2027.' },
-  { brand: 'Land Rover', model: 'Range Rover Autobiography LWB', year: 2023, price: 142000, mileage: 21400, engine: '4.4 L V8 Twin-Turbo', transmission: 'Automatic 8-Speed', fuel: 'Petrol', body: 'SUV', ext: 'Santorini Black', int: 'Perlino & Ebony Semi-Aniline', category: 'luxury', color: '#1d1f23', featured: 0, status: 'sold', location: 'Dubai, UAE Showroom', vin: 'SALKPBE73PA112745',
+  { brand: 'Land Rover', model: 'Range Rover Autobiography LWB', year: 2023, price: 142000, mileage: 21400, engine: '4.4 L V8 Twin-Turbo', transmission: 'Automatic 8-Speed', fuel: 'Petrol', body: 'SUV', ext: 'Santorini Black', int: 'Perlino & Ebony Semi-Aniline', category: 'luxury', color: '#1d1f23', featured: 0, status: 'sold', location: 'Garland, TX, USA', vin: 'SALKPBE73PA112745',
     desc: 'Long-wheelbase Autobiography with Executive Class rear seating, Meridian Signature audio and soft-close doors. Sold to a private client; the vehicle record is retained for archive transparency.' },
-  { brand: 'Audi', model: 'A8 L 55 TFSI quattro', year: 2022, price: 92300, mileage: 26300, engine: '3.0 L V6 TFSI Mild-Hybrid', transmission: 'Tiptronic 8-Speed', fuel: 'Petrol', body: 'Sedan', ext: 'Mythos Black', int: 'Valcona Leather Saddle Brown', category: 'sedan', color: '#232529', featured: 0, status: 'published', location: 'Dubai, UAE Showroom', vin: 'WAUZZZ8E3LA008512',
+  { brand: 'Audi', model: 'A8 L 55 TFSI quattro', year: 2022, price: 92300, mileage: 26300, engine: '3.0 L V6 TFSI Mild-Hybrid', transmission: 'Tiptronic 8-Speed', fuel: 'Petrol', body: 'Sedan', ext: 'Mythos Black', int: 'Valcona Leather Saddle Brown', category: 'sedan', color: '#232529', featured: 0, status: 'published', location: 'Garland, TX, USA', vin: 'WAUZZZ8E3LA008512',
     desc: 'Executive A8 L with active suspension, HD Matrix LED headlights and rear-seat relaxation package. Comprehensive service history, last inspection passed with no advisories.' },
   { brand: 'Lexus', model: 'LX 600 F Sport', year: 2023, price: 115000, mileage: 15200, engine: '3.4 L V6 Twin-Turbo', transmission: 'Automatic 10-Speed', fuel: 'Petrol', body: 'SUV', ext: 'UltraWhite', int: 'Circuit Red Leather', category: 'suv', color: '#f0f2f4', featured: 0, status: 'published', location: 'Doha, Qatar Showroom', vin: 'JTJGB7CX030126784',
     desc: 'F Sport specification with Torsen limited-slip differential, 25-speaker Mark Levinson audio and panoramic monitor pack. Balance of Lexus warranty applies.' },
-  { brand: 'Ford', model: 'F-150 Lariat supercrew', year: 2021, price: 52800, mileage: 58200, engine: '3.5 L EcoBoost V6', transmission: 'Automatic 10-Speed', fuel: 'Petrol', body: 'Pickup', ext: 'Agate Grey', int: 'Black ActiveX', category: 'truck', color: '#6a6f75', featured: 0, status: 'published', location: 'Dubai, UAE Showroom', vin: '1FTFW1E85MFD22190',
+  { brand: 'Ford', model: 'F-150 Lariat supercrew', year: 2021, price: 52800, mileage: 58200, engine: '3.5 L EcoBoost V6', transmission: 'Automatic 10-Speed', fuel: 'Petrol', body: 'Pickup', ext: 'Agate Grey', int: 'Black ActiveX', category: 'truck', color: '#6a6f75', featured: 0, status: 'published', location: 'Garland, TX, USA', vin: '1FTFW1E85MFD22190',
     desc: 'Dependable Lariat trim with Pro Power Onboard, tailgate work surface and tow package rated to 5.4 t. Ex-fleet, two-year maintenance log included. Ideal for trade and commercial use.' },
-  { brand: 'Mercedes-AMG', model: 'GT 63 S 4-Door', year: 2020, price: 118000, mileage: 41200, engine: '4.0 L V8 Biturbo 639 hp', transmission: 'AMG SPEEDSHIFT 9G', fuel: 'Petrol', body: 'Coupe', ext: 'AMG Green Hell Magno', int: 'AMG Nappa Black/Yellow', category: 'sports', color: '#5b6b1f', featured: 0, status: 'published', location: 'Dubai, UAE Showroom', vin: 'WDD2906881A557712',
+  { brand: 'Mercedes-AMG', model: 'GT 63 S 4-Door', year: 2020, price: 118000, mileage: 41200, engine: '4.0 L V8 Biturbo 639 hp', transmission: 'AMG SPEEDSHIFT 9G', fuel: 'Petrol', body: 'Coupe', ext: 'AMG Green Hell Magno', int: 'AMG Nappa Black/Yellow', category: 'sports', color: '#5b6b1f', featured: 0, status: 'published', location: 'Garland, TX, USA', vin: 'WDD2906881A557712',
     desc: 'Aero package with rear airfoil, carbon roof and AMG Dynamic Plus. Track-day prepared and dealer-inspected. Honest drive-away pricing — papers available on request.' },
-  { brand: 'Toyota', model: 'Camry Hybrid Premium', year: 2023, price: 34900, mileage: 22800, engine: '2.5 L Hybrid 218 hp', transmission: 'e-CVT Automatic', fuel: 'Hybrid', body: 'Sedan', ext: 'Platinum Silver', int: 'Grey Fabric', category: 'family', color: '#c7cbcf', featured: 0, status: 'published', location: 'Dubai, UAE Showroom', vin: '4T1C31AK7PU700311',
+  { brand: 'Toyota', model: 'Camry Hybrid Premium', year: 2023, price: 34900, mileage: 22800, engine: '2.5 L Hybrid 218 hp', transmission: 'e-CVT Automatic', fuel: 'Hybrid', body: 'Sedan', ext: 'Platinum Silver', int: 'Grey Fabric', category: 'family', color: '#c7cbcf', featured: 0, status: 'published', location: 'Garland, TX, USA', vin: '4T1C31AK7PU700311',
     desc: 'Efficient family hybrid with Toyota Safety Sense 2.5+, wireless CarPlay and blind-spot monitor. Balance of 3-year manufacturer warranty and one free service.' },
-  { brand: 'Volkswagen', model: 'ID.4 Pro Performance', year: 2023, price: 41200, mileage: 16700, engine: 'Single Motor Electric 204 hp', transmission: 'Single-Speed Automatic', fuel: 'Electric', body: 'SUV', ext: 'Moonstone Grey', int: 'Black Sensed Fabric', category: 'electric', color: '#8b9298', featured: 0, status: 'published', location: 'Dubai, UAE Showroom', vin: 'WVGTMPE27PP044512',
+  { brand: 'Volkswagen', model: 'ID.4 Pro Performance', year: 2023, price: 41200, mileage: 16700, engine: 'Single Motor Electric 204 hp', transmission: 'Single-Speed Automatic', fuel: 'Electric', body: 'SUV', ext: 'Moonstone Grey', int: 'Black Sensed Fabric', category: 'electric', color: '#8b9298', featured: 0, status: 'published', location: 'Garland, TX, USA', vin: 'WVGTMPE27PP044512',
     desc: '62 kWh battery certified at 94% health, WLTP range 520 km, DC fast-charging to 135 kW. One owner, complete digital service file.' },
-  { brand: 'Rolls-Royce', model: 'Ghost V12', year: 2022, price: 358000, mileage: 8400, engine: '6.75 L Twin-Turbo V12', transmission: 'Automatic 8-Speed', fuel: 'Petrol', body: 'Sedan', ext: 'Arctic White over Bespoke Gold', int: 'Bespoke Cashmere & Leather', category: 'luxury', color: '#f7f6f2', featured: 1, status: 'published', location: 'Dubai, UAE Showroom', vin: 'SCA666S00NUX81234',
+  { brand: 'Rolls-Royce', model: 'Ghost V12', year: 2022, price: 358000, mileage: 8400, engine: '6.75 L Twin-Turbo V12', transmission: 'Automatic 8-Speed', fuel: 'Petrol', body: 'Sedan', ext: 'Arctic White over Bespoke Gold', int: 'Bespoke Cashmere & Leather', category: 'luxury', color: '#f7f6f2', featured: 1, status: 'published', location: 'Garland, TX, USA', vin: 'SCA666S00NUX81234',
     desc: 'A bespoke Ghost in Arctic White with 21" part-polished wheels, Starlight Headliner, RR Communications Lounge and azimuth Blue clock. Delivered new in this market, owner’s manual, umbrellas and tool set complete.' },
-  { brand: 'Honda', model: 'CR-V e:HEV Executive', year: 2022, price: 29800, mileage: 31500, engine: '2.0 L Hybrid 184 hp', transmission: 'e-CVT Automatic', fuel: 'Hybrid', body: 'SUV', ext: 'Radiant Red', int: 'Black Fabric', category: 'family', color: '#a3262b', featured: 0, status: 'published', location: 'Dubai, UAE Showroom', vin: '7FARW2H87NE033455',
+  { brand: 'Honda', model: 'CR-V e:HEV Executive', year: 2022, price: 29800, mileage: 31500, engine: '2.0 L Hybrid 184 hp', transmission: 'e-CVT Automatic', fuel: 'Hybrid', body: 'SUV', ext: 'Radiant Red', int: 'Black Fabric', category: 'family', color: '#a3262b', featured: 0, status: 'published', location: 'Garland, TX, USA', vin: '7FARW2H87NE033455',
     desc: 'Well-kept Executive hybrid with heated front seats, Honda Sensing suite and power tailgate. Two keys, handbook pack and two stamped service visits.' },
-  { brand: 'Porsche', model: 'Taycan 4S', year: 2022, price: 108900, mileage: 19300, engine: 'Dual-Motor Electric 530 hp', transmission: '2-Speed Automatic', fuel: 'Electric', body: 'Sedan', ext: 'Carmine Red', int: 'Slate Grey OLEA Club Leather', category: 'electric', color: '#8e1d22', featured: 1, status: 'published', location: 'Dubai, UAE Showroom', vin: 'WP0ZZZ9Y1NSI12345',
+  { brand: 'Porsche', model: 'Taycan 4S', year: 2022, price: 108900, mileage: 19300, engine: 'Dual-Motor Electric 530 hp', transmission: '2-Speed Automatic', fuel: 'Electric', body: 'Sedan', ext: 'Carmine Red', int: 'Slate Grey OLEA Club Leather', category: 'electric', color: '#8e1d22', featured: 1, status: 'published', location: 'Garland, TX, USA', vin: 'WP0ZZZ9Y1NSI12345',
     desc: 'Taycan 4S with Performance Battery Plus, adaptive air suspension and Sport Chrono. Battery certificate supplied at listing; 800 V charging verified.' },
   { brand: 'Mercedes-Benz', model: 'G 63 AMG', year: 2021, price: 198000, mileage: 26400, engine: '4.0 L V8 Biturbo 585 hp', transmission: 'AMG SPEEDSHIFT 9G', fuel: 'Petrol', body: 'SUV', ext: 'Designo Cardinal Red', int: 'designo Nappa Black', category: 'luxury', color: '#7d1620', featured: 1, status: 'published', location: 'Doha, Qatar Showroom', vin: 'W1NYC7HJ0MX422190',
     desc: 'Night Package G 63 with carbon trim, Burmester 3D audio, 22" AMG cross-spoke forged wheels and rear-seat entertainment. Certified pre-owned with report on file.' },
@@ -138,30 +138,30 @@ if (q.get('SELECT id FROM users WHERE role = ? LIMIT 1', 'admin')) { console.log
 
 /* staff */
 q.run('INSERT INTO users (email, password_hash, name, phone, role) VALUES (?,?,?,?,?)',
-  'admin@dmmotorgroup.com', hashPassword('Admin#2026'), 'Platform Administrator', '+971 50 447 8712', 'admin');
+  'admin@dmmotorgroup.com', hashPassword('Admin#2026'), 'Platform Administrator', '', 'admin');
 q.run('INSERT INTO users (email, password_hash, name, phone, role) VALUES (?,?,?,?,?)',
-  'sales@dmmotorgroup.com', hashPassword('Sales#2026'), 'Sofia Nakamura — Sales Director', '+971 55 300 2255', 'manager');
+  'sales@dmmotorgroup.com', hashPassword('Sales#2026'), 'Sofia Nakamura — Sales Director', '', 'manager');
 
 /* dealership settings */
 const SETTINGS = {
   company_name: 'DM Motor Group',
-  tagline: 'Premium international automobile dealership — verified vehicles, transparent pricing, worldwide delivery.',
-  phone_main: '+971 4 584 2200', phone_sales: '+971 50 447 8712',
-  whatsapp: '971504478712',
+  tagline: 'Premium United States automobile dealership — verified vehicles, transparent pricing, worldwide delivery.',
+  phone_main: '', phone_sales: '',
+  whatsapp: '',
   email_sales: 'sales@dmmotorgroup.com', email_support: 'support@dmmotorgroup.com',
-  address_primary: 'Showroom 4, Al Awir Auto Market, PO Box 22114, Dubai, United Arab Emirates',
-  address_secondary: 'Marina District Showroom, Al Sadd, Doha, Qatar',
+  address_primary: '3005 Flameleaf St, Garland, TX 75044-6539, USA',
+  address_secondary: '',
   hours: 'Mon–Sat 9:00–19:00 · Sunday showings by appointment',
-  trade_license: 'DED Dubai — licence on display in showroom; verified copy viewable on inspection.',
+  trade_license: '',
   payment_info: 'Pay online with Flutterwave — cards and other supported methods — or pay by bank transfer to our verified company accounts. Details are issued with your transaction reference — we never ask for card details or transfers through messaging apps. Bank charges for international wires are payable by the buyer.',
   inspection_note: 'Vehicles marked “dealership inspected” have passed our 150-point workshop inspection; “third-party inspected” carry an independent report. Reports are available in the showroom.',
   social_instagram: 'https://instagram.com/dmmotorgroup', social_facebook: 'https://facebook.com/dmmotorgroup', social_youtube: 'https://youtube.com/@dmmotorgroup', social_linkedin: 'https://linkedin.com/company/dmmotorgroup',
   currency: 'USD', per_page: '12', dev_reset_tokens: '1',
-  verification_status: 'verified',
-  verification_legal_name: 'DM Motor Group Limited',
-  verification_registration_no: 'DED 3326673',
-  verification_verified_at: '2026-11-01 10:00',
-  verification_note: 'Company legal name and registration number verified against the Dubai Department of Economic Development register and supporting documents supplied by the dealership. Email address verified as the official account used for all customer communication.',
+  verification_status: 'not_verified',
+  verification_legal_name: '',
+  verification_registration_no: '',
+  verification_verified_at: '',
+  verification_note: '',
   /* AI customer service */
   ai_assistant_enabled: '1',
   ai_provider: 'gemini',
@@ -221,6 +221,15 @@ try {
 } catch (e) {
   console.log('ffmpeg not found — skipping demo videos. (Your uploaded videos appear here in full length.)');
 }
+
+/* ===== Bank account for manual bank transfers (customers see active accounts at checkout) ===== */
+q.run(`INSERT INTO bank_accounts (bankName, accountName, accountNumber, accountType, currency, country, branch, swift, iban, label, instructions, active, position, created_at)
+  VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+  'Bank of America, N.A.', 'DONNA MOURRA', '8981 7373 1324', 'Checking Account', 'USD', 'United States',
+  '2546 SW 12TH ST, BOYNTON BEACH, FL 33426', '', '',
+  'Bank of America · Checking · USD',
+  'Transfer the exact amount shown at checkout and quote your order reference as the payment reference. Our accounts team verifies every transfer by hand before the order is confirmed.',
+  1, 0, new Date().toISOString());
 
 /* banners */
 q.run('INSERT INTO banners (title, subtitle, image, link, position, active) VALUES (?,?,?,?,?,1)',
