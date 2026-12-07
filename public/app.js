@@ -13,145 +13,33 @@ const priceText = (n, cur = 'USD') => (Number(n) > 0 ? fmtMoney(n, cur) : 'Price
 const fmtMi = (n) => Number(n || 0).toLocaleString('en-US') + ' mi';
 const mileageText = (v) => (Number(v && v.mileage) > 0 ? fmtMi(v.mileage) : '');
 const yearText = (v) => (Number(v && v.year) > 0 ? String(v.year) : '');
-/* Wikipedia-first research. Every link is resolved through Wikipedia's API to
- * a real article URL — never a search results page, never a fabricated title. */
-const WIKI_API = 'https://en.wikipedia.org/w/api.php';
-const WIKI_LOGO = 'https://en.wikipedia.org/static/images/project-logos/enwiki.png';
-const GOOGLE_LOGO = 'https://www.gstatic.com/images/branding/product/2x/googleg_48dp.png';
-const COMPONENT_LABELS = ['Tyres', 'Engine', 'Transmission', 'Body design', 'Braking system', 'Suspension system', 'Headlights & lighting', 'Interior & dashboard', 'Seats & upholstery', 'Wheels & rims', 'Exhaust system', 'Fuel system', 'Battery & electrical', 'Safety systems', 'Vehicle technology', 'Air conditioning', 'Navigation system', 'Reverse camera', 'Parking sensors', 'Sunroof', 'Alloy wheels', 'Steering wheel', 'Taillights', 'Front bumper', 'Rear bumper', 'Cameras & sensors', 'Infotainment'];
-const WIKI_COMPONENT_QUERY = {
-  'Tyres': 'Tire', 'Engine': 'Internal combustion engine', 'Transmission': 'Automatic transmission', 'Body design': 'Automobile body',
-  'Braking system': 'Disc brake', 'Suspension system': 'Suspension (vehicle)', 'Headlights & lighting': 'Headlamp',
-  'Interior & dashboard': 'Dashboard', 'Seats & upholstery': 'Car seat', 'Wheels & rims': 'Alloy wheel',
-  'Exhaust system': 'Exhaust system', 'Fuel system': 'Fuel system', 'Battery & electrical': 'Automotive battery',
-  'Safety systems': 'Advanced driver-assistance systems', 'Vehicle technology': 'Automotive technology',
-  'Air conditioning': 'Automotive air conditioning', 'Navigation system': 'Navigation system',
-  'Reverse camera': 'Rear-view camera', 'Parking sensors': 'Parking sensor', 'Sunroof': 'Sunroof', 'Alloy wheels': 'Alloy wheel',
-  'Steering wheel': 'Steering wheel', 'Taillights': 'Automotive lighting', 'Front bumper': 'Bumper (car)', 'Rear bumper': 'Bumper (car)', 'Cameras & sensors': 'Advanced driver-assistance systems',
-  'Infotainment': 'In-car entertainment',
-};
 const NON_COMPONENT_ROWS = /^(selling price|price|mileage|vin|condition|registration|location|ownership|inspection|inspection notes|exterior colour|interior colour|make|model|year|engine number|seating capacity|number of doors|dimensions|fuel economy|overall condition|exterior condition|interior condition|engine condition|tyre condition|accident history|visible damage|mechanical issues established)$/i;
 let currentDetailVehicle = null;
-let currentWiki = new Map();
-const wikiCache = new Map();
-let wikiStatic = null;
-let wikiStaticPromise = null;
-const normWiki = (s) => String(s || '').toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
-function loadWikiStatic() {
-  if (!wikiStaticPromise) wikiStaticPromise = fetch('/wiki-refs.json?v=1')
-    .then((r) => r.json()).then((j) => { wikiStatic = (j && j.entries) || {}; return wikiStatic; })
-    .catch(() => { wikiStatic = {}; return wikiStatic; });
-  return wikiStaticPromise;
-}
-async function wikiLookup(query) {
-  const key = String(query || '').trim().toLowerCase();
-  if (!key) return { title: '', url: '', thumb: '', exact: false, missing: true };
-  if (wikiCache.has(key)) return wikiCache.get(key);
-  if (!wikiStatic) await loadWikiStatic();
-  if (wikiStatic && wikiStatic[key]) {
-    const h = wikiStatic[key];
-    const q = normWiki(query), t = normWiki(h.title);
-    const hit = { title: h.title, url: h.url, thumb: h.thumb || '', exact: !!(t && q && (t === q || t.includes(q) || q.includes(t))), missing: false };
-    wikiCache.set(key, hit);
-    return hit;
-  }
-  let result = { title: '', url: '', thumb: '', exact: false, missing: true };
-  try {
-    /* one call resolves the article AND a real reference photograph */
-    const url = `${WIKI_API}?action=query&generator=search&gsrsearch=${encodeURIComponent(query)}&gsrlimit=1&prop=pageimages&piprop=thumbnail&pithumbsize=480&format=json&origin=*`;
-    const res = await fetchWithTimeout(url, {}, 10000);
-    const data = await res.json();
-    const pages = (data && data.query && data.query.pages) ? Object.values(data.query.pages) : [];
-    const hit = pages[0] || null;
-    if (hit && hit.title) {
-      const q = normWiki(query), t = normWiki(hit.title);
-      result = {
-        title: hit.title,
-        url: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(String(hit.title).replace(/ /g, '_')),
-        thumb: (hit.thumbnail && hit.thumbnail.source) || '',
-        exact: !!(t && q && (t === q || t.includes(q) || q.includes(t))),
-        missing: false,
-      };
-    }
-  } catch {}
-  wikiCache.set(key, result);
-  return result;
-}
-async function prepareWikiLinks(v) {
-  const queries = new Map();
-  const vehicleQuery = [v.brand, v.model, yearText(v), v.trim && v.trim !== 'Not Verified' ? v.trim : ''].filter(Boolean).join(' ');
-  queries.set('vehicle', vehicleQuery);
-  COMPONENT_LABELS.forEach((c) => queries.set(c, WIKI_COMPONENT_QUERY[c] || c));
-  const entries = [];
-  const list = [...queries.entries()];
-  for (let i = 0; i < list.length; i += 10) {
-    const chunk = list.slice(i, i + 10);
-    const resolved = await Promise.all(chunk.map(async ([k, q]) => [k, await wikiLookup(q)]));
-    entries.push(...resolved);
-  }
-  currentWiki = new Map(entries);
-}
-function wikiAnchor(key, label, value, cls = '') {
-  const text = esc(value == null || value === '' ? label : value);
-  const hit = (currentWiki && currentWiki.get(key)) || null;
-  if (!hit || !hit.url) return `<span class="${cls}" title="No Wikipedia article found for ${esc(label)}">${text}</span>`;
-  const tip = hit.exact ? `Wikipedia article: ${hit.title}` : `Closest Wikipedia article: ${hit.title} (not an exact match)`;
-  return `<a class="wiki-link ${cls}" href="${esc(hit.url)}" target="_blank" rel="noopener noreferrer" data-wiki="${esc(key)}" title="${esc(tip)}">${text}<span class="part-go" aria-hidden="true">↗</span></a>`;
-}
-const PARTS_GALLERY = [
-  { id: 'tyres', wikiKey: 'Tyres', label: 'Tyres', desc: 'Tyre construction, sizing, compound and manufacturer information.' },
-  { id: 'wheels', wikiKey: 'Wheels & rims', label: 'Wheels & rims', desc: 'Wheel design, alloy construction and rim specifications.' },
-  { id: 'engine', wikiKey: 'Engine', label: 'Engine', desc: 'Engine family, configuration, capacity and technical specification.' },
-  { id: 'transmission', wikiKey: 'Transmission', label: 'Transmission', desc: 'Gearbox type, ratios and drivetrain layout.' },
-  { id: 'brakes', wikiKey: 'Braking system', label: 'Brake discs & calipers', desc: 'Braking system components and stopping technology.' },
-  { id: 'seats', wikiKey: 'Seats & upholstery', label: 'Seats & upholstery', desc: 'Seat design, materials and interior trim.' },
-  { id: 'dashboard', wikiKey: 'Interior & dashboard', label: 'Dashboard', desc: 'Instrument cluster, infotainment and cabin layout.' },
-  { id: 'steering', wikiKey: 'Steering wheel', label: 'Steering wheel', desc: 'Steering controls, materials and adjustment.' },
-  { id: 'headlights', wikiKey: 'Headlights & lighting', label: 'Headlights', desc: 'Front lighting technology and lamp design.' },
-  { id: 'taillights', wikiKey: 'Taillights', label: 'Taillights', desc: 'Rear lamp design and lighting technology.' },
-  { id: 'front bumper', wikiKey: 'Front bumper', label: 'Front bumper', desc: 'Front bodywork, airflow and sensor layout.' },
-  { id: 'rear bumper', wikiKey: 'Rear bumper', label: 'Rear bumper', desc: 'Rear bodywork, diffuser and sensor layout.' },
-  { id: 'body', wikiKey: 'Body design', label: 'Body & exterior', desc: 'Body design, panel construction and exterior finish.' },
-  { id: 'suspension', wikiKey: 'Suspension system', label: 'Suspension', desc: 'Suspension layout, dampers and ride control.' },
-  { id: 'exhaust', wikiKey: 'Exhaust system', label: 'Exhaust system', desc: 'Exhaust layout, materials and outlet design.' },
-  { id: 'battery', wikiKey: 'Battery & electrical', label: 'Battery & electrical', desc: 'Vehicle battery and electrical architecture.' },
-  { id: 'interior', wikiKey: 'Interior & dashboard', label: 'Interior', desc: 'Cabin design, trim and equipment.' },
-  { id: 'air conditioning', wikiKey: 'Air conditioning', label: 'Air conditioning', desc: 'Climate control system and components.' },
-  { id: 'sunroof', wikiKey: 'Sunroof', label: 'Sunroof', desc: 'Roof glazing and opening mechanism.' },
-  { id: 'cameras sensors', wikiKey: 'Cameras & sensors', label: 'Cameras & sensors', desc: 'Camera, parking sensor and driver-assistance hardware.' },
-  { id: 'infotainment', wikiKey: 'Infotainment', label: 'Infotainment system', desc: 'In-car display, media and connected-services technology.' },
-  { id: 'safety', wikiKey: 'Safety systems', label: 'Safety systems', desc: 'Occupant protection, airbags and active safety technology.' },
-];
-const PART_SPEC = { engine: (v) => v.engine, transmission: (v) => v.transmission, body: (v) => v.bodyType };
 const currentParts = [];
-/* Research section: a vehicle-specific heading above two prominent cards.
- * Wikipedia is the principal card; Google is the discovery companion. */
-function researchHeading(v) {
-  const name = `${v.brand || ''} ${v.model || ''} ${yearText(v)}`.trim();
-  const seed = [...name].reduce((a, c) => a + c.charCodeAt(0), 0);
-  return `${seed % 2 ? 'Explore More About' : 'Read More About'} the ${name}`;
-}
-function researchCard(kind, url, detail, pending) {
-  if (kind === 'wiki') {
-    if (url) return `<a class="research-card wiki" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(detail ? `Wikipedia article: ${detail}` : 'Wikipedia article')}">
-      <span class="rc-logo"><img src="${WIKI_LOGO}" width="46" height="46" alt=""></span>
-      <span class="rc-copy"><span class="rc-title">Wikipedia</span><span class="rc-desc">${esc(detail || 'Reference article for this vehicle')}</span><span class="rc-cta">Read the article <span aria-hidden="true">↗</span></span></span>
-    </a>`;
-    return `<div class="research-card wiki unavailable">
-      <span class="rc-logo"><img src="${WIKI_LOGO}" width="46" height="46" alt=""></span>
-      <span class="rc-copy"><span class="rc-title">Wikipedia</span><span class="rc-desc">${pending ? 'Locating the vehicle article…' : 'Wikipedia article unavailable for this vehicle.'}</span><span class="rc-cta">${pending ? 'Please wait a moment' : 'No article link has been added'}</span></span>
-    </div>`;
-  }
-  return `<a class="research-card google" href="${esc(url)}" target="_blank" rel="noopener noreferrer">
-    <span class="rc-logo"><img src="${GOOGLE_LOGO}" width="40" height="40" alt=""></span>
-    <span class="rc-copy"><span class="rc-title">Google</span><span class="rc-desc">Search current information and sources</span><span class="rc-cta">Open search <span aria-hidden="true">↗</span></span></span>
-  </a>`;
-}
-function researchLink(kind, url) {
-  if (!url) return '';
-  const logo = kind === 'google' ? GOOGLE_LOGO : WIKI_LOGO;
-  return `<a class="research-mini ${kind}" href="${esc(url)}" target="_blank" rel="noopener noreferrer"><img src="${logo}" width="18" height="18" alt=""><span>${kind === 'google' ? 'Google Research' : 'Wikipedia'}</span><span aria-hidden="true">↗</span></a>`;
-}
+const PARTS_GALLERY = [
+  { id: 'tyres', label: 'Tyres', desc: 'Tyre condition, tread and sidewall visible in the walkaround video.' },
+  { id: 'wheels', label: 'Wheels & rims', desc: 'Wheel design, alloy construction and rim condition.' },
+  { id: 'engine', label: 'Engine', desc: 'Engine bay, configuration and visible components.' },
+  { id: 'transmission', label: 'Transmission', desc: 'Gearbox and drivetrain layout.' },
+  { id: 'brakes', label: 'Brake discs & calipers', desc: 'Braking system components and condition.' },
+  { id: 'seats', label: 'Seats & upholstery', desc: 'Seat design, materials and interior trim.' },
+  { id: 'dashboard', label: 'Dashboard', desc: 'Instrument cluster, infotainment and cabin layout.' },
+  { id: 'steering', label: 'Steering wheel', desc: 'Steering controls and materials.' },
+  { id: 'headlights', label: 'Headlights', desc: 'Front lighting technology and lamp design.' },
+  { id: 'taillights', label: 'Taillights', desc: 'Rear lamp design and lighting technology.' },
+  { id: 'front bumper', label: 'Front bumper', desc: 'Front bodywork, airflow and sensor layout.' },
+  { id: 'rear bumper', label: 'Rear bumper', desc: 'Rear bodywork, diffuser and sensor layout.' },
+  { id: 'body', label: 'Body & exterior', desc: 'Body design, panel construction and exterior finish.' },
+  { id: 'suspension', label: 'Suspension', desc: 'Suspension layout, dampers and ride control.' },
+  { id: 'exhaust', label: 'Exhaust system', desc: 'Exhaust layout, materials and outlet design.' },
+  { id: 'battery', label: 'Battery & electrical', desc: 'Vehicle battery and electrical architecture.' },
+  { id: 'interior', label: 'Interior', desc: 'Cabin design, trim and equipment.' },
+  { id: 'air conditioning', label: 'Air conditioning', desc: 'Climate control system and components.' },
+  { id: 'sunroof', label: 'Sunroof', desc: 'Roof glazing and opening mechanism.' },
+  { id: 'cameras sensors', label: 'Cameras & sensors', desc: 'Camera, parking sensor and driver-assistance hardware.' },
+  { id: 'infotainment', label: 'Infotainment system', desc: 'In-car display, media and connected-services technology.' },
+  { id: 'safety', label: 'Safety systems', desc: 'Occupant protection, airbags and active safety technology.' },
+];
 async function extractVehicleFrames(url, count = 8) {
   const el = document.createElement('video');
   el.crossOrigin = 'anonymous'; el.muted = true; el.playsInline = true; el.preload = 'auto'; el.src = url;
@@ -179,12 +67,7 @@ async function extractVehicleFrames(url, count = 8) {
   }
   return frames;
 }
-function googleResearchUrl(v, label) {
-  const bits = [v.brand, v.model, yearText(v), v.trim && v.trim !== 'Not Verified' ? v.trim : '', v.engineCapacity || v.engine || '', String(label)]
-    .map((x) => String(x || '').trim()).filter(Boolean);
-  const seen = new Set(); const unique = bits.filter((x) => (seen.has(x.toLowerCase()) ? false : (seen.add(x.toLowerCase()), true)));
-  return 'https://www.google.com/search?q=' + encodeURIComponent(unique.join(' ') + ' specifications');
-}
+
 /* ---------------- visual parts gallery ---------------- */
 const blobToBase64 = (blob) => new Promise((res) => {
   try { const r = new FileReader(); r.onload = () => res(String(r.result || '').split(',')[1] || ''); r.onerror = () => res(''); r.readAsDataURL(blob); }
@@ -192,54 +75,57 @@ const blobToBase64 = (blob) => new Promise((res) => {
 });
 function partCardHtml(p) {
   if (!p.image) return '';
-  const badge = p.source === 'vehicle' ? '<span class="pc-badge actual">This vehicle</span>'
-    : '<span class="pc-badge ref">Reference</span>';
-  const sub = p.source === 'vehicle' ? "From this vehicle's video" : 'Component reference photograph';
   return `<button type="button" class="part-card" data-part="${esc(p.id)}" aria-label="Open ${esc(p.label)} information">
-    <span class="pc-media" style="background-image:url('${esc(p.image)}')">${badge}</span>
-    <span class="pc-body"><span class="pc-name">${esc(p.label)}</span><span class="pc-sub">${sub}</span></span>
+    <span class="pc-media" style="background-image:url('${esc(p.image)}')"><span class="pc-badge actual">This vehicle</span></span>
+    <span class="pc-body"><span class="pc-name">${esc(p.label)}</span><span class="pc-sub">Frame from this vehicle's walkaround video</span></span>
     <span class="pc-arrow" aria-hidden="true">↗</span>
   </button>`;
 }
 async function loadPartsGallery(v, videoUrl) {
   const box = $('#partsGallery');
   if (!box) return;
-  const vehicleWiki = currentWiki.get('vehicle') || {};
-  /* render honest reference cards immediately — never make the customer wait
-   * for video decoding before the gallery becomes usable */
+
+  /* Build the component gallery from video frames only.
+   * Only components with a clear frame from THIS vehicle's video are shown.
+   * Components not visible in the video are omitted entirely. */
   const build = (frameMap, blobs) => {
     currentParts.length = 0;
     PARTS_GALLERY.forEach((p) => {
       const fi = frameMap[p.id];
-      let image = '', source = '';
       if (fi !== undefined && blobs[fi]) {
-        try { image = URL.createObjectURL(blobs[fi]); __frameUrls.push(image); source = 'vehicle'; } catch {}
+        try {
+          const image = URL.createObjectURL(blobs[fi]);
+          __frameUrls.push(image);
+          currentParts.push({ ...p, image, source: 'vehicle' });
+        } catch {}
       }
-      if (!image) {
-        const h = currentWiki.get(p.wikiKey) || (p.id === 'body' ? vehicleWiki : {});
-        const thumb = h.thumb || (p.id === 'body' ? vehicleWiki.thumb : '');
-        if (thumb) { image = thumb; source = 'reference'; }
-      }
-      if (image) currentParts.push({ ...p, image, source });
     });
-    box.innerHTML = currentParts.map(partCardHtml).join('');
+    if (currentParts.length) {
+      box.innerHTML = currentParts.map(partCardHtml).join('');
+    } else {
+      box.innerHTML = `<div class="empty" style="grid-column:1/-1"><b>No clear component frames found.</b>The uploaded video did not contain sufficiently clear views of individual components. Contact the dealership for more details.</div>`;
+    }
   };
-  build({}, []);
+
   if (!box.onclick) box.onclick = (e) => { const card = e.target.closest('.part-card'); if (card) partDetailModal(card.dataset.part); };
 
-  /* background upgrade: replace reference images with frames from this exact
-   * vehicle where the AI confirms the component is actually visible */
+  /* Extract frames from THIS vehicle's own video and classify which
+   * components are visible in each frame. Only vehicle-specific frames
+   * are ever shown — never internet or reference photographs. */
   (async () => {
     try {
       let blobs = [];
-      /* the background extractor may need longer on a big walkaround video —
-       * poll for its frames instead of giving up after a fixed short wait */
       for (let i = 0; i < 40 && blobs.length < 3; i++) {
         blobs = window.__dmFrameBlobs || [];
         if (blobs.length < 3) await new Promise((r) => setTimeout(r, 500));
       }
-      if (!blobs.length && videoUrl) { try { blobs = await vfGetFrames(v.id, videoUrl) || []; } catch {} }
-      if (!blobs.length) return;
+      if (!blobs.length && videoUrl) {
+        try { blobs = await vfGetFrames(v.id, videoUrl) || []; } catch {}
+      }
+      if (!blobs.length) {
+        box.innerHTML = `<div class="empty" style="grid-column:1/-1"><b>No video available.</b>Upload a walkaround video to generate the component gallery.</div>`;
+        return;
+      }
       const frames = [];
       for (let i = 0; i < Math.min(blobs.length, 8); i++) {
         const dataBase64 = await blobToBase64(blobs[i]);
@@ -257,7 +143,13 @@ async function loadPartsGallery(v, videoUrl) {
         await new Promise((r) => setTimeout(r, 2500));
         res = await post();
       }
-      if (!res.ok) return;
+      if (!res.ok) {
+        /* AI scan unavailable — show frames without component classification.
+         * We can't confirm which component each frame shows, so we skip
+         * rather than guess. */
+        box.innerHTML = `<div class="empty" style="grid-column:1/-1"><b>Component analysis unavailable.</b>Our AI classification service is temporarily offline. Try again later or contact the dealership.</div>`;
+        return;
+      }
       const out = await res.json();
       const frameMap = {};
       if (out.best && typeof out.best === 'object') {
@@ -271,28 +163,26 @@ async function loadPartsGallery(v, videoUrl) {
         }));
       }
       if (Object.keys(frameMap).length) build(frameMap, blobs);
-    } catch { /* AI scan unavailable — the honest reference gallery stays */ }
+      else {
+        box.innerHTML = `<div class="empty" style="grid-column:1/-1"><b>No components identified.</b>The AI could not confidently identify any components in this vehicle's video frames.</div>`;
+      }
+    } catch {
+      box.innerHTML = `<div class="empty" style="grid-column:1/-1"><b>Component gallery unavailable.</b>Please try again later or contact the dealership.</div>`;
+    }
   })();
 }
 function partDetailModal(id) {
-  const p = currentParts.find((x) => x.id === id) || PARTS_GALLERY.find((x) => x.id === id);
+  const p = currentParts.find((x) => x.id === id);
   if (!p || !p.image) return;
   const v = currentDetailVehicle || {};
-  const h = currentWiki.get(p.wikiKey) || {};
   const vehicleName = `${v.brand || ''} ${v.model || ''} ${yearText(v)}`.trim();
-  const specFn = PART_SPEC[p.id];
+  const specFn = { engine: (v2) => v2.engine, transmission: (v2) => v2.transmission, body: (v2) => v2.bodyType }[p.id];
   const specVal = specFn ? String(specFn(v) || '').trim() : '';
-  const media = `<span class="pd-media" style="background-image:url('${esc(p.image)}')"><span class="pd-badge ${p.source === 'vehicle' ? 'actual' : 'ref'}">${p.source === 'vehicle' ? 'This vehicle' : 'Reference'}</span></span>`;
-  const source = p.source === 'vehicle'
-    ? 'Photograph: frame from this vehicle’s own walkaround video.'
-    : `Photograph: ${esc(h.title || 'component reference')} · Wikipedia.`;
+  const media = `<span class="pd-media" style="background-image:url('${esc(p.image)}')"><span class="pd-badge actual">This vehicle</span></span>`;
+  const source = 'Photograph: frame extracted from this vehicle’s own walkaround video.';
   const facts = specVal
     ? `<div class="pd-facts"><div class="pd-fact"><span>Vehicle record</span><b>${esc(specVal)}</b><small>Recorded in this listing's specification</small></div></div>`
     : '';
-  const links = [
-    researchLink('google', googleResearchUrl(v, p.label)),
-    h.url ? researchLink('wiki', h.url) : '<span class="research-mini unavailable">Wikipedia article unavailable</span>',
-  ].join('');
   modal(`<div class="pd-wrap">
     ${media}
     <h2>${esc(p.label)}</h2>
@@ -300,13 +190,12 @@ function partDetailModal(id) {
     <p class="pd-source">${source}</p>
     <p class="pd-desc">${esc(p.desc)}</p>
     ${facts}
-    <div class="pd-research"><span>Research this component</span><div class="pd-links">${links}</div></div>
+    <div class="pd-verify" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line2)"><span class="pd-verify-label">Image source verification</span><div class="pd-verify-detail">This screenshot was extracted directly from the video uploaded for <b>${esc(vehicleName)}</b> (listing ID #${v.id || '—'}). It is not a stock photograph, reference image, or image from any other vehicle or website.</div></div>
   </div>`, 'wide');
 }
 function partAnchor(v, label, value, cls = '') {
   const text = esc(value == null || value === '' ? label : value);
-  if (NON_COMPONENT_ROWS.test(String(label))) return `<span class="${cls}">${text}</span>`;
-  return wikiAnchor(String(label), label, value, cls);
+  return `<span class="${cls}">${text}</span>`;
 }
 const title = (t) => { document.title = t; };
 
@@ -2802,9 +2691,7 @@ async function viewBankTransfer(m, sp) {
 async function viewVehicle(m) {
   return (async () => {
     const [v, all] = await Promise.all([api(`/api/vehicles/${m[1]}`), fetchAllVehicles()]);
-    currentDetailVehicle = v; /* lets specification rows generate Wikipedia links */
-    currentWiki = new Map();
-    const wikiReady = prepareWikiLinks(v);
+    currentDetailVehicle = v;
     const others = all.filter((x) => x.id !== v.id && x.slug !== v.slug);
     const score = (x) => {
       let s = 0;
@@ -2869,13 +2756,6 @@ async function viewVehicle(m) {
           ${v.status !== 'sold' ? `
             <button class="btn btn-gold wide buy-now-btn" id="btnBuyNow" ${Number(v.price) > 0 && v.status !== 'reserved' ? '' : 'disabled'}>${Number(v.price) <= 0 ? 'Price on request — contact us' : v.status === 'reserved' ? 'Reserved — not available' : `Buy now · ${fmtMoney(Number(v.price), v.currency || 'USD')}`}</button>
             ${Number(v.price) <= 0 ? '<p class="note" style="text-align:center">Selling price not confirmed yet — our team will provide it before any payment is taken.</p>' : ''}
-            <div class="research-section">
-              <h2 class="research-heading">${esc(researchHeading(v))}</h2>
-              <div class="research-card-grid" id="researchRow">
-                ${researchCard('wiki', null, '', true)}
-                ${researchCard('google', googleResearchUrl(v, ''))}
-              </div>
-            </div>
             <button class="btn btn-ghost wide" id="btnEnqMain">Request information & price</button>
             <button class="btn btn-gold wide" id="btnChatVehicle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;flex:none"><path d="M4 5.5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 13h5"/></svg> Message DM Motor Group about this vehicle</button>
             <div class="cta-2">
@@ -2921,10 +2801,9 @@ async function viewVehicle(m) {
       </div>
     </section>
 
-    <section class="section sec-parts">${dBanner('search', 'Explore the components', 'Vehicle parts gallery', 'tap any component for details and research')}
-      <p class="muted" style="margin:-4px 0 16px">Explore the components of this <b>${esc(v.brand)} ${esc(v.model)} ${esc(yearText(v))}</b>. Photographs marked <b>This vehicle</b> are frames from its own walkaround video; photographs marked <b>Reference</b> are component images from Wikipedia.</p>
-      <div id="partsGallery" class="parts-gallery"><div class="parts-loading">Preparing the component gallery…</div></div>
-      <p class="muted" style="margin-top:12px">Tap a component for details and research links. Research opens in a new tab — this page stays open so you can return to Buy Now.</p>
+    <section class="section sec-parts">${dBanner('search', 'Explore the components', 'Vehicle parts gallery', 'tap any component for details')}
+      <p class="muted" style="margin:-4px 0 16px">Explore the components of this <b>${esc(v.brand)} ${esc(v.model)} ${esc(yearText(v))}</b>. Every image below is a screenshot extracted from this vehicle’s own walkaround video. Only components that are clearly visible in the video are shown — nothing is sourced from the internet or from any other vehicle.</p>
+      <div id="partsGallery" class="parts-gallery"><div class="parts-loading">Extracting frames from this vehicle's video…</div></div>
     </section>
 
     <section class="section sec-details" id="vehicleDetails">${dBanner('file', 'Verification file', 'Complete vehicle details', 'every specification, what is verified and what is not')}
@@ -2994,14 +2873,7 @@ async function viewVehicle(m) {
       if (window.innerWidth < 760) { el.style.gridTemplateColumns = '1fr'; el.style.gap = '18px'; }
     });
     /* the visual component gallery is built after every CTA is bound, so Buy Now
-     * and checkout stay usable even while article data and video frames resolve */
-    await Promise.race([wikiReady, new Promise((r) => setTimeout(r, 6000))]).catch(() => {});
-    const rr = $('#researchRow');
-    if (rr) {
-      const article = currentWiki.get('vehicle') || {};
-      rr.innerHTML = researchCard('wiki', article.url || '', article.title, false)
-        + researchCard('google', googleResearchUrl(v, ''));
-    }
+     * and checkout stay usable even while video frames resolve */
     await loadPartsGallery(v, videos[0] && videos[0].url);
   })();
 }
