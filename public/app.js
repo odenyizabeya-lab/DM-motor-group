@@ -1763,9 +1763,11 @@ function detailsBlock(d, v) {
   /* a mileage figure typed into the listing record is the dealer's own number
    * and is shown as such */
   if (v && Number(v.mileage) > 0) spec.mileage = Number(v.mileage).toLocaleString() + ' mi (listing record)';
-  const asking = d.market.askingPrice
-    ? `<span class="cur">${esc(d.market.currency)}</span>${Number(d.market.askingPrice).toLocaleString()}`
-    : '<b>Price on request</b>';
+  /* the confirmed listing price is always the honest source; never a placeholder */
+  const askingValue = Number(d.market.askingPrice || (v && v.price) || 0);
+  const asking = askingValue > 0
+    ? `<span class="cur">${esc(d.market.currency || (v && v.currency) || 'USD')}</span>${askingValue.toLocaleString()}`
+    : '<b>To be confirmed in writing</b>';
   const conf = { high: 'Strong', medium: 'Moderate', low: 'Indicative' }[d.market.confidence] || '';
   return `
   ${d.mediaNotice ? `<div class="d-warn"><b>Attention - please read.</b> ${esc(d.mediaNotice)}</div>` : ''}
@@ -2917,15 +2919,14 @@ async function viewVehicle(m) {
           ${v.inspectionStatus !== 'none' ? `<span class="badge-verified">${esc(v.inspectionStatus === 'third_party_inspected' ? 'Third-party inspected' : 'Dealership inspected')}</span>` : ''}
         </div>
         <h1>${esc(v.brand)} ${esc(v.model)} <span style="color:var(--ink-faint)">${yearText(v)}</span></h1>
-        <div class="price-line">
-          <span class="price">${Number(v.price) > 0 ? `<span class="cur">${esc(v.currency)}</span>${Number(v.price).toLocaleString()}` : 'Price on request'}</span>
+        ${Number(v.price) > 0 ? `<div class="price-line">
+          <span class="price"><span class="cur">${esc(v.currency)}</span>${Number(v.price).toLocaleString()}</span>
           <span style="color:var(--ink-faint);font-size:13px">Transparent pricing · the final drive-away figure is confirmed in writing before any payment.</span>
-        </div>
+        </div>` : ''}
         <div class="cta-stack">
           ${v.status !== 'sold' ? `
-            <button class="btn btn-gold wide buy-now-btn" id="btnBuyNow" ${Number(v.price) > 0 && v.status !== 'reserved' ? '' : 'disabled'}>${Number(v.price) <= 0 ? 'Price on request — contact us' : v.status === 'reserved' ? 'Reserved — not available' : `Buy now · ${fmtMoney(Number(v.price), v.currency || 'USD')}`}</button>
-            ${Number(v.price) <= 0 ? '<p class="note" style="text-align:center">Selling price not confirmed yet — our team will provide it before any payment is taken.</p>' : ''}
-            <button class="btn btn-ghost wide" id="btnEnqMain">Request information & price</button>
+            <button class="btn btn-gold wide buy-now-btn" id="btnBuyNow" ${Number(v.price) > 0 && v.status === 'published' ? '' : 'disabled'}
+              title="${v.status === 'reserved' ? 'This vehicle is reserved' : v.status === 'draft' ? 'This listing is still being verified' : Number(v.price) > 0 ? 'Open secure checkout' : 'The selling price has not been confirmed yet'}">BUY NOW${Number(v.price) > 0 ? ` · ${fmtMoney(Number(v.price), v.currency || 'USD')}` : ''}</button>
             <button class="btn btn-gold wide" id="btnChatVehicle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;flex:none"><path d="M4 5.5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 13h5"/></svg> Message DM Motor Group about this vehicle</button>
             <div class="cta-2">
               <button class="btn btn-ghost" id="btnDelivery">Request delivery information</button>
@@ -3026,7 +3027,6 @@ async function viewVehicle(m) {
     bindCards(app);
     renderVehicleDetails(v.slug, v);
     /* CTAs */
-    $('#btnEnqMain') && ($('#btnEnqMain').onclick = () => enquiryModal({ vehicleId: v.id, vehicleTitle: `${v.brand} ${v.model} ${yearText(v)}`, type: 'question' }));
     $('#btnChatVehicle') && ($('#btnChatVehicle').onclick = () => openVehicleChat(v));
     $('#btnDelivery') && ($('#btnDelivery').onclick = () => enquiryModal({ vehicleId: v.id, vehicleTitle: `${v.brand} ${v.model} ${yearText(v)}`, type: 'delivery' }));
     $('#btnBuyNow') && ($('#btnBuyNow').onclick = () => route('/checkout/' + encodeURIComponent(v.slug)));
@@ -3558,7 +3558,7 @@ window.addEventListener('pageshow', () => {});
   getMeta().catch(() => {});
   api('/api/home').then((h) => { state.settings = (h && h.settings) || {}; applySettings(h); }).catch(() => {});
   await route(location.pathname + location.search, true);
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=96').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=97').catch(() => {});
 })();
 /* Android app installation (Chrome "Add to Home screen" flow) */
 window.__pwaPrompt = null;
