@@ -398,9 +398,7 @@ function vCard(v, opts = {}) {
         ${v.isFeatured && opts.offer ? '<span class="offer-tag">Special offer</span>' : ''}
       </div>
       <div class="foot">
-        <a class="btn btn-ghost sm" href="/vehicles/${esc(v.slug)}">View details</a>
-        <button class="btn btn-gold sm buy-now-btn" data-act="buy" ${Number(v.price) > 0 && !['sold', 'reserved', 'draft'].includes(v.status) ? '' : 'disabled'}
-          title="${v.status === 'sold' ? 'This vehicle has been sold' : v.status === 'reserved' ? 'This vehicle is reserved' : Number(v.price) > 0 ? 'Open secure checkout' : 'The selling price has not been confirmed yet'}">${v.status === 'sold' ? 'Sold' : v.status === 'reserved' ? 'Reserved' : 'Buy now'}</button>
+        <a class="btn btn-gold sm" href="/vehicles/${esc(v.slug)}">View details</a>
       </div>
     </div>
   </article>`;
@@ -415,7 +413,6 @@ function bindCards(root) {
     if (act.dataset.act === 'fav') return toggleFav(v, act);
     if (act.dataset.act === 'cmp') return void cmpToggle({ slug: v.slug, title: `${v.brand} ${v.model} ${yearText(v)}`, cover: v.cover }, e);
     if (act.dataset.act === 'enq') return enquiryModal({ vehicleId: id, vehicleTitle: `${v.brand} ${v.model} ${yearText(v)}`, type: act.dataset.type || 'price' });
-    if (act.dataset.act === 'buy' && v.slug) return route('/checkout/' + encodeURIComponent(v.slug));
   }));
 }
 function cacheVehicles(list) { (document.__vidCache = document.__vidCache || {}); list.forEach((v) => (document.__vidCache[v.id] = v)); }
@@ -2258,18 +2255,30 @@ async function viewCheckout(m) {
   const videoUrl = v.mainVideo || ((v.media || []).find((m) => m.type === 'video') || {}).url || '';
   const u = state.user || {};
   const canPay = flutterwaveOn || bankAccounts.length > 0;
+  const stepHead = (n, t, sub) => `<div class="co-step-head"><span class="co-step-num">${n}</span><div><h2>${t}</h2>${sub ? `<p class="co-step-sub">${sub}</p>` : ''}</div></div>`;
+  const acctBlock = (a) => `<div class="co-acct">
+      <div class="co-acct-row"><span>Bank name</span><b>${esc(a.bankName)}</b></div>
+      <div class="co-acct-row"><span>Account holder</span><b>${esc(a.accountName)}</b></div>
+      <div class="co-acct-row"><span>Account number</span><b class="co-mono">${esc(a.accountNumber)}</b></div>
+      ${a.routingNumber ? `<div class="co-acct-row"><span>Routing number</span><b class="co-mono">${esc(a.routingNumber)}</b></div>` : ''}
+      ${a.swift ? `<div class="co-acct-row"><span>SWIFT / BIC</span><b class="co-mono">${esc(a.swift)}</b></div>` : ''}
+      ${a.iban ? `<div class="co-acct-row"><span>IBAN</span><b class="co-mono">${esc(a.iban)}</b></div>` : ''}
+      <div class="co-acct-row"><span>Currency</span><b>${esc(a.currency)}</b></div>
+      ${a.branch ? `<div class="co-acct-row"><span>Bank address</span><b>${esc(a.branch)}</b></div>` : ''}
+      ${a.instructions ? `<p class="co-acct-note">${esc(a.instructions)}</p>` : ''}
+    </div>`;
 
   app.innerHTML = `
   <div class="wrap-page checkout-page">
     <a class="checkout-back" href="/vehicles/${esc(v.slug)}">← Back to vehicle</a>
     <div class="checkout-head"><div><span class="crumb">SECURE PURCHASE</span><h1>Checkout</h1>
-      <p>Review the vehicle, add your contact and delivery details, then choose how you would like to pay.</p></div>
-      <div class="checkout-steps"><span class="on">1 Review</span><span>2 Details</span><span>3 Payment</span></div></div>
+      <p>Three steps: review your vehicle, add your details, then pay. The price and the bank details are read from our live records.</p></div>
+      <div class="checkout-steps"><span class="on">1 Review</span><span class="on">2 Details</span><span class="on">3 Payment</span></div></div>
 
     <div class="checkout-grid">
       <div>
-        <section class="checkout-card">
-          <h2>Vehicle you are buying</h2>
+        <section class="checkout-card co-step" id="coStep1">
+          ${stepHead(1, 'Review vehicle', 'This is the exact vehicle record you are purchasing.')}
           <div class="co-vehicle">
             <div class="co-photo">${cover ? `<img src="${esc(cover)}" alt="${esc(v.brand)} ${esc(v.model)}">` : '<span>No photo available</span>'}</div>
             <div class="co-vehicle-info">
@@ -2278,42 +2287,51 @@ async function viewCheckout(m) {
               <dl>
                 <div><dt>Make / model</dt><dd>${esc(v.brand)} ${esc(v.model)}</dd></div>
                 <div><dt>Year</dt><dd>${esc(yearText(v))}</dd></div>
-                <div><dt>VIN</dt><dd>${esc(v.vin || 'Not supplied')}</dd></div>
                 ${mileageText(v) ? `<div><dt>Mileage</dt><dd>${mileageText(v)}</dd></div>` : ''}
+                <div><dt>VIN</dt><dd>${esc(v.vin || 'Not supplied')}</dd></div>
+                <div><dt>Confirmed price</dt><dd><b>${fmtMoney(price, cur)}</b></dd></div>
                 <div><dt>Location</dt><dd>${esc(v.location || 'Not supplied')}</dd></div>
               </dl>
             </div>
           </div>
-          ${photos.length > 1 ? `<div class="co-thumbs">${photos.slice(0, 6).map((p) => `<img src="${esc(p)}" alt="">`).join('')}</div>` : ''}
           ${videoUrl ? `<div class="co-video"><video controls playsinline preload="metadata" src="${esc(videoUrl)}"></video><p class="muted">Watch the original vehicle presentation before you pay.</p></div>` : ''}
         </section>
 
-        <section class="checkout-card">
-          <h2>Your contact & delivery details</h2>
-          <form id="coForm"><div class="fgrid">
-            <div><label>Full name *</label><input name="name" id="coName" autocomplete="name" required value="${esc(u.name || '')}"></div>
+        <section class="checkout-card co-step" id="coStep2">
+          ${stepHead(2, 'Customer details', 'Where we send your order documents, and where the vehicle will be delivered.')}
+          <form id="coForm"><div class="fgrid co-form">
+            <div class="full"><label>Full name *</label><input name="name" id="coName" autocomplete="name" required value="${esc(u.name || '')}"></div>
             <div><label>Email address *</label><input name="email" id="coEmail" type="email" autocomplete="email" required value="${esc(u.email || '')}"></div>
-            <div><label>Telephone</label><input name="phone" autocomplete="tel" value="${esc(u.phone || '')}"></div>
-            <div><label>Country</label><input name="country" autocomplete="country-name" placeholder="e.g. United States"></div>
-            <div><label>City</label><input name="city" autocomplete="address-level2"></div>
-            <div class="full"><label>Delivery address</label><input name="address" autocomplete="street-address" placeholder="Street, building, area"></div>
-            <div class="full"><label>Delivery notes (optional)</label><textarea name="deliveryNotes" rows="2" placeholder="Anything our team should know about delivery or collection"></textarea></div>
+            <div><label>Telephone *</label><input name="phone" type="tel" autocomplete="tel" required value="${esc(u.phone || '')}"></div>
+            <div><label>Country *</label><input name="country" autocomplete="country-name" required placeholder="e.g. United States"></div>
+            <div><label>State / province</label><input name="state" autocomplete="address-level1" placeholder="e.g. Texas"></div>
+            <div><label>City *</label><input name="city" autocomplete="address-level2" required></div>
+            <div><label>ZIP / postal code</label><input name="zip" autocomplete="postal-code" inputmode="numeric"></div>
+            <div class="full"><label>Delivery address *</label><input name="address" autocomplete="street-address" required placeholder="Street, building, unit"></div>
+            <div class="full"><label>Additional delivery instructions</label><textarea name="deliveryNotes" rows="2" placeholder="Anything our team should know about delivery or collection"></textarea></div>
           </div></form>
         </section>
 
-        <section class="checkout-card">
-          <h2>Secure checkout</h2>
+        <section class="checkout-card co-step" id="coStep3">
+          ${stepHead(3, 'Payment', 'Choose how you would like to pay. The exact amount is the confirmed vehicle price.')}
           <div class="co-methods">
-            ${flutterwaveOn ? `<label class="co-method"><input type="radio" name="payMethod" value="flutterwave" checked><div><b>Continue securely</b></div></label>` : ''}
-            ${bankAccounts.length ? `<label class="co-method"><input type="radio" name="payMethod" value="bank" ${flutterwaveOn ? '' : 'checked'}><div><b>Transfer option</b></div></label>` : ''}
+            ${bankAccounts.length ? `<label class="co-method"><input type="radio" name="payMethod" value="bank" ${flutterwaveOn ? '' : 'checked'}><div><b>Manual bank transfer</b><p>Transfer to our verified dealership account and upload your receipt.</p></div></label>` : ''}
+            ${flutterwaveOn ? `<label class="co-method"><input type="radio" name="payMethod" value="flutterwave" ${bankAccounts.length ? '' : 'checked'}><div><b>Card / online payment</b><p>Pay through the secure hosted checkout.</p></div></label>` : ''}
           </div>
+          ${bankAccounts.length ? `<div class="co-pay-panel" id="coBankPanel">
+            <div class="co-pay-amount"><span>Exact amount to transfer</span><b>${fmtMoney(price, cur)}</b></div>
+            <div class="co-pay-ref"><span>Payment reference</span><b>Generated when you place the order</b><small>Quote it with your transfer so we can match your payment. It is shown on the next screen together with the receipt upload.</small></div>
+            ${bankAccounts.map(acctBlock).join('')}
+          </div>` : ''}
           ${!canPay ? '<div class="note">Checkout is not available right now. Please <a href="/contact">contact the dealership</a> to complete this purchase.</div>' : ''}
-          <button class="btn btn-gold wide checkout-submit" id="coSubmit" ${canPay ? '' : 'disabled'}>${flutterwaveOn ? 'Continue to secure payment' : bankAccounts.length ? 'Continue' : 'Unavailable'}</button>
+          <button class="btn btn-gold wide checkout-submit" id="coSubmit" ${canPay ? '' : 'disabled'}>${bankAccounts.length ? 'Place order &amp; continue to payment' : flutterwaveOn ? 'Place order &amp; pay securely' : 'Unavailable'}</button>
         </section>
       </div>
 
       <aside class="checkout-card checkout-summary">
         <h2>Order summary</h2>
+        <div class="co-line"><span>Vehicle</span><b>${esc(v.brand)} ${esc(v.model)}</b></div>
+        <div class="co-line"><span>Year</span><b>${esc(yearText(v))}</b></div>
         <div class="co-line"><span>Vehicle price</span><b>${fmtMoney(price, cur)}</b></div>
         <div class="co-line"><span>Processing fees</span><b>${fmtMoney(0, cur)}</b></div>
         <div class="co-line total"><span>Total payable</span><b>${fmtMoney(price, cur)}</b></div>
@@ -2329,11 +2347,11 @@ async function viewCheckout(m) {
     const fd = Object.fromEntries(new FormData(form));
     const name = String(fd.name || '').trim(), email = String(fd.email || '').trim().toLowerCase();
     if (!name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast('Please enter your name and a valid email address.', true); return; }
-    const method = (document.querySelector('input[name=payMethod]:checked') || {}).value || (flutterwaveOn ? 'flutterwave' : 'bank');
+    const method = (document.querySelector('input[name=payMethod]:checked') || {}).value || (bankAccounts.length ? 'bank' : 'flutterwave');
     const btn = $('#coSubmit'); btn.disabled = true;
     const out = $('#coResult');
     out.innerHTML = '<div class="verdict">Creating your order…</div>';
-    const base = { vehicleId: v.id, slug: v.slug, name, email, phone: fd.phone || '', currency: cur, amount: price, address: fd.address || '', city: fd.city || '', country: fd.country || '', deliveryNotes: fd.deliveryNotes || '' };
+    const base = { vehicleId: v.id, slug: v.slug, name, email, phone: fd.phone || '', currency: cur, amount: price, address: fd.address || '', city: fd.city || '', state: fd.state || '', zip: fd.zip || '', country: fd.country || '', deliveryNotes: fd.deliveryNotes || '' };
     try {
       if (method === 'flutterwave') {
         const r = await api('/api/payments/online', { method: 'POST', body: base });
@@ -2371,17 +2389,17 @@ async function viewCheckout(m) {
 }
 
 /* Exact customer-facing payment statuses:
-   Awaiting Payment → Payment Submitted → Under Verification → Paid / Rejected */
+   Awaiting Payment → Payment Submitted → Under Verification → Payment Verified / Payment Rejected */
 const CUSTOMER_STATUS = {
   awaiting_payment: 'Awaiting Payment',
   pending: 'Awaiting Payment',
   payment_submitted: 'Payment Submitted',
   awaiting_verification: 'Payment Submitted',
   under_verification: 'Under Verification',
-  confirmed: 'Paid',
-  verified: 'Paid',
-  rejected: 'Rejected',
-  failed: 'Rejected',
+  confirmed: 'Payment Verified',
+  verified: 'Payment Verified',
+  rejected: 'Payment Rejected',
+  failed: 'Payment Rejected',
   refunded: 'Refunded',
 };
 const customerStatus = (s) => CUSTOMER_STATUS[s] || 'Awaiting Payment';
@@ -2434,15 +2452,24 @@ async function viewBankTransfer(m, sp) {
   const currency = String(pm.currency || 'USD');
   const status = String(pm.status || 'pending');
 
-  const bank = {
-    bankName: 'Bank of America, N.A.',
-    accountType: 'Checking Account',
-    accountNumber: '8981 7373 1324',
-    routingNumber: '063100277',
-    accountHolder: 'DONNA MOURRA',
-    addressLine1: '2546 SW 12TH ST',
-    addressLine2: 'BOYNTON BEACH, FL 33426',
-  };
+  /* Banking details always come from the record: the account stored with the
+   * order first, then the administrator's active payment settings. They are
+   * never typed into this page by hand. */
+  let bank = (pm.bank && typeof pm.bank === 'object') ? pm.bank : null;
+  if (!bank) {
+    try {
+      const r = await api('/api/payment-methods/bank-accounts?currency=' + encodeURIComponent(currency)).catch(() => null)
+        || await api('/api/payment-methods/bank-accounts').catch(() => null);
+      const a = r && ((r.accounts || []).find((x) => x.currency === currency) || (r.accounts || [])[0]);
+      if (a) bank = {
+        bankName: a.bankName, accountType: a.accountType, accountNumber: a.accountNumber,
+        routingNumber: a.routingNumber || '', accountHolder: a.accountName,
+        swift: a.swift || '', iban: a.iban || '', bankAddress: a.branch || '',
+        instructions: a.instructions || '',
+      };
+    } catch { bank = null; }
+  }
+  if (!bank) bank = { bankName: '', accountType: '', accountNumber: '', routingNumber: '', accountHolder: '', swift: '', iban: '', bankAddress: '' };
 
   const alreadySubmitted = PAY_SUBMITTED_STATUSES.includes(status);
 
@@ -2471,33 +2498,43 @@ async function viewBankTransfer(m, sp) {
           <p class="bt-sub">Transfer the exact amount below to our account. Use your <b>order reference</b> as the payment reference so we can match your transfer to this order.</p>
 
           <div class="bt-account-panel">
-            <div class="bt-field">
+            ${bank.bankName ? `<div class="bt-field">
               <span class="bt-field-label">Bank</span>
               <span class="bt-field-value bt-large">${esc(bank.bankName)}</span>
-            </div>
-            <div class="bt-field">
+            </div>` : ''}
+            ${bank.accountType ? `<div class="bt-field">
               <span class="bt-field-label">Account type</span>
-              <span class="bt-field-value">${esc(bank.accountType)}</span>
-            </div>
-            <div class="bt-field">
+              <span class="bt-field-value">${esc(String(bank.accountType).replace(/^\w/, (c) => c.toUpperCase()))}</span>
+            </div>` : ''}
+            ${bank.accountHolder ? `<div class="bt-field">
               <span class="bt-field-label">Account holder</span>
               <span class="bt-field-value bt-large">${esc(bank.accountHolder)}</span>
               <button class="bt-copy" data-copy="${esc(bank.accountHolder)}" title="Copy account holder">Copy</button>
-            </div>
-            <div class="bt-field">
+            </div>` : ''}
+            ${bank.accountNumber ? `<div class="bt-field">
               <span class="bt-field-label">Account number</span>
               <span class="bt-field-value bt-large">${esc(bank.accountNumber)}</span>
               <button class="bt-copy" data-copy="${esc(bank.accountNumber)}" title="Copy account number">Copy</button>
-            </div>
-            <div class="bt-field">
+            </div>` : ''}
+            ${bank.routingNumber ? `<div class="bt-field">
               <span class="bt-field-label">ACH routing number</span>
               <span class="bt-field-value bt-large">${esc(bank.routingNumber)}</span>
               <button class="bt-copy" data-copy="${esc(bank.routingNumber)}" title="Copy routing number">Copy</button>
-            </div>
-            <div class="bt-field bt-full">
+            </div>` : ''}
+            ${bank.swift ? `<div class="bt-field">
+              <span class="bt-field-label">SWIFT / BIC</span>
+              <span class="bt-field-value">${esc(bank.swift)}</span>
+              <button class="bt-copy" data-copy="${esc(bank.swift)}" title="Copy SWIFT / BIC">Copy</button>
+            </div>` : ''}
+            ${bank.iban ? `<div class="bt-field">
+              <span class="bt-field-label">IBAN</span>
+              <span class="bt-field-value">${esc(bank.iban)}</span>
+              <button class="bt-copy" data-copy="${esc(bank.iban)}" title="Copy IBAN">Copy</button>
+            </div>` : ''}
+            ${bank.bankAddress ? `<div class="bt-field bt-full">
               <span class="bt-field-label">Bank address</span>
-              <span class="bt-field-value">${esc(bank.addressLine1)}<br>${esc(bank.addressLine2)}</span>
-            </div>
+              <span class="bt-field-value">${esc(bank.bankAddress)}</span>
+            </div>` : ''}
             <div class="bt-field bt-full">
               <span class="bt-field-label">Currency</span>
               <span class="bt-field-value">${esc(currency)}</span>

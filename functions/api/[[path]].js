@@ -2391,6 +2391,7 @@ function cleanBankAccount(input, existing) {
     bankName: s(b.bankName, 120),
     accountName: s(b.accountName, 120),
     accountNumber: s(b.accountNumber, 60),
+    routingNumber: s(b.routingNumber, 40),
     accountType: BA_TYPES.includes(s(b.accountType, 30)) ? s(b.accountType, 30) : 'current',
     currency: BA_CURRENCIES.includes(currency) ? currency : 'USD',
     country: s(b.country, 60),
@@ -2407,7 +2408,8 @@ function cleanBankAccount(input, existing) {
 function publicBankAccount(a) {
   return {
     id: a.id, label: a.label, bankName: a.bankName, accountName: a.accountName,
-    accountNumber: a.accountNumber, accountType: a.accountType, currency: a.currency,
+    accountNumber: a.accountNumber, routingNumber: a.routingNumber || '',
+    accountType: a.accountType, currency: a.currency,
     country: a.country, branch: a.branch, swift: a.swift, iban: a.iban,
     instructions: a.instructions,
   };
@@ -2489,8 +2491,8 @@ const PAY_LABEL = {
   awaiting_payment: 'Awaiting Payment',
   payment_submitted: 'Payment Submitted',
   under_verification: 'Under Verification',
-  confirmed: 'Paid',
-  rejected: 'Rejected',
+  confirmed: 'Payment Verified',
+  rejected: 'Payment Rejected',
   refunded: 'Refunded',
 };
 /* The orders table only allows a fixed set of values, so the payment status is
@@ -2577,6 +2579,8 @@ function deliveryInfo(b) {
   return {
     address: String(b.address || '').trim().slice(0, 300),
     city: String(b.city || '').trim().slice(0, 120),
+    state: String(b.state || '').trim().slice(0, 120),
+    zip: String(b.zip || '').trim().slice(0, 30),
     country: String(b.country || '').trim().slice(0, 120),
     notes: String(b.deliveryNotes || '').trim().slice(0, 500),
   };
@@ -2622,6 +2626,7 @@ route('POST', '/api/payments', async ({ env, request, ip, ctx }) => {
       bankName: chosen.bankName,
       accountName: chosen.accountName,
       accountNumber: chosen.accountNumber,
+      routingNumber: chosen.routingNumber || '',
       accountType: chosen.accountType,
       bankCurrency: chosen.currency,
       country: chosen.country,
@@ -2773,12 +2778,20 @@ route('GET', '/api/payments/lookup', async ({ env, request, q, ip }) => {
   const veh = row.vehicle_id
     ? (await L.rest.get(env, 'vehicles', { id: `eq.${row.vehicle_id}`, select: 'id,slug,brand,model,year' }).catch(() => []))[0] || null
     : null;
+  const bp = pay.payment || {};
   return L.json({
     ok: true, id: row.id, reference, status: pay.status, statusLabel: pay.statusLabel,
     amount: Number(row.amount || 0), currency: row.currency,
     vehicle: veh ? { id: veh.id, slug: veh.slug, brand: veh.brand, model: veh.model, year: veh.year } : null,
-    submittedAt: pay.payment.submittedAt || '', reviewedAt: pay.payment.reviewedAt || '',
-    reviewNote: pay.payment.reviewedAt ? pay.payment.reviewNote : '',
+    /* the bank account this order was placed against (never typed by hand) */
+    bank: bp.bankName ? {
+      bankName: bp.bankName, accountHolder: bp.accountName || '', accountNumber: bp.accountNumber || '',
+      routingNumber: bp.routingNumber || '', accountType: bp.accountType || '',
+      swift: bp.swift || '', iban: bp.iban || '', bankAddress: bp.branch || '',
+      instructions: bp.instructions || '',
+    } : null,
+    submittedAt: bp.submittedAt || '', reviewedAt: bp.reviewedAt || '',
+    reviewNote: bp.reviewedAt ? bp.reviewNote : '',
   });
 });
 

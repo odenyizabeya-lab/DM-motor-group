@@ -97,6 +97,28 @@ h1,h2,h3{font-family:var(--serif);font-weight:600;letter-spacing:.2px}
 .co-method p{font-size:12px;margin-top:4px}
 .checkout-submit{margin-top:16px;height:48px}
 .checkout-summary{position:sticky;top:90px}
+/* three-step purchase experience */
+.co-step{scroll-margin-top:90px}
+.co-step-head{display:flex;gap:13px;align-items:flex-start;margin-bottom:15px}
+.co-step-num{width:31px;height:31px;flex:none;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,var(--gold),#b8913f);color:#191308;font-weight:700;font-size:14px}
+.co-step-head h2{margin:2px 0 3px;font-size:18px;font-family:var(--sans);font-weight:600}
+.co-step-sub{font-size:12.5px;color:var(--ink-faint);margin:0;max-width:60ch}
+.co-form label{margin-top:11px}
+.co-acct{border:1px solid var(--line);border-radius:var(--r-sm);padding:14px 16px;margin-top:10px;background:var(--panel2)}
+.co-acct-row{display:flex;justify-content:space-between;gap:14px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px;flex-wrap:wrap}
+.co-acct-row:last-of-type{border-bottom:0}
+.co-acct-row span{color:var(--ink-faint)}
+.co-acct-row b{text-align:right;word-break:break-word}
+.co-mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.4px;font-size:14px}
+.co-acct-note{margin-top:10px;font-size:12px;color:var(--ink-dim);line-height:1.6;border-top:1px solid var(--line);padding-top:10px}
+.co-pay-panel{margin-top:14px}
+.co-pay-amount{display:flex;justify-content:space-between;gap:12px;align-items:baseline;border:1px solid rgba(201,164,92,.4);border-radius:var(--r-sm);padding:14px 16px;background:rgba(201,164,92,.06);flex-wrap:wrap}
+.co-pay-amount span{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-faint)}
+.co-pay-amount b{font-family:var(--serif);font-size:24px;color:var(--gold2)}
+.co-pay-ref{margin-top:10px;font-size:12.5px;color:var(--ink-dim);border:1px dashed var(--line2);border-radius:var(--r-sm);padding:12px 14px}
+.co-pay-ref span{display:block;font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-faint);margin-bottom:4px}
+.co-pay-ref b{color:var(--ink)}
+.co-pay-ref small{display:block;margin-top:6px;color:var(--ink-faint);font-size:11.5px;line-height:1.5}
 .co-line{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px;flex-wrap:wrap}
 .co-line span{color:var(--ink-dim)}
 .co-line.total{border-bottom:0;border-top:2px solid var(--line2);margin-top:6px;padding-top:14px;font-size:16px}

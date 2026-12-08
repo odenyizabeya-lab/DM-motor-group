@@ -716,6 +716,7 @@ const BA_FIELD_DEFS = [
   ['bankName', 'Bank name', 'text', 'e.g. Zenith Bank'],
   ['accountName', 'Account holder name', 'text', 'e.g. DM Motor Group Ltd'],
   ['accountNumber', 'Account number', 'text', 'e.g. 0123456789'],
+  ['routingNumber', 'Routing number (optional)', 'text', 'e.g. 063100277'],
   ['accountType', 'Account type', 'select', ''],
   ['currency', 'Currency', 'select', ''],
   ['country', 'Country', 'text', 'e.g. Nigeria'],
