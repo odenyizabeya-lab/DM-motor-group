@@ -7,6 +7,11 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const pg = $('#pg');
 const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const money = (n, c = 'USD') => `${c === 'USD' ? '$' : esc(c) + ' '}${Number(n || 0).toLocaleString()}`;
+/* Administrator-facing availability names. These are the ONLY meanings the
+ * public site uses - Coming Soon is never inferred, only chosen here. */
+const V_STATUS_LABEL = { published: 'Available', draft: 'Under Verification', under_verification: 'Under Verification', coming_soon: 'Coming Soon', reserved: 'Reserved', sold: 'Sold' };
+const vStatusLabel = (s) => V_STATUS_LABEL[s] || s;
+const V_STATUS_OPTIONS = ['published', 'coming_soon', 'draft', 'sold', 'reserved'];
 let state = { user: null, vehicle: null, settings: {}, videoThumbs: {} };
 let pendingReplace = 0;   /* media id whose video file is being replaced */
 
@@ -134,8 +139,10 @@ const NAV = [
     { r: 'vehicle_categories', label: 'Vehicle categories', i: 'layers' },
     { r: 'featured_vehicles', label: 'Featured vehicles', i: 'star' },
     { r: 'vehicle_availability', label: 'Vehicle availability', i: 'toggle' },
+    { r: 'vehicle_verification', label: 'Verification queue', i: 'shield' },
     { r: 'vehicle_videos', label: 'Vehicle videos', i: 'video' },
     { r: 'specifications', label: 'Vehicle specifications', i: 'list' },
+    { r: 'sourcing_catalogue', label: 'Sourcing catalogue', i: 'layers' },
   ]},
   { label: 'CUSTOMER MANAGEMENT', items: [
     { r: 'customers', label: 'All customers', i: 'users' },
@@ -153,6 +160,7 @@ const NAV = [
     { r: 'orders/cancelled', label: 'Cancelled orders', i: 'x' },
     { r: 'reservations', label: 'Booking management', i: 'calendar' },
     { r: 'sales', label: 'Sales & payments', i: 'trend' },
+    { r: 'sourcing', label: 'Vehicle sourcing', i: 'orders' },
   ]},
   { label: 'PAYMENTS & FINANCE', items: [
     { r: 'payments', label: 'All payments', i: 'wallet' },
@@ -321,10 +329,10 @@ const PAGES = {
   dashboard, business_stats: businessStats, recent_activity: recentActivity, sales_performance: salesPerformance, notifications: notificationsPage,
   add_motor: addMotorPage, add_motor_review: addMotorReviewPage, ai_verification: aiVerificationPage,
   vehicles, vehicle_editor: vehicles, vehicle_categories: vehicleCategories, featured_vehicles: featuredVehicles,
-  vehicle_availability: vehicleAvailability, vehicle_videos: vehicleVideos, specifications: specificationsPage,
+  vehicle_availability: vehicleAvailability, vehicle_verification: vehicleVerificationPage, vehicle_videos: vehicleVideos, specifications: specificationsPage, sourcing_catalogue: sourcingCataloguePage,
   customers, enquiries, messages: customerMessages, ai_service: aiService, verification: verificationPage,
   ai_sessions: aiSessionsPage, ai_settings: aiSettingsPage,
-  orders: ordersPage, reservations: reservationsPage, sales: salesPage,
+  orders: ordersPage, reservations: reservationsPage, sales: salesPage, sourcing: sourcingRequestsPage,
   payments: paymentsPage, payment_history: paymentHistoryPage, payments_manual: paymentsManualPage,
   payment_settings: paymentSettingsPage, flutterwave_settings: flutterwaveSettingsPage,
   bank_accounts: bankAccountsPage, ai_api_settings: aiApiSettingsPage,
@@ -424,7 +432,7 @@ async function vehicles() {
   <div class="pg-head"><div><span class="crumb">Inventory</span><h1>Vehicles (${rows.length})</h1></div>
     <button class="btn btn-gold" onclick="location.hash='#/vehicles/new'">＋ Add new vehicle</button></div>
   <div class="toolbar"><input type="search" id="vq" placeholder="Filter by brand, model or VIN…" style="min-width:280px">
-    <select id="vst"><option value="">All statuses</option><option value="published">Published</option><option value="draft">Draft</option><option value="reserved">Reserved</option><option value="sold">Sold</option></select>
+    <select id="vst"><option value="">All statuses</option><option value="published">Available</option><option value="coming_soon">Coming Soon</option><option value="draft">Under Verification</option><option value="reserved">Reserved</option><option value="sold">Sold</option></select>
     <select id="vPer"><option value="all">Show all</option><option value="50">50 per page</option><option value="100">100 per page</option></select>
     <span class="muted" id="vCount"></span><span id="vPager" style="display:flex;gap:6px"></span></div>
   <div class="panel"><div class="table-wrap" style="margin:-20px"><table class="tbl" id="vtbl"></table></div></div>`;
@@ -444,14 +452,16 @@ async function vehicles() {
         <td>${v.cover ? `<img class="veh-th" src="${esc(v.cover)}" alt="">` : '<div class="veh-th" style="display:grid;place-items:center;color:var(--faint)">—</div>'}</td>
         <td><b>${esc(v.brand)} ${esc(v.model)}</b><br><span class="muted">${v.year} · ${fmtKm(v.mileage)} · ${esc(v.bodyType || '')}</span></td>
         <td><b>${money(v.price, v.currency)}</b></td>
-        <td><span class="status ${v.status}">${v.status}</span></td>
+        <td><span class="status ${v.status}">${esc(vStatusLabel(v.status))}</span></td>
         <td><button class="star-toggle ${v.isFeatured ? 'on' : ''}" data-a="feat" title="Feature on homepage">${v.isFeatured ? '★' : '☆'}</button></td>
         <td class="muted">${v.photoCount} p · ${v.videoCount} v</td>
         <td class="muted">${v.videoCount ? '<span class="vstatus ok">video ready</span>' : '<span class="vstatus bad">NO VIDEO</span>'}</td>
         <td class="muted">${esc(v.updated_at)}</td>
         <td><div class="starrow">
           <button data-href="#/vehicles/${v.id}">Edit</button>
-          <button data-a="pub" class="${v.status === 'published' ? 'on' : ''}">Publish</button>
+          <button data-a="pub" class="${v.status === 'published' ? 'on' : ''}">Available</button>
+          <button data-a="soon" class="${v.status === 'coming_soon' ? 'on' : ''}">Soon</button>
+          <button data-a="draft" class="${v.status === 'draft' || v.status === 'under_verification' ? 'on' : ''}">Verify</button>
           <button data-a="res" class="${v.status === 'reserved' ? 'on' : ''}">Reserve</button>
           <button data-a="sold" class="${v.status === 'sold' ? 'on' : ''}">Sold</button>
           <button data-a="del">Delete</button>
@@ -473,9 +483,9 @@ async function vehicles() {
     if (b.dataset.a === 'feat') {
       try { await api(`/api/admin/vehicles/${id}`, { method: 'PUT', body: { isFeatured: !v.isFeatured } }); v.isFeatured = v.isFeatured ? 0 : 1; toast(v.isFeatured ? 'Featured on homepage.' : 'Removed from featured.'); draw(); } catch (err) { toast(err.message, true); }
     }
-    if (['pub', 'res', 'sold'].includes(b.dataset.a)) {
-      const s = { pub: 'published', res: 'reserved', sold: 'sold' }[b.dataset.a];
-      try { await api(`/api/admin/vehicles/${id}/status`, { method: 'POST', body: { status: s } }); v.status = s; toast(`Status updated → ${s}.`); if (b.dataset.a === 'sold') confirmSold(v); draw(); } catch (err) { toast(err.message, true); }
+    if (['pub', 'soon', 'draft', 'res', 'sold'].includes(b.dataset.a)) {
+      const s = { pub: 'published', soon: 'coming_soon', draft: 'draft', res: 'reserved', sold: 'sold' }[b.dataset.a];
+      try { await api(`/api/admin/vehicles/${id}/status`, { method: 'POST', body: { status: s } }); v.status = s; toast(`Status updated → ${vStatusLabel(s)}.`); if (b.dataset.a === 'sold') confirmSold(v); draw(); } catch (err) { toast(err.message, true); }
     }
     if (b.dataset.a === 'del') {
       if (!confirm(`Delete “${v.brand} ${v.model} ${v.year}” and all its photos/videos permanently?`)) return;
@@ -597,7 +607,7 @@ async function specEditorPage(id, defaults) {
   pg.innerHTML = `
   <div class="pg-head"><div><span class="crumb"><a href="#/specifications" style="color:var(--gold2)">← Specifications</a></span>
     <h1>${esc(v.brand)} ${esc(v.model)} ${v.year}</h1></div>
-    <span class="status ${v.status}">${v.status}</span></div>
+    <span class="status ${v.status}">${esc(vStatusLabel(v.status))}</span></div>
   <form id="specForm">
   <div class="panel">
     <h3>Quick numbers</h3>
@@ -822,9 +832,9 @@ async function bankAccountsPage() {
    the bank account and confirms by hand; a Flutterwave payment is confirmed
    when Flutterwave verifies it. */
 const PAYMENT_FILTERS = {
-  pending: ['awaiting_payment', 'payment_submitted', 'pending'],
-  under_verification: ['under_verification'],
-  confirmed: ['confirmed', 'paid'],
+  pending: ['awaiting_payment', 'pending'],
+  under_verification: ['awaiting_verification', 'payment_submitted', 'under_verification'],
+  confirmed: ['confirmed', 'verified', 'paid'],
   failed: ['rejected', 'failed'],
   refunded: ['refunded'],
 };
@@ -1303,7 +1313,7 @@ async function editorPage(id) {
   pg.innerHTML = `
   ${scanNote}
   <div class="pg-head"><div><span class="crumb"><a href="#/vehicles" style="color:var(--gold2)">← Vehicles</a></span><h1>${isNew ? 'Add new vehicle' : `Edit — ${esc(v.brand)} ${esc(v.model)} ${v.year}`}</h1></div>
-    ${!isNew ? `<span class="status ${v.status}">${v.status}</span>` : ''}</div>
+    ${!isNew ? `<span class="status ${v.status}">${esc(vStatusLabel(v.status))}</span>` : ''}</div>
   <form id="vehForm"><div class="editor">
     <div>
       <div class="panel"><h3>Identity</h3><div class="fgrid">
@@ -1335,12 +1345,11 @@ async function editorPage(id) {
     <div class="fixed-actions">
       <div class="panel" style="margin:0">
         <h3>Publish control</h3>
-        <button type="button" class="btn btn-gold wide" data-act="save">💾 ${isNew ? 'Create vehicle (draft)' : 'Save changes'}</button>
-        <button type="button" class="btn btn-ghost wide" data-act="savepub">🚀 Save & publish</button>
+        ${!isNew ? `<div class="kv" style="margin:0 0 10px"><span>Availability</span><b><span class="status ${v.status}">${esc(vStatusLabel(v.status))}</span></b></div>` : ''}
+        <button type="button" class="btn btn-gold wide" data-act="save">💾 ${isNew ? 'Create vehicle (under verification)' : 'Save changes'}</button>
+        <button type="button" class="btn btn-ghost wide" data-act="savepub">🚀 Save &amp; mark available</button>
         ${!isNew ? `
-          ${v.status === 'published' ? '<button type="button" class="btn btn-ghost wide" data-act="draft">Return to draft</button>' : ''}
-          <button type="button" class="btn btn-ghost wide" data-act="res">Mark reserved</button>
-          <button type="button" class="btn btn-ghost wide" data-act="sold">Mark sold</button>
+          ${V_STATUS_OPTIONS.filter((s) => s !== v.status).map((s) => `<button type="button" class="btn btn-ghost wide" data-act="setstatus" data-status="${s}">${s === 'published' ? '🟢 Available — show BUY NOW' : s === 'coming_soon' ? '⏳ Coming Soon — hide BUY NOW' : s === 'draft' ? '🔎 Under Verification' : s === 'reserved' ? '📌 Reserved' : '🏁 Sold'}</button>`).join('')}
           <button type="button" class="btn btn-ghost wide" onclick="window.open('/vehicles/${esc(v.slug)}','_blank')">↗ View public page</button>
           <button type="button" class="btn btn-danger wide" data-act="del">Delete vehicle</button>` : ''}
       </div>
@@ -1380,12 +1389,12 @@ async function editorPage(id) {
       if (isNew) {
         const r = await api('/api/admin/vehicles', { method: 'POST', body: publish ? { ...d, status: 'published' } : { ...d, status: 'draft' } });
         state.vehicle = await api(`/api/admin/vehicles/${r.id}`);
-        toast(publish ? 'Vehicle created and published — live on the showroom.' : 'Draft saved.');
+        toast(publish ? 'Vehicle created and marked available — live on the showroom.' : 'Vehicle saved under verification.');
         location.hash = '#/vehicles/' + r.id;
       } else {
         await api(`/api/admin/vehicles/${v.id}`, { method: 'PUT', body: d });
         if (publish) await api(`/api/admin/vehicles/${v.id}/status`, { method: 'POST', body: { status: 'published' } });
-        toast(publish ? 'Saved and published.' : 'Changes saved to the database.');
+        toast(publish ? 'Saved and marked available.' : 'Changes saved to the database.');
         state.vehicle = v = await api(`/api/admin/vehicles/${v.id}`);
         history.replaceState(null, '', '#/vehicles/' + v.id);
         editorPage(String(v.id));
@@ -1398,9 +1407,10 @@ async function editorPage(id) {
     if (a === 'save') save(false);
     if (a === 'savepub') save(true);
     if (!isNew) {
-      if (a === 'draft') { await api(`/api/admin/vehicles/${v.id}/status`, { method: 'POST', body: { status: 'draft' } }); toast('Returned to draft — hidden from showroom.'); editorPage(String(v.id)); }
-      if (a === 'res') { await api(`/api/admin/vehicles/${v.id}/status`, { method: 'POST', body: { status: 'reserved' } }); toast('Marked reserved.'); editorPage(String(v.id)); }
-      if (a === 'sold') { await api(`/api/admin/vehicles/${v.id}/status`, { method: 'POST', body: { status: 'sold' } }); toast('Marked sold — archived for transparency.'); editorPage(String(v.id)); }
+      if (a === 'setstatus') {
+        const s = b.dataset.status;
+        try { await api(`/api/admin/vehicles/${v.id}/status`, { method: 'POST', body: { status: s } }); toast(`Status updated → ${vStatusLabel(s)}.`); editorPage(String(v.id)); } catch (err) { toast(err.message, true); }
+      }
       if (a === 'del' && confirm('Delete this vehicle and all its media permanently?')) {
         try { await api(`/api/admin/vehicles/${v.id}`, { method: 'DELETE' }); toast('Deleted.'); location.hash = '#/vehicles'; } catch (err) { toast(err.message, true); }
       }
@@ -3100,23 +3110,363 @@ window.toggleFeature = async (id, on) => {
 };
 async function vehicleAvailability() {
   const rows = await api('/api/admin/vehicles');
-  const groups = { published: [], draft: [], reserved: [], sold: [] };
-  rows.forEach((v) => (groups[v.status] || (groups[v.status] = [])).push(v));
-  const icons = { published: 'check', draft: 'edit', reserved: 'toggle', sold: 'star' };
+  /* Under Verification is the legacy "draft" value plus the explicit status -
+   * they are shown together because they mean the same to the administrator. */
+  const groups = { published: [], coming_soon: [], draft: [], reserved: [], sold: [] };
+  rows.forEach((v) => {
+    const key = v.status === 'under_verification' ? 'draft' : v.status;
+    (groups[key] || (groups[key] = [])).push(v);
+  });
+  const icons = { published: 'check', coming_soon: 'edit', draft: 'edit', reserved: 'toggle', sold: 'star' };
   pg.innerHTML = `
-  ${pgHead('VEHICLE MANAGEMENT', 'Vehicle availability', 'Change stock status from any card. Changes apply to the public website immediately.',
+  ${pgHead('VEHICLE MANAGEMENT', 'Vehicle availability', 'Choose the availability of each vehicle. Available shows BUY NOW; Coming Soon hides it until you release the vehicle. Changes apply to the public website immediately.',
     `<a class="btn btn-gold" href="#/vehicles/new">${ico('plus')} Add vehicle</a>`)}
   <div class="cards-3">${Object.entries(groups).map(([status, list]) => `
-    <div class="card"><div class="card-head"><span class="card-ico">${ico(icons[status] || 'car')}</span><div><h3>${esc(status.charAt(0).toUpperCase() + status.slice(1))}</h3><p>${list.length} vehicle${list.length === 1 ? '' : 's'}</p></div></div>
-    ${list.slice(0, 12).map((v) => `<div class="kv"><span>${esc(v.brand)} ${esc(v.model)} ${esc(v.year)}</span>
+    <div class="card"><div class="card-head"><span class="card-ico">${ico(icons[status] || 'car')}</span><div><h3>${esc(vStatusLabel(status))}</h3><p>${list.length} vehicle${list.length === 1 ? '' : 's'}</p></div></div>
+    ${list.slice(0, 12).map((v) => `<div class="kv"><span>${esc(v.brand)} ${esc(v.model)} ${esc(v.year)} <span class="muted">· ${Number(v.price) > 0 ? money(v.price, v.currency) : 'no selling price set'}</span></span>
       <span style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">
-      ${['published', 'draft', 'reserved', 'sold'].filter((s) => s !== status).map((s) => `<button class="btn btn-ghost sm" onclick="setVehicleStatus(${v.id},'${s}')">${esc(s)}</button>`).join('')}</span></div>`).join('') || '<p class="muted">None</p>'}
+      ${V_STATUS_OPTIONS.filter((s) => s !== status).map((s) => `<button class="btn btn-ghost sm" onclick="setVehicleStatus(${v.id},'${s}')">${esc(vStatusLabel(s))}</button>`).join('')}</span></div>`).join('') || '<p class="muted">None</p>'}
     </div>`).join('')}</div>`;
 }
 window.setVehicleStatus = async (id, status) => {
-  try { await api(`/api/admin/vehicles/${id}/status`, { method: 'POST', body: { status } }); toast(`Status updated → ${status}.`); vehicleAvailability(); }
+  try { await api(`/api/admin/vehicles/${id}/status`, { method: 'POST', body: { status } }); toast(`Status updated → ${vStatusLabel(status)}.`); vehicleAvailability(); }
   catch (e) { toast(e.message, true); }
 };
+
+/* ---------------- verification queue ----------------
+ * Draft listings are reviewed here. Approving publishes the vehicle as
+ * Available in the same action, so nothing stays "under verification" once its
+ * price and video are confirmed. Rejections keep a written reason on record. */
+function daysSince(d) {
+  const t = Date.parse(String(d).includes('T') ? d : String(d).replace(' ', 'T') + 'Z');
+  return Number.isFinite(t) ? Math.max(0, Math.floor((Date.now() - t) / 86400e3)) : 0;
+}
+async function vehicleVerificationPage() {
+  const data = await api('/api/admin/vehicle-verification');
+  const items = data.items || [];
+  const ready = items.filter((v) => v.checks.price && v.checks.video);
+  const check = (ok, text) => `<span class="status ${ok ? 'published' : 'draft'}" style="margin:2px 4px 2px 0">${ok ? '✓' : '✗'} ${esc(text)}</span>`;
+  pg.innerHTML = `
+  ${pgHead('VEHICLE MANAGEMENT', 'Verification queue', `${items.length} listing${items.length === 1 ? '' : 's'} under verification. Approving a listing publishes it as Available immediately.`,
+    ready.length ? `<button class="btn btn-gold" id="vvAll">${ico('check')} Approve all complete (${ready.length})</button>` : '')}
+  <div class="panel"><p class="muted" style="margin:0">Every listing below stays in this queue until a staff member approves or rejects it. A listing can only be approved once it has a selling price and at least one vehicle video.</p></div>
+  ${items.map((v) => `
+    <div class="panel" data-vv="${v.id}">
+      <div class="card-head"><span class="card-ico">${ico('car')}</span>
+        <div><h3>${esc(v.brand)} ${esc(v.model)} ${esc(v.year)}</h3><p>#${v.id} · added ${daysSince(v.createdAt)} day(s) ago · ${v.photos} photo(s) · ${v.videos} video(s)</p></div>
+        <span class="status draft">Under Verification</span>${daysSince(v.createdAt) >= 7 ? `<span class="status sold" style="margin-left:6px">Waiting ${daysSince(v.createdAt)} days</span>` : ''}</div>
+      <div style="margin:8px 0 10px">${check(v.checks.price, 'Selling price')}${check(v.checks.video, 'Vehicle video')}${check(v.checks.photo, 'Photo')}${check(v.checks.vin, 'VIN')}${check(v.checks.description, 'Description')}${check(v.checks.year, 'Model year')}</div>
+      ${v.rejectionReason ? `<div class="note" style="margin:0 0 10px"><b>Previously rejected:</b> ${esc(v.rejectionReason)}${v.rejectedAt ? ` <span class="muted">(${esc(v.rejectedAt)})</span>` : ''}</div>` : ''}
+      <div class="fgrid" style="align-items:end">
+        <div><label>Selling price (${esc(v.currency || 'USD')})</label><input type="number" min="0" step="1" id="vvPrice-${v.id}" value="${Number(v.price) > 0 ? Number(v.price) : ''}" placeholder="Required before approval"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-gold" data-vv-approve="${v.id}" ${v.checks.video ? '' : 'disabled title="Upload a vehicle video first"'}>${ico('check')} Approve &amp; publish</button>
+          <button class="btn btn-ghost" data-vv-research="${v.id}">${ico('chart')} Research price</button>
+          <button class="btn btn-ghost" data-vv-reject="${v.id}">${ico('x')} Reject</button>
+          <a class="btn btn-ghost" href="#/vehicles/${v.id}">${ico('edit')} Edit details</a>
+          <a class="btn btn-ghost" href="/vehicles/${esc(v.slug)}" target="_blank" rel="noopener">${ico('eye')} Preview</a>
+        </div>
+      </div>
+      <div id="vvResearch-${v.id}" style="margin-top:10px"></div>
+    </div>`).join('') || emptyState('Nothing to verify', 'Every listing has been reviewed. New listings appear here as soon as they are added.')}`;
+
+  const approve = async (id, btn) => {
+    const price = $('#vvPrice-' + id).value;
+    if (btn) btn.disabled = true;
+    try {
+      await api(`/api/admin/vehicle-verification/${id}`, { method: 'POST', body: { action: 'approve', price } });
+      toast('Approved — the vehicle is now Available with BUY NOW.');
+      return true;
+    } catch (e) { toast(e.message, true); if (btn) btn.disabled = false; return false; }
+  };
+  $$('[data-vv-approve]').forEach((b) => b.onclick = async () => { if (await approve(+b.dataset.vvApprove, b)) vehicleVerificationPage(); });
+  $$('[data-vv-reject]').forEach((b) => b.onclick = async () => {
+    const reason = prompt('Why is this listing rejected? The reason is kept on record for staff:');
+    if (reason == null) return;
+    try {
+      await api(`/api/admin/vehicle-verification/${b.dataset.vvReject}`, { method: 'POST', body: { action: 'reject', reason } });
+      toast('Listing rejected — it stays under verification with your reason on record.');
+      vehicleVerificationPage();
+    } catch (e) { toast(e.message, true); }
+  });
+  $$('[data-vv-research]').forEach((b) => b.onclick = async () => {
+    const id = b.dataset.vvResearch;
+    const out = document.getElementById('vvResearch-' + id);
+    b.disabled = true;
+    out.innerHTML = '<div class="verdict">Researching market price with sources…</div>';
+    try {
+      const r = await api(`/api/admin/vehicle-verification/${id}/research-price`, { method: 'POST', body: {} });
+      const pr = r.priceResearch || {};
+      if (pr.status === 'verified' || pr.status === 'estimate') {
+        const priceInput = document.getElementById('vvPrice-' + id);
+        if (priceInput) priceInput.value = pr.recommended;
+        out.innerHTML = `<div class="verdict ${pr.status === 'verified' ? 'ok' : 'bad'}"><b>${pr.status === 'verified' ? 'Researched' : 'AI estimate (no live sources available)'}: ${esc(pr.currency)} ${Number(pr.recommended).toLocaleString()}</b>
+          <span class="muted"> · range ${Number((pr.range || [0, 0])[0]).toLocaleString()}–${Number((pr.range || [0, 0])[1]).toLocaleString()} · confidence ${esc(pr.confidence || 'low')}</span><br>
+          ${esc(pr.method || '')}<br>
+          ${(pr.sources || []).slice(0, 8).map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener" style="color:var(--gold2)">${esc(s.title)}</a>`).join(' · ')}
+          <br><span class="muted">The price is only a suggestion: check it, then press Approve &amp; publish.</span></div>`;
+      } else {
+        out.innerHTML = `<div class="verdict bad">No reliable, source-backed price was found. ${esc(pr.method || '')}</div>`;
+      }
+    } catch (e) { out.innerHTML = `<div class="verdict bad">${esc(e.message || 'Research failed.')}</div>`; }
+    b.disabled = false;
+  });
+  const all = $('#vvAll');
+  if (all) all.onclick = async () => {
+    all.disabled = true;
+    let done = 0;
+    for (const v of ready) { if (await approve(v.id)) done++; }
+    toast(`${done} listing(s) approved and published.`);
+    vehicleVerificationPage();
+  };
+}
+/* ---------------- vehicle sourcing requests ----------------
+   A customer asks us to source a sold-out vehicle. The deposit is set here,
+   never invented, and only a staff member who checked the bank account can
+   confirm it. Requests live in settings JSON, so no schema change is needed. */
+const SR_TONE = (s) => /confirmed|completed/.test(s) ? 'published' : /submitted|verification|progress|found|approval/.test(s) ? 'reserved' : /cancelled|refund/.test(s) ? 'sold' : 'draft';
+async function sourcingRequestsPage() {
+  const data = await api('/api/admin/sourcing-requests');
+  const items = data.items || [];
+  const statuses = data.statuses || [];
+  const ref = new URLSearchParams(location.hash.split('?')[1] || '').get('ref') || '';
+  const r = items.find((x) => x.reference === ref) || items[0] || null;
+  const label = (k) => (statuses.find((s) => s.key === k) || {}).label || k;
+  const dep = (r && r.deposit) || {};
+  const fv = (r && r.foundVehicle) || {};
+  const qt = (r && r.quotation) || {};
+  pg.innerHTML = `${pgHead('SALES & ORDERS', 'Vehicle sourcing', `${items.length} sourcing request${items.length === 1 ? '' : 's'}. Set the deposit yourself - the system never charges an amount automatically.`)}
+  <div class="grid-2">
+    <div class="panel"><h3>Requests</h3>
+      <div class="table-wrap"><table class="tbl"><thead><tr><th>Reference</th><th>Customer</th><th>Wanted</th><th>Deposit</th><th>Status</th></tr></thead><tbody>
+      ${items.map((x) => `<tr data-ref="${esc(x.reference)}" style="cursor:pointer">
+        <td><b>${esc(x.reference)}</b><br><span class="muted">${esc(String(x.createdAt).slice(0, 10))}</span></td>
+        <td>${esc(x.customer.name)}<br><span class="muted">${esc(x.customer.email)}</span></td>
+        <td>${esc((x.requestedVehicle && x.requestedVehicle.title) || `${(x.preferences || {}).make || ''} ${(x.preferences || {}).model || ''}`.trim() || '—')}</td>
+        <td>${Number((x.deposit || {}).amount) > 0 ? money((x.deposit || {}).amount, (x.deposit || {}).currency) : '<span class="muted">not set</span>'}</td>
+        <td><span class="status ${SR_TONE(x.status)}">${esc(label(x.status))}</span></td>
+      </tr>`).join('') || '<tr><td colspan="5"><div class="empty">No sourcing requests yet. They appear when a customer uses “Request this vehicle” on a sold-out listing.</div></td></tr>'}
+      </tbody></table></div>
+    </div>
+    ${r ? `<div>
+      <div class="panel"><h3>${esc(r.customer.name)} · ${esc(r.reference)}</h3>
+        <div class="kv"><span>Email</span><b>${esc(r.customer.email)}</b></div>
+        <div class="kv"><span>Phone</span><b>${esc(r.customer.phone || '—')}</b></div>
+        <div class="kv"><span>Requested vehicle</span><b>${esc((r.requestedVehicle && r.requestedVehicle.title) || 'Not linked to a listing')}</b></div>
+        <div class="kv"><span>Preferences</span><b>${esc(`${(r.preferences || {}).make || 'Any'} ${(r.preferences || {}).model || ''} · ${(r.preferences || {}).year || 'any year'} · ${(r.preferences || {}).colour || 'any colour'}`)}</b></div>
+        ${(r.preferences || {}).requirements ? `<p class="muted" style="margin-top:8px">${esc(r.preferences.requirements)}</p>` : ''}
+        <a class="btn btn-ghost sm" href="/sourcing-deposit/${esc(r.reference)}" target="_blank" rel="noopener">Open the customer page</a>
+      </div>
+
+      <div class="panel"><h3>Sourcing deposit</h3>
+        <div class="fgrid">
+          <div><label>Deposit amount</label><input id="srAmount" type="number" min="0" step="1" value="${Number(dep.amount) > 0 ? Number(dep.amount) : ''}" placeholder="Required before the customer can pay"></div>
+          <div><label>Currency</label><input id="srCurrency" value="${esc(dep.currency || 'USD')}"></div>
+          <div class="full"><label>Deposit terms &amp; refund policy shown to the customer</label><textarea id="srTerms" rows="4">${esc(dep.terms || '')}</textarea></div>
+        </div>
+        <button class="btn btn-gold" id="srSaveDeposit" style="margin-top:10px">Save deposit settings</button>
+        ${(dep.receiptUrl || dep.receiptPath || dep.submittedAt) ? `<div class="note" style="margin-top:14px">
+          <b>Customer submitted a receipt</b>${dep.customerReference ? ` · reference ${esc(dep.customerReference)}` : ''}${Number(dep.amountTransferred) > 0 ? ` · transferred ${esc(dep.currency || 'USD')} ${Number(dep.amountTransferred).toLocaleString()}` : ''}${dep.paymentDate ? ` · paid ${esc(dep.paymentDate)}` : ''}
+          ${dep.receiptUrl ? `<br><a href="${esc(dep.receiptUrl)}" target="_blank" rel="noopener">Open the uploaded receipt</a>` : ''}
+          ${dep.reviewNote ? `<br><span class="muted">Last review: ${esc(dep.reviewNote)}</span>` : ''}
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+            <button class="btn btn-gold sm" id="srVerifyDeposit">Verify deposit received</button>
+            <button class="btn btn-ghost sm" id="srNotReceived">Deposit not received</button>
+          </div></div>` : '<p class="muted" style="margin-top:10px">No deposit receipt uploaded yet.</p>'}
+      </div>
+
+      <div class="panel"><h3>Status &amp; communication</h3>
+        <div class="kv"><span>Current status</span><b><span class="status ${SR_TONE(r.status)}">${esc(label(r.status))}</span></b></div>
+        <div class="fgrid">
+          <div><label>Set status</label><select id="srStatus">${statuses.map((s) => `<option value="${esc(s.key)}" ${s.key === r.status ? 'selected' : ''}>${esc(s.label)}</option>`).join('')}</select></div>
+          <div><label>History note (optional)</label><input id="srStatusNote"></div>
+          <div class="full"><label>Message shown to the customer</label><textarea id="srCustomerNote" rows="2">${esc(r.customerNote || '')}</textarea></div>
+          <div class="full"><label>Internal note (staff only)</label><textarea id="srAdminNote" rows="2">${esc(r.adminNote || '')}</textarea></div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn btn-gold" id="srSaveStatus">Update status</button><button class="btn btn-ghost" id="srSaveNotes">Save notes</button></div>
+      </div>
+
+      <div class="panel"><h3>Sourced vehicle</h3>
+        <div class="fgrid">
+          <div><label>Make</label><input id="srFvBrand" value="${esc(fv.brand || '')}"></div>
+          <div><label>Model</label><input id="srFvModel" value="${esc(fv.model || '')}"></div>
+          <div><label>Year</label><input id="srFvYear" type="number" value="${Number(fv.year) || ''}"></div>
+          <div><label>Mileage</label><input id="srFvMileage" type="number" value="${Number(fv.mileage) || ''}"></div>
+          <div><label>Engine</label><input id="srFvEngine" value="${esc(fv.engine || '')}"></div>
+          <div><label>Transmission</label><input id="srFvTransmission" value="${esc(fv.transmission || '')}"></div>
+          <div><label>Condition</label><input id="srFvCondition" value="${esc(fv.condition || '')}"></div>
+          <div><label>Final purchase price</label><input id="srFvPrice" type="number" min="0" value="${Number(fv.price) || ''}"></div>
+          <div><label>Currency</label><input id="srFvCurrency" value="${esc(fv.currency || 'USD')}"></div>
+          <div class="full"><label>Delivery / collection information</label><input id="srFvDelivery" value="${esc(fv.delivery || '')}"></div>
+          <div class="full"><label>Description shown to the customer</label><textarea id="srFvDescription" rows="3">${esc(fv.description || '')}</textarea></div>
+        </div>
+        <div style="margin-top:10px"><label>Photographs</label>
+          <div class="sourcing-photos">${(fv.photos || []).map((p) => `<a href="${esc(p)}" target="_blank" rel="noopener"><img src="${esc(p)}" alt="Sourced vehicle photo"></a>`).join('') || '<span class="muted">No photographs uploaded.</span>'}</div>
+          <input type="file" id="srFvPhoto" accept="image/jpeg,image/png,image/webp">
+          <button class="btn btn-ghost sm" id="srUploadPhoto" style="margin-top:8px">Upload photograph</button>
+        </div>
+        <button class="btn btn-gold" id="srSaveFound" style="margin-top:10px">Save vehicle details</button>
+        <p class="muted" style="margin-top:6px">Set the status to “Vehicle Found” and then “Awaiting Customer Approval” when you are ready for the customer to review it.</p>
+      </div>
+
+      <div class="panel"><h3>Quotation</h3>
+        <div class="fgrid">
+          <div><label>Quoted amount</label><input id="srQtAmount" type="number" min="0" value="${Number(qt.amount) || ''}"></div>
+          <div><label>Currency</label><input id="srQtCurrency" value="${esc(qt.currency || 'USD')}"></div>
+          <div class="full"><label>Document link (optional)</label><input id="srQtUrl" value="${esc(qt.url || '')}" placeholder="https://…"></div>
+          <div class="full"><label>Note to the customer</label><textarea id="srQtNote" rows="2">${esc(qt.note || '')}</textarea></div>
+          <div class="full"><label>Written purchase terms (refund, delivery, what happens if the vehicle cannot be supplied)</label><textarea id="srQtTerms" rows="4">${esc(qt.terms || '')}</textarea></div>
+        </div>
+        <button class="btn btn-gold" id="srSaveQuote" style="margin-top:10px">Send quotation</button>
+        <p class="muted" style="margin-top:6px">The customer must accept the quotation and these terms before the 50% purchase deposit is requested.</p>
+      </div>
+
+      ${(() => { const pd = (r && r.purchaseDeposit) || {}; return pd.state && pd.state !== 'not_due' ? `
+      <div class="panel"><h3>50% purchase deposit</h3>
+        <div class="kv"><span>Required (50% of quotation)</span><b>${money(pd.required, pd.currency)}</b></div>
+        <div class="kv"><span>State</span><b>${esc(String(pd.state).replace(/_/g, ' '))}</b></div>
+        ${pd.termsAcceptedAt ? `<div class="kv"><span>Quotation accepted</span><b>${esc(String(pd.termsAcceptedAt).slice(0, 16).replace('T', ' '))}</b></div>` : ''}
+        ${pd.customerReference ? `<div class="kv"><span>Customer reference</span><b>${esc(pd.customerReference)}</b></div>` : ''}
+        ${Number(pd.amountTransferred) > 0 ? `<div class="kv"><span>Customer says they transferred</span><b>${money(pd.amountTransferred, pd.currency)}</b></div>` : ''}
+        ${pd.receiptUrl ? `<a class="btn btn-ghost sm" href="${esc(pd.receiptUrl)}" target="_blank" rel="noopener">Open the 50% deposit receipt</a>` : ''}
+        ${pd.reviewNote ? `<p class="muted" style="margin-top:8px">${esc(pd.reviewNote)}</p>` : ''}
+        ${pd.state !== 'verified' && (pd.receiptUrl || pd.receiptPath || pd.submittedAt) ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+          <button class="btn btn-gold sm" id="srVerifyPurchaseDeposit">Verify 50% deposit received</button>
+          <button class="btn btn-ghost sm" id="srNotReceivedPurchaseDeposit">Deposit not received</button></div>` : ''}
+        ${pd.state === 'verified' ? '<p class="muted" style="margin-top:8px">Verified. The remaining balance is handled with the customer directly.</p>' : ''}
+      </div>` : ''; })()}
+    </div>` : '<div class="panel"><div class="empty">Select a request to manage it.</div></div>'}
+  </div>`;
+
+  $$('#pg tr[data-ref]').forEach((tr) => tr.onclick = () => { location.hash = '#/sourcing?ref=' + encodeURIComponent(tr.dataset.ref); });
+  const reload = () => { sourcingRequestsPage(); };
+  const call = async (path, opts, okMsg) => { try { await api(path, opts); toast(okMsg); reload(); } catch (e) { toast(e.message, true); } };
+  if (!r) return;
+  const base = '/api/admin/sourcing-requests/' + encodeURIComponent(r.reference);
+  $('#srSaveDeposit').onclick = () => call(base, { method: 'PUT', body: { depositAmount: Number($('#srAmount').value), depositCurrency: $('#srCurrency').value.trim() || 'USD', depositTerms: $('#srTerms').value } }, 'Deposit settings saved.');
+  $('#srVerifyDeposit') && ($('#srVerifyDeposit').onclick = () => {
+    const amount = prompt('Amount you actually received in the bank account (required - only verify after checking the bank):');
+    if (amount == null) return;
+    call(base + '/verify-deposit', { method: 'POST', body: { approved: true, amountReceived: Number(amount), note: $('#srStatusNote') ? $('#srStatusNote').value : '' } }, 'Deposit confirmed.');
+  });
+  $('#srNotReceived') && ($('#srNotReceived').onclick = () => {
+    const reason = prompt('Why could the deposit not be confirmed? The customer will see this:');
+    if (reason == null) return;
+    call(base + '/verify-deposit', { method: 'POST', body: { approved: false, note: reason } }, 'Deposit marked not confirmed.');
+  });
+  $('#srSaveStatus').onclick = () => call(base, { method: 'PUT', body: { status: $('#srStatus').value, note: $('#srStatusNote').value, customerNote: $('#srCustomerNote').value, adminNote: $('#srAdminNote').value } }, 'Status updated.');
+  $('#srSaveNotes').onclick = () => call(base, { method: 'PUT', body: { customerNote: $('#srCustomerNote').value, adminNote: $('#srAdminNote').value } }, 'Notes saved.');
+  $('#srSaveFound').onclick = () => call(base, { method: 'PUT', body: { foundVehicle: {
+    brand: $('#srFvBrand').value, model: $('#srFvModel').value, year: Number($('#srFvYear').value), mileage: Number($('#srFvMileage').value),
+    engine: $('#srFvEngine').value, transmission: $('#srFvTransmission').value, condition: $('#srFvCondition').value,
+    price: Number($('#srFvPrice').value), currency: $('#srFvCurrency').value, delivery: $('#srFvDelivery').value, description: $('#srFvDescription').value,
+    photos: fv.photos || [],
+  } } }, 'Sourced vehicle details saved.');
+  $('#srSaveQuote').onclick = () => call(base, { method: 'PUT', body: { quotation: { amount: Number($('#srQtAmount').value), currency: $('#srQtCurrency').value, url: $('#srQtUrl').value, note: $('#srQtNote').value, terms: $('#srQtTerms').value } } }, 'Quotation saved and visible to the customer.');
+  $('#srVerifyPurchaseDeposit') && ($('#srVerifyPurchaseDeposit').onclick = () => {
+    const amount = prompt('50% deposit amount you actually received in the bank account (required):');
+    if (amount == null) return;
+    call(base + '/verify-purchase-deposit', { method: 'POST', body: { approved: true, amountReceived: Number(amount) } }, '50% purchase deposit confirmed.');
+  });
+  $('#srNotReceivedPurchaseDeposit') && ($('#srNotReceivedPurchaseDeposit').onclick = () => {
+    const reason = prompt('Why could the 50% deposit not be confirmed? The note is kept for staff:');
+    if (reason == null) return;
+    call(base + '/verify-purchase-deposit', { method: 'POST', body: { approved: false, note: reason } }, 'Purchase deposit marked not confirmed.');
+  });
+  $('#srUploadPhoto').onclick = async () => {
+    const f = ($('#srFvPhoto').files || [])[0];
+    if (!f) { toast('Choose a photograph first.', true); return; }
+    $('#srUploadPhoto').disabled = true;
+    try {
+      const token = localStorage.getItem('dm_admin_token');
+      const res = await fetch(base + '/photos?fileName=' + encodeURIComponent(f.name), { method: 'POST', headers: { 'content-type': f.type || 'image/jpeg', 'X-Requested-With': 'DMAdmin', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: f });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error || 'Upload failed');
+      toast('Photograph uploaded.');
+      reload();
+    } catch (e) { toast(e.message, true); $('#srUploadPhoto').disabled = false; }
+  };
+}
+
+/* ---------------- sourcing catalogue management ---------------- */
+async function sourcingCataloguePage() {
+  const data = await api('/api/admin/sourcing-catalog');
+  const items = data.items || [];
+  const cats = data.categories || [];
+  const fuels = data.fuels || [];
+  const editId = new URLSearchParams(location.hash.split('?')[1] || '').get('id') || '';
+  const e = items.find((x) => String(x.id) === editId) || null;
+  const val = (k, d = '') => esc(e && e[k] != null ? e[k] : d);
+  pg.innerHTML = `${pgHead('VEHICLE MANAGEMENT', 'Sourcing catalogue', `${items.length} catalogue entr${items.length === 1 ? 'y' : 'ies'} (up to 1,000 supported). Customers only see an estimate after you approve it.`,
+    `<button class="btn btn-ghost" id="catImport">${ico('list')} Import from inventory</button>`)}
+  <div class="grid-2">
+    <div class="panel"><h3>Catalogue</h3>
+      <div class="table-wrap"><table class="tbl"><thead><tr><th>Vehicle</th><th>Years</th><th>Category</th><th>Estimate</th><th>State</th><th>Actions</th></tr></thead><tbody>
+      ${items.map((x) => `<tr>
+        <td><b>${esc(x.make)} ${esc(x.model)}</b><br><span class="muted">${esc([x.generation, x.variant].filter(Boolean).join(' · '))}</span></td>
+        <td>${esc(x.yearFrom || '?')}${x.yearTo && x.yearTo !== x.yearFrom ? '–' + esc(x.yearTo) : ''}</td>
+        <td>${esc(x.category)}</td>
+        <td>${x.priceApproved && x.priceLow > 0 ? money(x.priceLow, x.currency) + (x.priceHigh !== x.priceLow ? ' – ' + Number(x.priceHigh).toLocaleString() : '') : '<span class="muted">pending</span>'}</td>
+        <td><span class="status ${x.active ? 'published' : 'draft'}">${x.active ? 'active' : 'hidden'}</span></td>
+        <td><button class="btn btn-ghost sm" data-ce-edit="${esc(x.id)}">Edit</button><button class="btn btn-ghost sm" data-ce-del="${esc(x.id)}">Delete</button></td></tr>`).join('') || '<tr><td colspan="6"><div class="empty">No catalogue entries yet. Import your inventory or add a model.</div></td></tr>'}
+      </tbody></table></div>
+    </div>
+    <div class="panel"><h3>${e ? 'Edit catalogue entry' : 'Add a catalogue entry'}</h3>
+      <div class="fgrid">
+        <div><label>Manufacturer *</label><input id="ceMake" value="${val('make')}"></div>
+        <div><label>Model *</label><input id="ceModel" value="${val('model')}"></div>
+        <div><label>Generation</label><input id="ceGeneration" value="${val('generation')}" placeholder="e.g. G30 / W205"></div>
+        <div><label>Variant / trim</label><input id="ceVariant" value="${val('variant')}" placeholder="e.g. 530i M Sport"></div>
+        <div><label>Production year from</label><input id="ceYearFrom" type="number" value="${val('yearFrom')}"></div>
+        <div><label>Production year to</label><input id="ceYearTo" type="number" value="${val('yearTo')}"></div>
+        <div><label>Category</label><select id="ceCategory">${cats.map((c) => `<option ${e && e.category === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
+        <div><label>Fuel type</label><select id="ceFuelType">${fuels.map((f) => `<option ${e && e.fuelType === f ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></div>
+        <div><label>Engine description</label><input id="ceEngineType" value="${val('engineType')}" placeholder="e.g. 3.0L Turbocharged Inline-6"></div>
+        <div><label>Engine capacity</label><input id="ceEngineCapacity" value="${val('engineCapacity')}" placeholder="e.g. 3.0 L"></div>
+        <div><label>Transmission</label><input id="ceTransmission" value="${val('transmission')}" placeholder="e.g. 8-speed automatic"></div>
+        <div><label>Drivetrain</label><input id="ceDrivetrain" value="${val('drivetrain')}" placeholder="e.g. AWD / RWD"></div>
+        <div><label>Body style</label><input id="ceBodyStyle" value="${val('bodyStyle')}" placeholder="e.g. Sedan"></div>
+        <div><label>Currency</label><input id="ceCurrency" value="${val('currency', 'USD')}"></div>
+        <div><label>Estimated price from</label><input id="cePriceLow" type="number" min="0" value="${val('priceLow')}"></div>
+        <div><label>Estimated price to</label><input id="cePriceHigh" type="number" min="0" value="${val('priceHigh')}"></div>
+        <div class="full"><label>Pricing note / source</label><input id="cePriceNote" value="${val('priceNote')}" placeholder="Where this estimate comes from"></div>
+        <div class="full"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="cePriceApproved" ${e && e.priceApproved ? 'checked' : ''}> I have reviewed and approve this price estimate for customer display</label></div>
+        <div class="full"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="ceActive" ${!e || e.active ? 'checked' : ''}> Visible in the public catalogue</label></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn btn-gold" id="ceSave">${e ? 'Save changes' : 'Add to catalogue'}</button>${e ? '<button class="btn btn-ghost" id="ceCancel">Cancel</button>' : ''}</div>
+    </div>
+  </div>`;
+  $('#catImport').onclick = async () => {
+    if (!confirm('Import unique models from your existing inventory into the catalogue? Duplicates are skipped.')) return;
+    try { const r = await api('/api/admin/sourcing-catalog/import-inventory', { method: 'POST', body: {} }); toast(`${r.added} entries added, ${r.skipped} duplicates skipped.`); sourcingCataloguePage(); }
+    catch (err) { toast(err.message, true); }
+  };
+  $$('[data-ce-edit]').forEach((b) => b.onclick = () => { location.hash = '#/sourcing_catalogue?id=' + encodeURIComponent(b.dataset.ceEdit); });
+  $$('[data-ce-del]').forEach((b) => b.onclick = async () => {
+    if (!confirm('Delete this catalogue entry?')) return;
+    try { await api('/api/admin/sourcing-catalog/' + encodeURIComponent(b.dataset.ceDel), { method: 'DELETE' }); toast('Deleted.'); sourcingCataloguePage(); }
+    catch (err) { toast(err.message, true); }
+  });
+  $('#ceSave').onclick = async () => {
+    const body = {
+      make: $('#ceMake').value, model: $('#ceModel').value, generation: $('#ceGeneration').value, variant: $('#ceVariant').value,
+      yearFrom: Number($('#ceYearFrom').value) || 0, yearTo: Number($('#ceYearTo').value) || 0,
+      category: $('#ceCategory').value, fuelType: $('#ceFuelType').value, engineType: $('#ceEngineType').value, engineCapacity: $('#ceEngineCapacity').value,
+      transmission: $('#ceTransmission').value, drivetrain: $('#ceDrivetrain').value, bodyStyle: $('#ceBodyStyle').value,
+      currency: $('#ceCurrency').value || 'USD', priceLow: Number($('#cePriceLow').value) || 0, priceHigh: Number($('#cePriceHigh').value) || 0,
+      priceNote: $('#cePriceNote').value, priceApproved: $('#cePriceApproved').checked, active: $('#ceActive').checked,
+    };
+    try {
+      if (e) await api('/api/admin/sourcing-catalog/' + encodeURIComponent(e.id), { method: 'PUT', body });
+      else await api('/api/admin/sourcing-catalog', { method: 'POST', body });
+      toast(e ? 'Catalogue entry updated.' : 'Catalogue entry added.');
+      location.hash = '#/sourcing_catalogue';
+      sourcingCataloguePage();
+    } catch (err) { toast(err.message, true); }
+  };
+  $('#ceCancel') && ($('#ceCancel').onclick = () => { location.hash = '#/sourcing_catalogue'; sourcingCataloguePage(); });
+}
+
 async function vehicleVideos() {
   const rows = await api('/api/admin/vehicles');
   const withVideo = rows.filter((v) => Number(v.videoCount || 0) > 0);

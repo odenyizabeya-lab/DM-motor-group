@@ -803,8 +803,8 @@ route('GET', '/api/videos', async ({ env, q }) => {
   const match = { type: 'eq.video' };
   if (q('status')) match['vehicles.status'] = `eq.${imp(q('status'))}`;
   const embed = q('status')
-    ? 'vehicles!media_vehicle_id_fkey!inner(slug,brand,model,year,price,currency)'
-    : 'vehicles!media_vehicle_id_fkey(slug,brand,model,year,price,currency)';
+    ? 'vehicles!media_vehicle_id_fkey!inner(slug,brand,model,year,price,currency,status)'
+    : 'vehicles!media_vehicle_id_fkey(slug,brand,model,year,price,currency,status)';
   const [total, rows] = await Promise.all([
     q('status')
       ? countOf(env, 'media', { ...match, select: 'id,vehicles!media_vehicle_id_fkey!inner(status)' })
@@ -822,7 +822,7 @@ route('GET', '/api/videos', async ({ env, q }) => {
     items: (rows || []).filter((v) => v.vehicles).map((v) => ({
       id: v.id, vehicleId: v.vehicle_id, url: v.url, thumbUrl: v.thumb_url || '', caption: v.caption,
       slug: v.vehicles.slug, title: `${v.vehicles.brand} ${v.vehicles.model} ${v.vehicles.year}`,
-      price: v.vehicles.price, currency: v.vehicles.currency,
+      price: v.vehicles.price, currency: v.vehicles.currency, status: v.vehicles.status,
     })),
     total, page, pages: Math.ceil(total / per) || 1,
   });
@@ -1824,6 +1824,143 @@ route('POST', '/api/admin/vehicles/:id/status', async ({ env, request, g, ctx })
   return L.json({ ok: true, status: b.status });
 });
 
+/* ---------- vehicle verification workflow ----------
+ * Draft listings are "under verification". Staff fix the price/details and
+ * either approve (which publishes the vehicle as Available immediately) or
+ * reject it with a written reason. Every listing shows what blocks it. */
+route('GET', '/api/admin/vehicle-verification', async ({ env, request }) => {
+  await L.staff(env, request);
+  const rows = await L.rest.get(env, 'vehicles', {
+    status: 'in.(draft,under_verification)', select: '*', order: 'created_at.asc,id.asc', limit: '1000',
+  }).catch(() => []);
+  const ids = (rows || []).map((v) => v.id);
+  const [media, rejects] = await Promise.all([
+    ids.length
+      ? L.rest.get(env, 'media', { vehicle_id: `in.(${ids.join(',')})`, select: 'vehicle_id,type', limit: '5000' }).catch(() => [])
+      : [],
+    L.rest.get(env, 'activities', { action: 'eq.vehicle_verification_rejected', select: 'detail,created_at', order: 'id.desc', limit: '1000' }).catch(() => []),
+  ]);
+  const photoCount = {}, videoCount = {};
+  for (const mrow of media || []) {
+    const bag = mrow.type === 'video' ? videoCount : photoCount;
+    bag[mrow.vehicle_id] = (bag[mrow.vehicle_id] || 0) + 1;
+  }
+  const rejectByVehicle = {};
+  for (const r of rejects || []) {
+    const match = /^#(\d+) ([\s\S]*)$/.exec(String(r.detail || ''));
+    if (match && !rejectByVehicle[match[1]]) rejectByVehicle[match[1]] = { reason: match[2], at: r.created_at };
+  }
+  return L.json({
+    items: (rows || []).map((v) => {
+      const photos = photoCount[v.id] || 0, videos = videoCount[v.id] || 0;
+      const rejected = rejectByVehicle[v.id] || {};
+      return {
+        id: v.id, slug: v.slug, brand: v.brand, model: v.model, year: v.year, price: v.price, currency: v.currency,
+        status: v.status, createdAt: v.created_at, photos, videos,
+        rejectionReason: rejected.reason || '', rejectedAt: rejected.at || '',
+        checks: {
+          price: Number(v.price) > 0, video: videos > 0, photo: photos > 0,
+          vin: !!String(v.vin || '').trim(), description: !!String(v.description || '').trim(), year: Number(v.year) > 1900,
+        },
+      };
+    }),
+  });
+});
+route('POST', '/api/admin/vehicle-verification/:id', async ({ env, request, g, ctx }) => {
+  const u = await L.writeStaff(env, request);
+  const b = await readJson(request);
+  const id = +g.id || 0;
+  const v = (await L.rest.get(env, 'vehicles', { id: `eq.${id}`, select: '*' }))[0];
+  if (!v) throw L.err(404, 'Vehicle not found.');
+  if (b.action === 'approve') {
+    let price = Number(v.price);
+    const patch = {};
+    if (b.price != null && String(b.price) !== '') {
+      price = Number(b.price);
+      if (!(price >= 0)) throw L.err(400, 'The selling price must be a positive number.');
+      patch.price = price;
+    }
+    /* a year confirmed during verification is written to the listing too */
+    if (b.year != null && String(b.year) !== '' && +b.year > 1900 && +b.year < 2100) patch.year = +b.year;
+    if (Object.keys(patch).length) {
+      patch.updated_at = new Date().toISOString();
+      await L.rest.update(env, 'vehicles', { id }, patch, true);
+    }
+    if (!(price > 0)) throw L.err(400, 'Set the selling price before approving this vehicle.');
+    const vids = await L.rest.get(env, 'media', { vehicle_id: `eq.${id}`, type: 'eq.video', select: 'id,url,caption' });
+    if (!vids || !vids.length) throw L.err(409, 'Upload at least one vehicle video before approving - the showroom is video-only.');
+    for (const vid of vids) {
+      const check = await probeVideo(vid.url);
+      if (!check.ok) throw L.err(409, `This vehicle cannot be approved yet: the video "${vid.caption || 'video ' + vid.id}" is not playable (${check.reason}).`);
+    }
+    await L.rest.update(env, 'vehicles', { id }, { status: 'published', updated_at: new Date().toISOString() }, true);
+    if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'vehicle_verification_approved', `#${id} ${v.brand} ${v.model} → available at ${price}`));
+    return L.json({ ok: true, status: 'published' });
+  }
+  if (b.action === 'reject') {
+    const reason = String(b.reason || '').trim();
+    if (reason.length < 3) throw L.err(400, 'Give a short reason for rejecting this listing.');
+    await L.rest.update(env, 'vehicles', { id }, { status: 'draft', updated_at: new Date().toISOString() }, true);
+    if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'vehicle_verification_rejected', `#${id} ${reason.slice(0, 300)}`));
+    return L.json({ ok: true, status: 'draft' });
+  }
+  throw L.err(400, 'Unknown verification action.');
+});
+
+/* AI market-price research for one listing: it only suggests a price with
+ * sources; an administrator still approves it. */
+route('POST', '/api/admin/vehicle-verification/:id/research-price', async ({ env, request, g, ctx }) => {
+  const u = await L.writeStaff(env, request);
+  const id = +g.id || 0;
+  const v = (await L.rest.get(env, 'vehicles', { id: `eq.${id}`, select: '*' }))[0];
+  if (!v) throw L.err(404, 'Vehicle not found.');
+  if (Number(v.year) <= 1900 || /not verified/i.test(`${v.brand} ${v.model}`)) throw L.err(400, 'Complete the vehicle identity (brand, model and year) before researching a price.');
+  const key = await aiCustomer.loadConfig(env).then((c) => c.secrets && c.secrets.gemini_api_key).catch(() => '') || env.GEMINI_API_KEY;
+  if (!key) throw Object.assign(L.err(503, 'The AI service is not configured.'), { expose: true });
+  const query = `${v.year} ${v.brand} ${v.model} ${v.mileage ? v.mileage + ' miles' : ''} ${v.condition || ''} ${v.body_type || ''} market price comparables sold listings`.replace(/\s+/g, ' ').trim();
+  const prompt = `You are pricing a used vehicle for a United States dealership. Vehicle record: ${v.year} ${v.brand} ${v.model}; mileage ${v.mileage || 'unknown'}; condition ${v.condition || 'Used'}; engine ${v.engine || 'unknown'}; transmission ${v.transmission || 'unknown'}; fuel ${v.fuel || 'unknown'}; body ${v.body_type || 'unknown'}; location ${v.location || 'United States'}. Research current market value. Query: ${query}. Return ONLY JSON: {"status":"verified","range":[low,high],"recommended":number,"currency":"USD","confidence":"high|medium|low","sources":[{"title","url"}],"method":"short note"}. Prefer completed sale prices over asking prices. If you cannot find reliable source-backed comparables, return {"status":"PRICE NOT VERIFIED","sources":[],"method":"why"}. Never invent prices or sources.`;
+  const call = async (withSearch, text) => {
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent', {
+      method: 'POST', headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
+      body: JSON.stringify({ contents: [{ parts: [{ text }] }], ...(withSearch ? { tools: [{ google_search: {} }] } : {}) }),
+    });
+    const j = await r.json().catch(() => ({}));
+    return { r, j };
+  };
+  let { r, j } = await call(true, prompt);
+  let searched = true;
+  if (!r.ok && (r.status === 429 || r.status === 503)) {
+    /* live search may exceed the key's quota - fall back to a labelled
+       estimate rather than failing the research entirely */
+    ({ r, j } = await call(false, prompt + ' Web search is unavailable for this request: return a conservative estimate with "sources": [] and explain in method that it is an AI estimate without live sources.'));
+    searched = false;
+  }
+  if (!r.ok) throw Object.assign(L.err(502, `AI research failed: ${String((j.error && j.error.message) || 'HTTP ' + r.status).slice(0, 160)}`), { expose: true });
+  const txt = ((j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).map((p) => (p && p.text) || '').join('');
+  let parsed = {};
+  try { parsed = JSON.parse(String(txt).replace(/^```json\s*|```$/g, '').trim()); } catch { parsed = {}; }
+  const chunks = (j.candidates && j.candidates[0] && j.candidates[0].groundingMetadata && j.candidates[0].groundingMetadata.groundingChunks) || [];
+  const sources = !searched ? []
+    : Array.isArray(parsed.sources) && parsed.sources.length
+      ? parsed.sources.slice(0, 20).map((s) => ({ title: String((s && s.title) || 'Source').slice(0, 200), url: String((s && s.url) || '').slice(0, 500) })).filter((s) => s.url)
+      : chunks.map((c) => ({ title: String((c.web && c.web.title) || 'Source').slice(0, 200), url: String((c.web && c.web.uri) || '').slice(0, 500) })).filter((s) => s.url);
+  let priceResearch;
+  if (!(Number(parsed.recommended) > 0)) {
+    priceResearch = { status: 'PRICE NOT VERIFIED', range: [], recommended: 0, currency: 'USD', confidence: '', sources: [], researchedAt: new Date().toISOString(), method: String(parsed.method || 'Search did not return reliable, source-backed comparables.').slice(0, 400) };
+  } else {
+    priceResearch = {
+      status: sources.length ? 'verified' : 'estimate',
+      range: [Number(parsed.range && parsed.range[0]) || 0, Number(parsed.range && parsed.range[1]) || 0],
+      recommended: Number(parsed.recommended), currency: String(parsed.currency || 'USD').slice(0, 8),
+      confidence: ['high', 'medium', 'low'].includes(String(parsed.confidence)) ? String(parsed.confidence) : 'low',
+      sources: sources.slice(0, 20), researchedAt: new Date().toISOString(),
+      method: String(parsed.method || (sources.length ? 'web comparison research' : 'AI estimate without live sources')).slice(0, 400),
+    };
+  }
+  if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'vehicle_price_researched', `#${id} ${v.brand} ${v.model}: ${priceResearch.status}${priceResearch.recommended ? ' ' + priceResearch.currency + ' ' + priceResearch.recommended : ''}`));
+  return L.json({ ok: true, priceResearch });
+});
+
 /* ---------------- uploads (stream body → storage; no buffering) ------------ */
 route('PUT', '/api/admin/upload', async ({ env, request, url, ctx }) => {
   const u = await L.writeStaff(env, request);
@@ -2571,7 +2708,14 @@ async function checkoutVehicle(env, input, { requirePrice = true } = {}) {
   }
   const vehicle = rows && rows[0];
   if (!vehicle) throw L.err(404, 'That vehicle could not be found. Please open the vehicle again from the showroom.');
-  if (['sold', 'draft'].includes(vehicle.status)) throw L.err(409, `${vehicle.brand} ${vehicle.model} ${vehicle.year} is ${vehicle.status} and is not available for purchase.`);
+  /* the id and the slug must identify the SAME car - a stale or edited link can
+   * never send a customer to pay for a different vehicle */
+  if (slug && String(vehicle.slug || '').toLowerCase() !== slug) throw L.err(409, 'The vehicle in this checkout does not match the link you opened. Please open the vehicle again from the showroom.');
+  if (vehicle.status === 'reserved') throw L.err(409, `${vehicle.brand} ${vehicle.model} ${vehicle.year} is reserved for another buyer and cannot be purchased online.`);
+  if (vehicle.status === 'sold') throw L.err(409, `${vehicle.brand} ${vehicle.model} ${vehicle.year} has been sold.`);
+  if (vehicle.status === 'coming_soon') throw L.err(409, `${vehicle.brand} ${vehicle.model} ${vehicle.year} is coming soon and is not available for purchase yet.`);
+  if (vehicle.status === 'draft' || vehicle.status === 'under_verification') throw L.err(409, `${vehicle.brand} ${vehicle.model} ${vehicle.year} is under verification and cannot be purchased yet.`);
+  if (vehicle.status !== 'published') throw L.err(409, `${vehicle.brand} ${vehicle.model} ${vehicle.year} is not available for purchase right now.`);
   if (requirePrice && !(Number(vehicle.price) > 0)) throw L.err(400, 'This vehicle has no confirmed selling price yet. Please contact the dealership rather than making a payment.');
   return vehicle;
 }
@@ -2595,9 +2739,10 @@ route('POST', '/api/payments', async ({ env, request, ip, ctx }) => {
   if (!name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
     throw L.err(400, 'Please give your name and a valid email address so we can send you the payment details.');
   }
-  const currency = String(b.currency || vehicle.currency || 'USD').toUpperCase().slice(0, 4);
-  const amount = Number(b.amount || vehicle.price || 0);
-  if (!(amount > 0)) throw L.err(400, 'Please enter the amount you are transferring.');
+  const currency = String(vehicle.currency || 'USD').toUpperCase().slice(0, 4);
+  const amount = Number(vehicle.price);
+  if (b.amount != null && Math.abs(Number(b.amount) - amount) > 0.01) throw L.err(400, 'The payment amount must match the vehicle selling price.');
+  if (!(amount > 0)) throw L.err(400, 'This vehicle has no confirmed selling price yet. Please contact the dealership.');
 
   const accounts = await readBankAccounts(env, true);
   const chosen = b.accountId ? accounts.find((a) => a.id === b.accountId) : null;
@@ -2757,6 +2902,438 @@ route('POST', '/api/payments/:id/receipt', async ({ env, request, g, url, ctx })
   return L.json({ ok: true, reference: pay.reference, status: 'payment_submitted', statusLabel: PAY_LABEL.payment_submitted });
 });
 
+/* =====================================================================
+   VEHICLE SOURCING REQUESTS + DEPOSITS
+   Stored as JSON records in the settings table (the same durable pattern
+   used by the AI vehicle drafts), so no schema change is required.
+   ===================================================================== */
+const SOURCING_PREFIX = 'sourcing_request:';
+const SOURCING_STATUSES = [
+  ['awaiting_sourcing_deposit', 'Awaiting Sourcing Deposit'],
+  ['payment_submitted', 'Payment Submitted'],
+  ['deposit_under_verification', 'Deposit Under Verification'],
+  ['deposit_confirmed', 'Deposit Confirmed'],
+  ['sourcing_in_progress', 'Vehicle Sourcing in Progress'],
+  ['vehicle_found', 'Vehicle Found'],
+  ['awaiting_customer_approval', 'Awaiting Customer Approval'],
+  ['sourcing_completed', 'Sourcing Completed'],
+  ['request_cancelled', 'Request Cancelled'],
+  ['refund_processing', 'Refund Processing'],
+  ['refunded', 'Refunded'],
+];
+const sourcingStatusLabel = (s) => (SOURCING_STATUSES.find(([k]) => k === s) || [s, s])[1];
+const SOURCING_TERMS = 'The sourcing deposit is refundable if we cannot source a matching vehicle. It is credited in full toward the purchase price when you approve a sourced vehicle. If you cancel before approving a vehicle, the deposit is refunded. Once you approve a vehicle, the deposit is applied to that purchase.';
+const sourcingRef = () => `src-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+const sourcingKey = (ref) => SOURCING_PREFIX + String(ref || '').toLowerCase();
+const sourcingAll = async (env) => {
+  const rows = await L.rest.get(env, 'settings', { key: `like.${SOURCING_PREFIX}%`, select: 'key,value', limit: '1000' }).catch(() => []);
+  return (rows || []).map((r) => { try { return JSON.parse(r.value); } catch { return null; } }).filter(Boolean);
+};
+const sourcingGet = async (env, ref) => {
+  const rows = await L.rest.get(env, 'settings', { key: `eq.${sourcingKey(ref)}`, select: 'value' }).catch(() => []);
+  try { return rows && rows[0] ? JSON.parse(rows[0].value) : null; } catch { return null; }
+};
+const sourcingSave = async (env, r) => {
+  r.updatedAt = new Date().toISOString();
+  await L.rest.rpc(env, 'set_settings', { p: { [sourcingKey(r.reference)]: JSON.stringify(r).slice(0, 100000) } });
+};
+const sourcingHistory = (r, by, from, to, note = '') => {
+  r.history = Array.isArray(r.history) ? r.history : [];
+  r.history.push({ at: new Date().toISOString(), by, from: from || '', to: to || '', note: String(note || '').slice(0, 500) });
+  r.history = r.history.slice(-60);
+};
+const sourcingPublic = (r) => ({
+  reference: r.reference, status: r.status, statusLabel: sourcingStatusLabel(r.status),
+  requestedVehicle: r.requestedVehicle || null,
+  customer: { name: r.customer.name, email: (r.customer.email || '').replace(/^(.).*(@.*)$/, '$1***$2') },
+  preferences: r.preferences, deposit: r.deposit, foundVehicle: r.foundVehicle || null,
+  quotation: r.quotation || null, customerNote: r.customerNote || '',
+  purchaseDeposit: r.purchaseDeposit ? {
+    state: r.purchaseDeposit.state, required: r.purchaseDeposit.required, currency: r.purchaseDeposit.currency,
+    termsAcceptedAt: r.purchaseDeposit.termsAcceptedAt || '', submittedAt: r.purchaseDeposit.submittedAt || '',
+    verifiedAt: r.purchaseDeposit.verifiedAt || '', customerReference: r.purchaseDeposit.customerReference || '',
+    amountTransferred: r.purchaseDeposit.amountTransferred || 0,
+  } : null,
+  history: (r.history || []).map((h) => ({ at: h.at, to: h.to, toLabel: sourcingStatusLabel(h.to), note: h.note || '' })),
+  createdAt: r.createdAt, updatedAt: r.updatedAt, approvedAt: r.approvedAt || '',
+  balanceDue: r.foundVehicle && Number(r.foundVehicle.price) > 0 ? Math.max(0, Number(r.foundVehicle.price) - Number((r.deposit || {}).amount || 0)) : null,
+});
+
+route('POST', '/api/sourcing-requests', async ({ env, request, ip }) => {
+  if (!L.rateLimit(`sourcing:${ip || 'x'}`, 6, 3600e3)) throw L.err(429, 'Too many requests. Please try again later.');
+  const b = await readJson(request);
+  const name = String(b.name || '').trim().slice(0, 120);
+  const email = String(b.email || '').trim().toLowerCase().slice(0, 160);
+  if (name.length < 2) throw L.err(400, 'Please enter your full name.');
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw L.err(400, 'Please enter a valid email address.');
+  let source = null;
+  if (b.vehicleId) {
+    const rows = await L.rest.get(env, 'vehicles', { id: `eq.${+b.vehicleId || 0}`, select: 'id,slug,brand,model,year,status' }).catch(() => []);
+    source = rows && rows[0];
+  }
+  const u = await L.authUser(env, request);
+  const reference = sourcingRef();
+  const nowIso = new Date().toISOString();
+  const r = {
+    reference, userId: u ? u.id : null,
+    vehicleId: source ? source.id : null,
+    requestedVehicle: source ? { id: source.id, slug: source.slug, title: `${source.brand} ${source.model} ${source.year}`, status: source.status } : null,
+    customer: { name, email, phone: String(b.phone || '').trim().slice(0, 40) },
+    preferences: {
+      make: String(b.make || (source ? source.brand : '') || '').trim().slice(0, 80),
+      model: String(b.model || (source ? source.model : '') || '').trim().slice(0, 80),
+      year: String(b.year || '').trim().slice(0, 20),
+      colour: String(b.colour || '').trim().slice(0, 60),
+      budget: String(b.budget || '').trim().slice(0, 40),
+      requirements: String(b.requirements || '').trim().slice(0, 2000),
+    },
+    status: 'awaiting_sourcing_deposit',
+    deposit: { amount: 0, currency: 'USD', terms: SOURCING_TERMS, termsAcceptedAt: '', receiptUrl: '', receiptPath: '', receiptName: '', customerReference: '', amountTransferred: 0, paymentDate: '', paymentNotes: '', submittedAt: '', verifiedAt: '', verifiedBy: '', reviewNote: '' },
+    foundVehicle: null, quotation: null,
+    purchaseDeposit: { state: 'not_due', required: 0, currency: 'USD', termsAcceptedAt: '', receiptUrl: '', receiptPath: '', receiptName: '', customerReference: '', amountTransferred: 0, paymentDate: '', paymentNotes: '', submittedAt: '', verifiedAt: '', verifiedBy: '', reviewNote: '' },
+    customerNote: '', adminNote: '',
+    history: [{ at: nowIso, by: 'system', from: '', to: 'awaiting_sourcing_deposit', note: 'Request received. Our sourcing team will confirm the deposit amount.' }],
+    createdAt: nowIso, updatedAt: nowIso, approvedAt: '', completedAt: '',
+  };
+  await sourcingSave(env, r);
+  if (u) await L.sendNotification(env, u.id, 'Sourcing request received', `Your request ${reference} has been received. Our team will confirm the sourcing deposit amount shortly.`, '/sourcing-deposit/' + reference);
+  return L.json({ ok: true, reference, status: r.status, statusLabel: sourcingStatusLabel(r.status) });
+});
+
+route('GET', '/api/sourcing-requests/lookup', async ({ env, q }) => {
+  const ref = String(q('reference') || '').trim();
+  if (!ref) throw L.err(400, 'A request reference is required.');
+  const r = await sourcingGet(env, ref);
+  if (!r) throw L.err(404, 'We could not find a sourcing request with that reference.');
+  return L.json(sourcingPublic(r));
+});
+
+route('GET', '/api/sourcing-requests/mine', async ({ env, request }) => {
+  const u = await L.requireAuth(env, request);
+  const all = await sourcingAll(env);
+  return L.json({ items: all.filter((r) => r.userId === u.id || r.customer.email === u.email).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).map(sourcingPublic) });
+});
+
+route('POST', '/api/sourcing-requests/:reference/accept-terms', async ({ env, g }) => {
+  const r = await sourcingGet(env, g.reference);
+  if (!r) throw L.err(404, 'Sourcing request not found.');
+  r.deposit = r.deposit || {};
+  if (!r.deposit.termsAcceptedAt) r.deposit.termsAcceptedAt = new Date().toISOString();
+  await sourcingSave(env, r);
+  return L.json({ ok: true, acceptedAt: r.deposit.termsAcceptedAt });
+});
+
+route('POST', '/api/sourcing-requests/:reference/receipt', async ({ env, request, g, url, ctx }) => {
+  const r = await sourcingGet(env, g.reference);
+  if (!r) throw L.err(404, 'Sourcing request not found.');
+  const kind = String(url.searchParams.get('kind') || 'sourcing') === 'purchase' ? 'purchase' : 'sourcing';
+  if (kind === 'purchase') {
+    r.purchaseDeposit = r.purchaseDeposit || {};
+    if (!(Number(r.purchaseDeposit.required) > 0)) throw L.err(409, 'The 50% purchase deposit has not been requested yet.');
+    if (!['due', 'receipt_submitted'].includes(r.purchaseDeposit.state)) throw L.err(409, 'This purchase deposit no longer accepts a receipt.');
+  } else {
+    if (!(Number(r.deposit && r.deposit.amount) > 0)) throw L.err(409, 'The sourcing deposit amount has not been set yet. Please contact the dealership.');
+    if (!['awaiting_sourcing_deposit', 'payment_submitted', 'deposit_under_verification'].includes(r.status)) throw L.err(409, 'This request no longer accepts a deposit receipt.');
+  }
+  const fileName = String(url.searchParams.get('fileName') || 'receipt.jpg').slice(0, 120);
+  const customerReference = String(url.searchParams.get('customerReference') || '').trim().slice(0, 120);
+  const amountTransferred = Number(url.searchParams.get('amountTransferred') || 0) || 0;
+  const paymentDate = String(url.searchParams.get('paymentDate') || '').trim().slice(0, 30);
+  const paymentNotes = String(url.searchParams.get('paymentNotes') || '').trim().slice(0, 1000);
+  if (!customerReference) throw L.err(400, 'Please enter the payment reference.');
+  if (!(amountTransferred > 0)) throw L.err(400, 'Please enter the amount you transferred.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(paymentDate)) throw L.err(400, 'Please enter the date of your payment.');
+  const ext = (fileName.toLowerCase().match(/\.([a-z0-9]+)$/i) || [])[1] || 'jpg';
+  if (!['jpg', 'jpeg', 'png', 'webp', 'pdf'].includes(ext)) throw L.err(400, 'Upload a JPG, JPEG, PNG or PDF receipt.');
+  const declared = +(request.headers.get('content-length') || 0);
+  if (declared > 8 * 1024 * 1024) throw L.err(413, 'The receipt file must be 8 MB or smaller.');
+  if (declared <= 0) throw L.err(400, 'Please choose your receipt file.');
+  await L.storageEnsureBucket(env, 'payment-receipts', false, 8);
+  const objectPath = `sourcing-${kind}-${String(r.reference).toLowerCase()}-${Date.now().toString(36)}.${ext}`;
+  const contentType = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', pdf: 'application/pdf' }[ext];
+  await L.storageUpload(env, 'payment-receipts', objectPath, request.body, contentType, true);
+  const from = r.status;
+  const receipt = { receiptPath: objectPath, receiptUrl: '', receiptName: fileName, customerReference, amountTransferred, paymentDate, paymentNotes, submittedAt: new Date().toISOString() };
+  if (kind === 'purchase') {
+    r.purchaseDeposit = { ...r.purchaseDeposit, ...receipt, state: 'receipt_submitted' };
+    sourcingHistory(r, r.customer.email, from, from, `50% purchase deposit receipt submitted (${customerReference}).`);
+    await sourcingSave(env, r);
+    if (ctx) ctx.waitUntil(L.logActivity(env, r.customer.email, 'sourcing_purchase_deposit_receipt', `${r.reference} ${customerReference}`));
+    if (r.userId) await L.sendNotification(env, r.userId, 'Purchase deposit receipt received', 'Our accounts team will verify the 50% deposit and confirm it by hand.', '/sourcing-deposit/' + r.reference);
+    return L.json({ ok: true, reference: r.reference, status: from, statusLabel: sourcingStatusLabel(from), purchaseDepositState: r.purchaseDeposit.state });
+  }
+  r.deposit = { ...r.deposit, ...receipt };
+  r.status = 'payment_submitted';
+  sourcingHistory(r, r.customer.email, from, r.status, `Deposit receipt submitted (${customerReference}).`);
+  await sourcingSave(env, r);
+  if (ctx) ctx.waitUntil(L.logActivity(env, r.customer.email, 'sourcing_deposit_receipt', `${r.reference} ${customerReference}`));
+  if (r.userId) await L.sendNotification(env, r.userId, 'Sourcing deposit receipt received', 'Our accounts team will verify your deposit and confirm it by hand.', '/sourcing-deposit/' + r.reference);
+  return L.json({ ok: true, reference: r.reference, status: r.status, statusLabel: sourcingStatusLabel(r.status) });
+});
+
+/* customer: accept the verified quotation and written purchase terms.
+ * The 50% purchase deposit is requested only after this acceptance. */
+route('POST', '/api/sourcing-requests/:reference/accept-quotation', async ({ env, request, g }) => {
+  const r = await sourcingGet(env, g.reference);
+  if (!r) throw L.err(404, 'Sourcing request not found.');
+  const quote = r.quotation || {};
+  if (!(Number(quote.amount) > 0)) throw L.err(409, 'No verified quotation has been issued yet.');
+  const b = await readJson(request);
+  if (!b.acceptTerms) throw L.err(400, 'Please accept the quotation and purchase terms to continue.');
+  quote.acceptedAt = new Date().toISOString();
+  r.quotation = quote;
+  r.purchaseDeposit = { ...(r.purchaseDeposit || {}), state: 'due', required: Math.round(Number(quote.amount) * 0.5), currency: quote.currency || 'USD', termsAcceptedAt: new Date().toISOString() };
+  sourcingHistory(r, r.customer.email, r.status, r.status, 'Customer accepted the quotation and purchase terms.');
+  await sourcingSave(env, r);
+  if (r.userId) await L.sendNotification(env, r.userId, 'Quotation accepted', 'The 50% purchase deposit is now due. Payment instructions are on your sourcing page.', '/sourcing-deposit/' + r.reference);
+  return L.json({ ok: true, required: r.purchaseDeposit.required, currency: r.purchaseDeposit.currency });
+});
+
+route('POST', '/api/sourcing-requests/:reference/customer-action', async ({ env, request, g, ctx }) => {
+  const r = await sourcingGet(env, g.reference);
+  if (!r) throw L.err(404, 'Sourcing request not found.');
+  if (r.status !== 'awaiting_customer_approval') throw L.err(409, 'This request is not awaiting your approval.');
+  const b = await readJson(request);
+  const note = String(b.note || '').trim().slice(0, 1000);
+  const from = r.status;
+  if (b.action === 'approve') { r.status = 'sourcing_completed'; r.approvedAt = new Date().toISOString(); r.completedAt = new Date().toISOString(); }
+  else if (b.action === 'decline') { r.status = 'sourcing_in_progress'; r.customerNote = note; }
+  else throw L.err(400, 'Unknown action.');
+  sourcingHistory(r, r.customer.email, from, r.status, note || (b.action === 'approve' ? 'Customer approved the sourced vehicle.' : 'Customer declined the sourced vehicle.'));
+  await sourcingSave(env, r);
+  if (r.userId) await L.sendNotification(env, r.userId, b.action === 'approve' ? 'Sourced vehicle approved' : 'Sourced vehicle declined', b.action === 'approve' ? 'Our team will contact you about the purchase balance and delivery.' : 'Our team will continue searching for another matching vehicle.', '/sourcing-deposit/' + r.reference);
+  return L.json({ ok: true, status: r.status, statusLabel: sourcingStatusLabel(r.status) });
+});
+
+route('GET', '/api/admin/sourcing-requests', async ({ env, request }) => {
+  await L.staff(env, request);
+  const items = (await sourcingAll(env)).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  return L.json({ items, statuses: SOURCING_STATUSES.map(([key, label]) => ({ key, label })) });
+});
+
+route('PUT', '/api/admin/sourcing-requests/:reference', async ({ env, request, g, ctx }) => {
+  const u = await L.writeStaff(env, request);
+  const r = await sourcingGet(env, g.reference);
+  if (!r) throw L.err(404, 'Sourcing request not found.');
+  const b = await readJson(request);
+  const from = r.status;
+  if (b.depositAmount != null) {
+    const amount = Number(b.depositAmount);
+    if (!(amount >= 0)) throw L.err(400, 'The deposit amount must be a positive number.');
+    r.deposit = { ...(r.deposit || {}), amount, currency: String(b.depositCurrency || (r.deposit || {}).currency || 'USD').slice(0, 4) };
+    if (b.depositTerms != null) r.deposit.terms = String(b.depositTerms).slice(0, 2000);
+  } else if (b.depositTerms != null) {
+    r.deposit = { ...(r.deposit || {}), terms: String(b.depositTerms).slice(0, 2000) };
+  }
+  if (b.status != null) {
+    if (!SOURCING_STATUSES.some(([k]) => k === b.status)) throw L.err(400, 'Unknown sourcing status.');
+    r.status = b.status;
+  }
+  if (b.customerNote != null) r.customerNote = String(b.customerNote).slice(0, 2000);
+  if (b.adminNote != null) r.adminNote = String(b.adminNote).slice(0, 4000);
+  if (b.foundVehicle != null && typeof b.foundVehicle === 'object') {
+    const fv = b.foundVehicle;
+    r.foundVehicle = {
+      brand: String(fv.brand || '').slice(0, 80), model: String(fv.model || '').slice(0, 80), year: Number(fv.year) || 0,
+      mileage: Number(fv.mileage) || 0, engine: String(fv.engine || '').slice(0, 80), transmission: String(fv.transmission || '').slice(0, 80),
+      condition: String(fv.condition || '').slice(0, 80), price: Number(fv.price) || 0, currency: String(fv.currency || 'USD').slice(0, 4),
+      description: String(fv.description || '').slice(0, 4000), delivery: String(fv.delivery || '').slice(0, 1000),
+      photos: Array.isArray(fv.photos) ? fv.photos.slice(0, 24).map((x) => String(x).slice(0, 500)) : (r.foundVehicle || {}).photos || [],
+    };
+  }
+  if (b.quotation != null && typeof b.quotation === 'object') {
+    r.quotation = { amount: Number(b.quotation.amount) || 0, currency: String(b.quotation.currency || 'USD').slice(0, 4), note: String(b.quotation.note || '').slice(0, 2000), terms: String(b.quotation.terms || '').slice(0, 4000), url: String(b.quotation.url || '').slice(0, 500), sentAt: new Date().toISOString(), acceptedAt: '' };
+    const quoted = Number(r.quotation.amount);
+    r.purchaseDeposit = { ...(r.purchaseDeposit || {}), state: quoted > 0 ? 'awaiting_acceptance' : 'not_due', required: quoted > 0 ? Math.round(quoted * 0.5) : 0, currency: r.quotation.currency, termsAcceptedAt: '' };
+  }
+  if (r.status !== from) {
+    sourcingHistory(r, u.email, from, r.status, String(b.note || 'Status updated by the dealership.').slice(0, 500));
+    if (r.userId) await L.sendNotification(env, r.userId, 'Sourcing request update', `Your request ${r.reference} is now: ${sourcingStatusLabel(r.status)}.`, '/sourcing-deposit/' + r.reference);
+  }
+  await sourcingSave(env, r);
+  if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'sourcing_request_updated', `${r.reference} ${from} -> ${r.status}`));
+  return L.json({ ok: true, item: r });
+});
+
+route('POST', '/api/admin/sourcing-requests/:reference/verify-deposit', async ({ env, request, g, ctx }) => {
+  const u = await L.writeStaff(env, request);
+  const r = await sourcingGet(env, g.reference);
+  if (!r) throw L.err(404, 'Sourcing request not found.');
+  const b = await readJson(request);
+  const from = r.status;
+  if (!b.approved) {
+    r.deposit = { ...(r.deposit || {}), reviewNote: String(b.note || '').slice(0, 1000) };
+    r.status = 'awaiting_sourcing_deposit';
+    sourcingHistory(r, u.email, from, r.status, 'Deposit not confirmed: ' + String(b.note || 'no reason given'));
+  } else {
+    const received = Number(b.amountReceived);
+    if (!(received > 0)) throw L.err(400, 'Enter the amount you actually received in the bank account.');
+    r.deposit = { ...(r.deposit || {}), verifiedAt: new Date().toISOString(), verifiedBy: u.email, reviewNote: String(b.note || `Bank verified: received ${received}`).slice(0, 1000) };
+    r.status = 'deposit_confirmed';
+    sourcingHistory(r, u.email, from, r.status, `Deposit confirmed after bank verification (received ${received}).`);
+  }
+  await sourcingSave(env, r);
+  if (r.userId) await L.sendNotification(env, r.userId, b.approved ? 'Sourcing deposit confirmed' : 'Sourcing deposit needs attention', b.approved ? 'Your deposit has been verified. Vehicle sourcing is starting.' : 'We could not confirm your deposit yet. Please check the payment details.', '/sourcing-deposit/' + r.reference);
+  if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'sourcing_deposit_verified', `${r.reference} ${b.approved ? 'confirmed' : 'not confirmed'}`));
+  return L.json({ ok: true, status: r.status, statusLabel: sourcingStatusLabel(r.status) });
+});
+
+/* admin: verify the 50% purchase deposit after checking the bank account */
+route('POST', '/api/admin/sourcing-requests/:reference/verify-purchase-deposit', async ({ env, request, g, ctx }) => {
+  const u = await L.writeStaff(env, request);
+  const r = await sourcingGet(env, g.reference);
+  if (!r) throw L.err(404, 'Sourcing request not found.');
+  const b = await readJson(request);
+  r.purchaseDeposit = r.purchaseDeposit || {};
+  const from = r.status;
+  if (!b.approved) {
+    r.purchaseDeposit.state = 'due';
+    r.purchaseDeposit.reviewNote = String(b.note || '').slice(0, 1000);
+    sourcingHistory(r, u.email, from, from, 'Purchase deposit not confirmed: ' + String(b.note || 'no reason given'));
+  } else {
+    const received = Number(b.amountReceived);
+    if (!(received > 0)) throw L.err(400, 'Enter the amount you actually received in the bank account.');
+    r.purchaseDeposit.state = 'verified';
+    r.purchaseDeposit.verifiedAt = new Date().toISOString();
+    r.purchaseDeposit.verifiedBy = u.email;
+    r.purchaseDeposit.reviewNote = String(b.note || `Bank verified: received ${received}`).slice(0, 1000);
+    r.status = 'sourcing_completed';
+    r.completedAt = r.completedAt || new Date().toISOString();
+    sourcingHistory(r, u.email, from, r.status, `50% purchase deposit confirmed after bank verification (received ${received}).`);
+  }
+  await sourcingSave(env, r);
+  if (r.userId) await L.sendNotification(env, r.userId, b.approved ? '50% purchase deposit confirmed' : 'Purchase deposit needs attention', b.approved ? 'Your deposit has been verified. Our team will contact you about the remaining balance and delivery.' : 'We could not confirm your purchase deposit yet. Please check the payment details.', '/sourcing-deposit/' + r.reference);
+  if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'sourcing_purchase_deposit_verified', `${r.reference} ${b.approved ? 'confirmed' : 'not confirmed'}`));
+  return L.json({ ok: true, state: r.purchaseDeposit.state, status: r.status, statusLabel: sourcingStatusLabel(r.status) });
+});
+
+route('POST', '/api/admin/sourcing-requests/:reference/photos', async ({ env, request, g, url }) => {
+  await L.writeStaff(env, request);
+  const r = await sourcingGet(env, g.reference);
+  if (!r) throw L.err(404, 'Sourcing request not found.');
+  const fileName = String(url.searchParams.get('fileName') || 'photo.jpg').slice(0, 120);
+  const ext = ((fileName.toLowerCase().match(/\.([a-z0-9]+)$/) || [])[1] || 'jpg').replace('jpeg', 'jpg');
+  if (!['jpg', 'png', 'webp'].includes(ext)) throw L.err(400, 'Upload a JPG, PNG or WebP photograph.');
+  const declared = +(request.headers.get('content-length') || 0);
+  if (declared > 8 * 1024 * 1024) throw L.err(413, 'Each photograph must be 8 MB or smaller.');
+  await L.storageEnsureBucket(env, 'vehicle-media', true, 15);
+  const objectPath = `sourcing/${String(r.reference).toLowerCase()}-${Date.now().toString(36)}.${ext}`;
+  const contentType = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }[ext];
+  const outUrl = await L.storageUpload(env, 'vehicle-media', objectPath, request.body, contentType, true);
+  r.foundVehicle = r.foundVehicle || { photos: [] };
+  r.foundVehicle.photos = [...(r.foundVehicle.photos || []), outUrl].slice(-24);
+  await sourcingSave(env, r);
+  return L.json({ ok: true, url: outUrl, photos: r.foundVehicle.photos });
+});
+
+/* =====================================================================
+   INTERNATIONAL VEHICLE SOURCING CATALOGUE
+   ===================================================================== */
+const CATALOG_PREFIX = 'sourcing_catalog:';
+const CATALOG_CATEGORIES = ['Economy', 'Standard', 'Executive', 'Premium Luxury', 'Exotic / Supercar', 'Ultra-luxury', 'Collector / Classic', 'Commercial'];
+const CATALOG_FUELS = ['Petrol', 'Diesel', 'Hybrid', 'Plug-in Hybrid', 'Electric', 'Other'];
+const catalogAll = async (env) => {
+  const rows = await L.rest.get(env, 'settings', { key: `like.${CATALOG_PREFIX}%`, select: 'key,value', limit: '2000' }).catch(() => []);
+  return (rows || []).map((r) => { try { return JSON.parse(r.value); } catch { return null; } }).filter(Boolean)
+    .sort((a, b) => `${a.make} ${a.model} ${a.yearFrom}`.localeCompare(`${b.make} ${b.model} ${b.yearFrom}`));
+};
+const catalogGet = async (env, id) => {
+  const rows = await L.rest.get(env, 'settings', { key: `eq.${CATALOG_PREFIX}${String(id || '').toLowerCase()}`, select: 'value' }).catch(() => []);
+  try { return rows && rows[0] ? JSON.parse(rows[0].value) : null; } catch { return null; }
+};
+const catalogSave = async (env, e) => {
+  e.updatedAt = new Date().toISOString();
+  await L.rest.rpc(env, 'set_settings', { p: { [CATALOG_PREFIX + String(e.id).toLowerCase()]: JSON.stringify(e).slice(0, 100000) } });
+};
+function catalogShape(b, existing) {
+  const cur = existing || {};
+  const str = (k, n) => (b[k] != null ? String(b[k]).trim().slice(0, n) : cur[k] || '');
+  const yearOf = (x) => { const n = Number(x); return n > 1900 && n < 2100 ? Math.floor(n) : 0; };
+  const make = str('make', 60), model = str('model', 80);
+  if (!make || !model) throw L.err(400, 'Manufacturer and model are required.');
+  const yearFrom = b.yearFrom != null ? yearOf(b.yearFrom) : (cur.yearFrom || 0);
+  const yearTo = b.yearTo != null ? yearOf(b.yearTo) : (cur.yearTo || 0);
+  let priceLow = b.priceLow != null ? Number(b.priceLow) : Number(cur.priceLow || 0);
+  let priceHigh = b.priceHigh != null ? Number(b.priceHigh) : Number(cur.priceHigh || 0);
+  if (!(priceLow >= 0) || !(priceHigh >= 0)) throw L.err(400, 'Prices must be positive numbers.');
+  if (priceHigh && priceHigh < priceLow) [priceLow, priceHigh] = [priceHigh, priceLow];
+  const priceApproved = b.priceApproved != null ? !!b.priceApproved : !!cur.priceApproved;
+  if (priceApproved && !(priceLow > 0)) throw L.err(400, 'Enter an approved price estimate before marking the price approved.');
+  return {
+    id: cur.id, make, model, generation: str('generation', 80), variant: str('variant', 100),
+    yearFrom: yearFrom || 0, yearTo: yearTo || 0,
+    category: CATALOG_CATEGORIES.includes(b.category) ? b.category : (cur.category || CATALOG_CATEGORIES[1]),
+    engineType: str('engineType', 120), engineCapacity: str('engineCapacity', 40),
+    fuelType: CATALOG_FUELS.includes(b.fuelType) ? b.fuelType : (cur.fuelType || 'Petrol'),
+    transmission: str('transmission', 60), drivetrain: str('drivetrain', 60), bodyStyle: str('bodyStyle', 60),
+    priceLow: Math.round(priceLow), priceHigh: Math.round(priceHigh), currency: String(b.currency || cur.currency || 'USD').slice(0, 4),
+    priceApproved: priceApproved && priceLow > 0, priceNote: str('priceNote', 300),
+    active: b.active != null ? !!b.active : cur.active !== false,
+    source: cur.source || 'admin',
+    createdAt: cur.createdAt || new Date().toISOString(), updatedAt: new Date().toISOString(),
+  };
+}
+route('GET', '/api/sourcing-catalog', async ({ env }) => {
+  const items = (await catalogAll(env)).filter((e) => e.active !== false);
+  return L.json({ items, categories: CATALOG_CATEGORIES,
+    budgetBands: [[5000, 10000], [10000, 20000], [20000, 50000], [50000, 100000], [100000, 250000], [250000, 500000], [500000, 1000000], [1000000, 0]] });
+});
+route('GET', '/api/admin/sourcing-catalog', async ({ env, request }) => {
+  await L.staff(env, request);
+  return L.json({ items: await catalogAll(env), categories: CATALOG_CATEGORIES, fuels: CATALOG_FUELS });
+});
+route('POST', '/api/admin/sourcing-catalog', async ({ env, request, ctx }) => {
+  const u = await L.writeStaff(env, request);
+  const b = await readJson(request);
+  const e = catalogShape(b, { id: `cat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, createdAt: new Date().toISOString() });
+  await catalogSave(env, e);
+  if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'catalog_entry_created', `${e.make} ${e.model} ${e.variant || ''}`.trim()));
+  return L.json({ ok: true, item: e });
+});
+route('PUT', '/api/admin/sourcing-catalog/:id', async ({ env, request, g, ctx }) => {
+  const u = await L.writeStaff(env, request);
+  const cur = await catalogGet(env, g.id);
+  if (!cur) throw L.err(404, 'Catalogue entry not found.');
+  const b = await readJson(request);
+  const e = catalogShape(b, cur);
+  await catalogSave(env, e);
+  if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'catalog_entry_updated', `${e.make} ${e.model} ${e.variant || ''}`.trim()));
+  return L.json({ ok: true, item: e });
+});
+route('DELETE', '/api/admin/sourcing-catalog/:id', async ({ env, request, g, ctx }) => {
+  const u = await L.writeStaff(env, request);
+  const cur = await catalogGet(env, g.id);
+  if (!cur) throw L.err(404, 'Catalogue entry not found.');
+  await L.rest.del(env, 'settings', { key: `eq.${CATALOG_PREFIX}${String(g.id).toLowerCase()}` });
+  if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'catalog_entry_deleted', `${cur.make} ${cur.model}`));
+  return L.json({ ok: true });
+});
+route('POST', '/api/admin/sourcing-catalog/import-inventory', async ({ env, request, ctx }) => {
+  const u = await L.writeStaff(env, request);
+  const existing = new Set((await catalogAll(env)).map((e) => `${String(e.make).toLowerCase()}|${String(e.model).toLowerCase()}`));
+  const vehicles = await L.rest.get(env, 'vehicles', { select: '*', limit: '2000' }).catch(() => []);
+  let added = 0, skipped = 0;
+  for (const v of vehicles || []) {
+    const key = `${String(v.brand).toLowerCase()}|${String(v.model).toLowerCase()}`;
+    if (existing.has(key)) { skipped++; continue; }
+    existing.add(key);
+    const price = Number(v.price) > 0 ? Number(v.price) : 0;
+    const cat = price >= 500000 ? 'Ultra-luxury' : price >= 100000 ? 'Exotic / Supercar' : price >= 80000 ? 'Premium Luxury' : price >= 30000 ? 'Executive' : price > 0 ? 'Economy' : 'Standard';
+    const e = catalogShape({
+      make: v.brand, model: v.model, generation: '', variant: v.body_type || '',
+      yearFrom: v.year, yearTo: v.year, category: cat,
+      engineType: v.engine || '', fuelType: /electric/i.test(v.fuel || '') ? 'Electric' : /hybrid/i.test(v.fuel || '') ? 'Hybrid' : /diesel/i.test(v.fuel || '') ? 'Diesel' : 'Petrol',
+      transmission: /not verified/i.test(v.transmission || '') ? '' : (v.transmission || ''), bodyStyle: v.body_type || '',
+      priceLow: price, priceHigh: price, priceApproved: price > 0,
+      priceNote: price > 0 ? 'Taken from the live showroom listing price.' : 'No price recorded - the administrator must approve an estimate.',
+    }, { id: `cat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, createdAt: new Date().toISOString(), source: 'inventory' });
+    await catalogSave(env, e);
+    added++;
+  }
+  if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'catalog_imported_inventory', `${added} added, ${skipped} duplicates skipped`));
+  return L.json({ ok: true, added, skipped });
+});
+
 /* A buyer can look up their own payment with the transaction reference.
  * The reference carries its own random token, and the lookup is rate limited
  * so it cannot be used to probe the system. (Registered before the :id route
@@ -2914,9 +3491,9 @@ route('POST', '/api/payments/online', async ({ env, request, ctx }) => {
   });
   const priorPayment = prior ? (JSON.parse(prior.notes || '{}').payment || {}) : null;
   const reference = prior ? (priorPayment.reference || newReference()) : newReference();
-  const vehicleOutSummary = { id: vehicle.id, slug: vehicle.slug, brand: vehicle.brand, model: vehicle.model, year: vehicle.year, price: amount, currency };
+  const vehicleOutSummary = { id: v.id, slug: v.slug, brand: v.brand, model: v.model, year: v.year, price: amount, currency };
   if (priorPayment && priorPayment.status === 'confirmed') {
-    return L.json({ ok: true, alreadyPaid: true, status: 'confirmed', reference, id: prior.id, amount, currency, fees: 0, vehicleSlug: vehicle.slug, vehicle: vehicleOutSummary });
+    return L.json({ ok: true, alreadyPaid: true, status: 'confirmed', reference, id: prior.id, amount, currency, fees: 0, vehicleSlug: v.slug, vehicle: vehicleOutSummary });
   }
   const origin = new URL(request.url, 'http://x').origin;
   const slug = v.slug || String(v.id);
@@ -2938,7 +3515,7 @@ route('POST', '/api/payments/online', async ({ env, request, ctx }) => {
       paidAmount: amount,
       status: 'awaiting_payment',
       customer: { name, email, phone: String(b.phone || '').trim().slice(0, 60), ...deliveryInfo(b) },
-      vehicle: { id: vehicle.id, slug: vehicle.slug, brand: vehicle.brand, model: vehicle.model, year: vehicle.year, price: amount, currency },
+      vehicle: { id: v.id, slug: v.slug, brand: v.brand, model: v.model, year: v.year, price: amount, currency },
     },
   });
   let row;
@@ -2955,7 +3532,7 @@ route('POST', '/api/payments/online', async ({ env, request, ctx }) => {
   return L.json({
     ok: true, reference, id: row.id, amount, currency, fees: 0,
     redirectUrl: session.link, vehicleSlug: v.slug,
-    vehicle: { id: vehicle.id, slug: vehicle.slug, brand: vehicle.brand, model: vehicle.model, year: vehicle.year, price: amount, currency },
+    vehicle: { id: v.id, slug: v.slug, brand: v.brand, model: v.model, year: v.year, price: amount, currency },
   });
 });
 

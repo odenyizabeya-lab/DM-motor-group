@@ -370,10 +370,35 @@ function watchPreviews(root = document) {
     __vidObserver.observe(v);
   });
 }
+/* ---------------- availability + Buy Now, one source of truth ----------------
+   A car can only be bought when it is published with a confirmed price. Every
+   other state (reserved, sold, draft, price not set) must say so visibly and
+   offer a real action - never a disabled button whose only explanation is a
+   title tooltip, because phones do not show tooltips. */
+function vehicleAvailability(v) {
+  if (v.status === 'sold') return { key: 'sold', label: 'Sold', tone: 's', buyable: false, action: 'contact',
+    note: 'This vehicle has been sold. Sold listings stay online for transparency of our sales history.' };
+  if (v.status === 'reserved') return { key: 'reserved', label: 'Reserved', tone: 'r', buyable: false, action: 'contact',
+    note: 'This vehicle is reserved under an agreement with another buyer. Contact us if you would like to be notified should it become available again.' };
+  /* Coming Soon is ONLY shown when an administrator explicitly chose it - it
+     is never inferred from a video, a showroom entry or an import stage. */
+  if (v.status === 'coming_soon') return { key: 'coming-soon', label: 'Coming Soon', tone: '', buyable: false, action: 'contact',
+    note: 'This vehicle is not yet available for sale. Contact us and we will let you know as soon as it is released.' };
+  if (v.status === 'draft' || v.status === 'under_verification') return { key: 'verification', label: 'Under Verification', tone: '', buyable: false, action: 'contact',
+    note: 'This listing is being verified by our team. It becomes available for purchase once its details and selling price are confirmed.' };
+  if (!(Number(v.price) > 0)) return { key: 'no-price', label: 'Price on request', tone: '', buyable: false, action: 'price',
+    note: 'The selling price for this vehicle has not been published yet. Request it and our team will confirm it in writing before any payment.' };
+  if (v.status !== 'published') return { key: 'unavailable', label: 'Unavailable', tone: 's', buyable: false, action: 'contact',
+    note: 'This vehicle is not available for online purchase right now. Contact our team for its current status.' };
+  return { key: 'available', label: 'Available now', tone: '', buyable: true, action: null, note: 'Available for purchase.' };
+}
+function checkoutHref(v) { return '/checkout/' + encodeURIComponent(v.slug); }
+
 function vCard(v, opts = {}) {
   const fav = state.favourites.has(v.id);
   const inCmp = cmpList().some((x) => x.slug === v.slug);
-  const drives = v.status === 'reserved' ? `<span class="flag res">Reserved</span>` : v.status === 'sold' ? `<span class="flag sold">Sold</span>` : v.status === 'draft' ? `<span class="flag">Preview · verifying details</span>` : '';
+  const av = vehicleAvailability(v);
+  const drives = v.status === 'reserved' ? `<span class="flag res">Reserved</span>` : v.status === 'sold' ? `<span class="flag sold">Sold</span>` : v.status === 'coming_soon' ? `<span class="flag">Coming Soon</span>` : (v.status === 'draft' || v.status === 'under_verification') ? `<span class="flag">Under Verification</span>` : '';
   const filmBadge = v.mainVideo ? '<span class="v-film"><span aria-hidden="true">▶</span> Film</span>' : '';
   return `<article class="vcard reveal" data-vid="${v.id}">
     <div class="ph vidph">
@@ -398,7 +423,8 @@ function vCard(v, opts = {}) {
         ${v.isFeatured && opts.offer ? '<span class="offer-tag">Special offer</span>' : ''}
       </div>
       <div class="foot">
-        <a class="btn btn-gold sm" href="/vehicles/${esc(v.slug)}">View details</a>
+        <span class="avail card-avail ${av.tone}"><i></i>${esc(av.buyable ? 'AVAILABLE' : av.key === 'reserved' ? 'RESERVED' : av.key === 'sold' ? 'SOLD OUT' : av.label.toUpperCase())}</span>
+        <a class="btn btn-gold sm" href="/vehicles/${esc(v.slug)}">VIEW DETAILS</a>
       </div>
     </div>
   </article>`;
@@ -406,13 +432,21 @@ function vCard(v, opts = {}) {
 function bindCards(root) {
   root.querySelectorAll('.vcard').forEach((card) => card.addEventListener('click', (e) => {
     const act = e.target.closest('[data-act]');
-    if (!act) return;
-    const id = +card.dataset.vid;
-    const v = document.__vidCache[id];
-    if (!v) return;
-    if (act.dataset.act === 'fav') return toggleFav(v, act);
-    if (act.dataset.act === 'cmp') return void cmpToggle({ slug: v.slug, title: `${v.brand} ${v.model} ${yearText(v)}`, cover: v.cover }, e);
-    if (act.dataset.act === 'enq') return enquiryModal({ vehicleId: id, vehicleTitle: `${v.brand} ${v.model} ${yearText(v)}`, type: act.dataset.type || 'price' });
+    if (act) {
+      const id = +card.dataset.vid;
+      const v = document.__vidCache[id];
+      if (!v) return;
+      if (act.dataset.act === 'fav') return toggleFav(v, act);
+      if (act.dataset.act === 'cmp') return void cmpToggle({ slug: v.slug, title: `${v.brand} ${v.model} ${yearText(v)}`, cover: v.cover }, e);
+      if (act.dataset.act === 'enq') return enquiryModal({ vehicleId: id, vehicleTitle: `${v.brand} ${v.model} ${yearText(v)}`, type: act.dataset.type || 'price' });
+      return;
+    }
+    /* tapping anywhere else on the card opens that vehicle's details page -
+     * links inside the card navigate themselves */
+    if (e.target.closest('a')) return;
+    const cover = card.querySelector('a.cover');
+    const href = cover && cover.getAttribute('href');
+    if (href) route(href);
   }));
 }
 function cacheVehicles(list) { (document.__vidCache = document.__vidCache || {}); list.forEach((v) => (document.__vidCache[v.id] = v)); }
@@ -536,16 +570,24 @@ function videoPlayer(url, poster, { caption = '', autoPlay = false, loop = false
   return el;
 }
 function videoCard(video) {
+  const av = vehicleAvailability(video);
   return `<div class="vidcard" data-vid="${video.id}" data-slug="${esc(video.slug)}">
     ${vidPreview(video.url, { cls: 'cardvid', label: `${video.title || 'Vehicle'} video`, poster: video.thumbUrl || '', frame: true })}
+    <span class="avail vid-avail ${av.tone}"><i></i>${esc(av.label)}</span>
     <div class="play"><i>▶</i></div><div class="cap">${esc(video.caption || video.title)}</div>
   </div>`;
 }
 function playVideoModal(video) {
+  const av = vehicleAvailability(video);
   modal(`<div style="margin:-28px -28px -0 0;background:#000;border-radius:20px 20px 0 0">${''}</div>
   <h3 style="margin-top:18px">${esc(video.title || 'Vehicle presentation')}</h3>
   <p class="sub">Full-length presentation — play with sound. ${video.slug ? `<a href="/vehicles/${esc(video.slug)}" style="color:var(--gold2)">View vehicle →</a>` : ''}</p>
+  <div style="margin:0 0 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+    <span class="avail ${av.tone}"><i></i>${esc(av.label)}</span>
+    ${av.buyable ? `<button type="button" class="btn btn-gold sm" id="vidBuy">BUY NOW${Number(video.price) > 0 ? ` · ${fmtMoney(Number(video.price), video.currency || 'USD')}` : ''}</button>` : `<span class="muted" style="font-size:12.5px">${esc(av.note)}</span>`}
+  </div>
   <div id="modalPlayer"></div>`);
+  $('#vidBuy') && ($('#vidBuy').onclick = () => { closeModal(); route(checkoutHref(video)); });
   $('#modalPlayer').appendChild(videoPlayer(video.url, video.thumbUrl, {}));
 }
 function bindVidCards(root) {
@@ -691,25 +733,33 @@ const INFO_PAGES = {
   },
   privacy: {
     title: 'Privacy policy',
-    lede: `How ${infoSettings.legal_company_name} handles the information you give us.`,
+    lede: 'How DM Motor Group LLC collects, uses, protects and shares personal information. Effective December 8, 2026 · Version 1.1.',
     blocks: [
-      h2('What we collect') + ul([
-        '<b>Enquiry and account information</b> - your name, email address, telephone number, the vehicles you are interested in and the messages you send us.',
-        '<b>Order information</b> - the vehicle, amount, reference and any documents you provide about an order.',
-        '<b>Website information</b> - the pages you view and the vehicle videos you play, so that we can show you more of what you are interested in and keep the site secure.',
+      h2('1. Data controller') + p('This website and our vehicle sales, sourcing and export services are operated by <b>DM Motor Group LLC</b> ("DM Motor Group", "we", "us"), a limited liability company registered in the United States and licensed as a motor vehicle dealer. Our principal office is <b>3005 Flameleaf St, Garland, TX 75044-6539, USA</b>. Our documentation and title office is <b>1325 Money St, Apt 23A, Augusta, KS 67010-1664, USA</b>. Entity registration and dealer licence details are stated in your purchase documents and can be verified with the relevant state dealer licensing authority. Privacy contact: <a href="mailto:privacy@dmmotorgroup.com">privacy@dmmotorgroup.com</a>.'),
+      h2('2. What we collect') + ul([
+        '<b>Inquiry details</b> — your name, email address, telephone number, destination port or state, and the vehicles or sourcing preferences you ask about.',
+        '<b>Transaction details</b> — billing address, wire or transfer reference numbers, the amount transferred and payment status. We do not store full card numbers.',
+        '<b>Verification and title documents</b> — government-issued identification where required for title transfer, export filing or fraud checks, and proof of funds or wire confirmation. Buyers do not send prior ownership documents unless they are trading in a vehicle or proving authority to act for a company.',
+        '<b>Website information</b> — the pages you view, the vehicle videos you play and basic device information used to keep the site secure and to show you relevant vehicles. We use cookies and local storage to keep you signed in and to remember your comparison list; there is no third-party advertising tracking.',
       ]),
-      h2('Why we use it') + ul([
-        'To answer your enquiry, prepare the vehicle, issue your invoice and receipt and deliver the vehicle.',
-        'To verify a payment and protect you and us against fraud.',
-        'To keep the website secure, prevent abuse and improve the catalogue.',
-        'To meet our legal, tax and record-keeping obligations.',
+      h2('3. Payment processing') + p('Card and online payments are processed on a hosted checkout page by <b>Flutterwave</b>, our payment processor. We never receive or store full card numbers, CVV codes or card passwords. Wire and bank transfers go only to a United States bank account held in the name of <b>DM Motor Group LLC</b>; we never ask you to send money to a personal account, and we never request deposits by text message or messaging apps.'),
+      h2('4. How documents are protected') + p('Uploaded files travel over encrypted connections (TLS) and are stored in access-restricted storage. Only our accounts, documentation and compliance staff can open them. Documents are shared with a buyer or a third party only through controlled links or secure channels, not as open email attachments where that can be avoided. Access is logged and reviewed.'),
+      h2('5. Why we share data') + p('We share personal information only where it is needed to complete and move a vehicle: our payment processor (Flutterwave), licensed transport carriers and freight forwarders, customs brokers, state titling and DMV offices, and our accountants or legal counsel. We do not sell personal information, and we do not share it for cross-context behavioural advertising. We may disclose information where United States or foreign law requires it.'),
+      h2('6. Retention') + ul([
+        '<b>Unconverted inquiries</b> are deleted after 12 months.',
+        '<b>Completed sales, bills of sale, titles and tax records</b> are kept for 7 years to meet United States federal (IRS) and state dealer and tax record-keeping rules, then deleted.',
+        '<b>Trade-in or identity verification files</b> are deleted 90 days after delivery and title completion unless state dealer law requires a longer period.',
+        '<b>Uploaded payment receipts</b> are kept while the order is open and for the tax period required, then deleted.',
       ]),
-      h2('Who we share it with') + p('We share your information only with the parties who need it to fulfil your order: the payment provider, the transport carrier, the registration authority and professional advisers. We do not sell your data. We may disclose information where the law requires it.'),
-      h2('Receipts and uploaded documents') + p('Payment receipts you upload are stored in a private area that only our staff can open, and they are removed when they are no longer needed for tax or dispute purposes. Ownership documents you send us are treated the same way.'),
-      h2('How long we keep it') + p('Enquiry records are kept while the enquiry is live and for a reasonable period afterwards. Purchase records, invoices and receipts are kept for as long as the tax law requires.'),
-      h2('Your rights') + p('You may ask us what we hold about you, ask us to correct it, or ask us to delete it where we are not required to keep it. Write to us and we will deal with your request within a reasonable time. You may also complain to your local data protection authority.'),
-      h2('Cookies') + p('We use a small number of cookies and local storage entries to keep you signed in, to remember your comparison list and to measure which vehicles people watch. There is no advertising tracking on this site.'),
-      h2('Contact') + p(`Questions about your data: ${esc(state.settings?.email_sales || 'sales@dmmotorgroup.com')}.`),
+      h2('7. Your privacy rights') + p('You may ask what personal information we hold about you, request a copy, ask us to correct it, or ask us to delete it where we are not required to keep it. You may also object to certain uses. Write to <a href="mailto:privacy@dmmotorgroup.com">privacy@dmmotorgroup.com</a> or to either office address above. We respond within 30 days and honour rights available under applicable United States state privacy laws, including California, Texas, Virginia, Colorado, Connecticut and Utah. We will not discriminate against you for exercising a privacy right. Where we cannot verify your identity, we may ask for reasonable proof before disclosing or deleting data.'),
+      h2('8. Children') + p('Our services are for adults. We do not knowingly collect personal information from anyone under 16. If you believe a minor has given us information, contact us and we will delete it.'),
+      h2('9. International customers') + p('If you contact us from outside the United States, your information is processed in the United States, where data protection rules may differ from those in your country. We rely on the necessity of processing to perform a contract or respond to your request, and we apply the safeguards described in this policy.'),
+      h2('10. Cookies and local storage') + p('Essential cookies and local storage entries keep you signed in, hold your comparison list and remember a vehicle you were viewing. You can clear them in your browser at any time; clearing them may sign you out.'),
+      h2('11. Version history') + ul([
+        '<b>v1.1 (December 8, 2026)</b> — Updated to the United States operating entity and offices, named payment processor, document security and access rules, and retention periods.',
+        '<b>v1.0</b> — Initial policy.',
+      ]),
+      h2('12. Contact') + p('Privacy questions or requests: <a href="mailto:privacy@dmmotorgroup.com">privacy@dmmotorgroup.com</a> · General enquiries: <a href="mailto:sales@dmmotorgroup.com">sales@dmmotorgroup.com</a> · Telephone: (316) 555-0142 · Monday–Saturday, 09:00–19:00 Central Time.'),
     ],
   },
   refund: {
@@ -840,6 +890,8 @@ const routes = [
   { re: /^\/vehicles\/([a-z0-9-]+)\/?$/, view: viewVehicle, title: 'Vehicle Details — DM Motor Group' },
   { re: /^\/checkout\/([a-z0-9-]+)\/?$/, view: viewCheckout, title: 'Secure Checkout — DM Motor Group' },
   { re: /^\/bank-transfer\/([a-z0-9A-Z-]+)\/?$/, view: viewBankTransfer, title: 'Bank Transfer Payment — DM Motor Group' },
+  { re: /^\/sourcing-deposit\/([a-z0-9-]+)\/?$/, view: viewSourcingDeposit, title: 'Vehicle Sourcing Deposit — DM Motor Group' },
+  { re: /^\/sourcing\/?$/, view: viewSourcing, title: 'International Vehicle Sourcing — DM Motor Group' },
   { re: /^\/videos\/?$/, view: viewVideos, title: 'Video Showroom — Full-length vehicle presentations | DM Motor Group' },
   { re: /^\/compare\/?$/, view: viewCompare, title: 'Compare Vehicles — DM Motor Group' },
   { re: /^\/account\/?$/, view: viewAccount, title: 'Customer Account — DM Motor Group' },
@@ -916,14 +968,32 @@ window.addEventListener('popstate', () => {
  * app-level Back button, and prevent double-back while navigating.
  */
 let lastScrollMap = new Map(); // pathname -> scroll Y
+/* we restore scroll ourselves on back navigation; the browser's own
+ * restoration would otherwise fight it and win */
+try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch {}
 
-function saveScroll(path) { lastScrollMap.set(path, app.scrollTop); }
-function restoreScroll(path) { try { app.scrollTop = lastScrollMap.get(path) || 0; } catch {} }
+/* The page scrolls on the window (the app is not a scroll container), so the
+ * old code that saved/restored app.scrollTop did nothing and forward
+ * navigations kept the previous page's scroll position - customers opening a
+ * vehicle landed at the bottom. Save/restore the real window scroll, and
+ * always reset to the top when opening a page forward. */
+function saveScroll(path) { lastScrollMap.set(path, window.scrollY || document.documentElement.scrollTop || 0); }
+function restoreScroll(path) {
+  const y = lastScrollMap.get(path) || 0;
+  try { window.scrollTo(0, y); } catch {}
+}
+function resetScrollTop() {
+  try { window.scrollTo(0, 0); } catch {}
+  try { document.documentElement.scrollTop = 0; document.body.scrollTop = 0; } catch {}
+}
 
 let routeBusyPublic = false, routeQueuedPublic = false;
 async function route(path, initial = false, fromPopState = false) {
   if (routeBusyPublic) { routeQueuedPublic = true; return; }
-  saveScroll(location.pathname);
+  /* on Back the URL has already changed, so the current scroll belongs to the
+   * page we are leaving - saving it here would overwrite the target page's
+   * remembered position with the wrong value */
+  if (!fromPopState) saveScroll(location.pathname);
   do {
     routeQueuedPublic = false;
     routeBusyPublic = true;
@@ -966,9 +1036,18 @@ async function doRoute(path, initial = false, fromPopState = false) {
       const retry = $('#errRetry');
       if (retry) retry.onclick = () => route(path);
     }
-    /* restore scroll for back navigation */
-    if (fromPopState) setTimeout(() => restoreScroll(url.pathname), 30);
-    else restoreScroll(url.pathname);
+    /* Back navigation keeps the customer where they were; opening a page
+     * forward (View Details, a card, any link) always starts at the top. */
+    if (fromPopState) {
+      /* retry once the grid/media has given the page its real height */
+      setTimeout(() => restoreScroll(url.pathname), 30);
+      setTimeout(() => restoreScroll(url.pathname), 250);
+    } else {
+      lastScrollMap.set(url.pathname, 0);
+      resetScrollTop();
+      /* once more after layout settles (images/video can shift the page) */
+      setTimeout(resetScrollTop, 30);
+    }
   } else {
     title('Page not found — DM Motor Group');
     app.innerHTML = `<div class="empty" style="margin-top:40px"><b>Page not found</b>Check the address, or return to the showroom.<a class="btn btn-gold" href="/">Homepage</a></div>`;
@@ -1045,7 +1124,9 @@ function bindSectionVideos(root, list) {
 }
 function cacheVehiclesFromVideos(videos) {
   document.__vidCache = document.__vidCache || {};
-  videos.forEach((v) => { document.__vidCache[v.id] = { id: v.id, url: v.url, thumbUrl: v.thumbUrl, caption: v.caption, title: v.title, slug: v.slug }; });
+  /* keep the whole payload (status, price, currency…) so the video modal can
+     show the same availability and Buy Now state as the vehicle page */
+  videos.forEach((v) => { document.__vidCache[v.id] = { ...document.__vidCache[v.id], ...v }; });
 }
 
 /* ============================================================ VIDEO FRAME DECOR
@@ -2232,9 +2313,9 @@ async function viewCheckout(m) {
   }
   const price = Number(v.price || 0);
   const cur = String(v.currency || 'USD');
-  const unavailable = v.status === 'sold' || v.status === 'reserved' || v.status === 'draft';
+  const unavailable = v.status !== 'published';
   if (unavailable || !(price > 0) || !v.id) {
-    const reason = v.status === 'sold' ? 'This vehicle has been sold.' : v.status === 'reserved' ? 'This vehicle is reserved for another buyer.' : !(price > 0) ? 'The selling price has not been confirmed yet — our team will provide it before any payment is taken.' : 'This vehicle is not available for online purchase.';
+    const reason = v.status === 'sold' ? 'This vehicle has been sold.' : v.status === 'reserved' ? 'This vehicle is reserved for another buyer.' : v.status === 'coming_soon' ? 'This vehicle is coming soon and is not on sale yet.' : (v.status === 'draft' || v.status === 'under_verification') ? 'This listing is under verification and is not on sale yet.' : !(price > 0) ? 'The selling price has not been confirmed yet — our team will provide it before any payment is taken.' : 'This vehicle is not available for online purchase.';
     app.innerHTML = `<div class="wrap" style="padding:60px 0"><div class="err-card">
       <h2>Checkout unavailable</h2><p>${esc(reason)}</p>
       <p class="muted">Vehicle: ${esc(v.brand)} ${esc(v.model)} ${esc(yearText(v))}</p>
@@ -2315,7 +2396,7 @@ async function viewCheckout(m) {
         <section class="checkout-card co-step" id="coStep3">
           ${stepHead(3, 'Payment', 'Choose how you would like to pay. The exact amount is the confirmed vehicle price.')}
           <div class="co-methods">
-            ${bankAccounts.length ? `<label class="co-method"><input type="radio" name="payMethod" value="bank" ${flutterwaveOn ? '' : 'checked'}><div><b>Manual bank transfer</b><p>Transfer to our verified dealership account and upload your receipt.</p></div></label>` : ''}
+            ${bankAccounts.length ? `<label class="co-method"><input type="radio" name="payMethod" value="bank" checked><div><b>Manual bank transfer</b><p>Transfer to our verified dealership account and upload your receipt.</p></div></label>` : ''}
             ${flutterwaveOn ? `<label class="co-method"><input type="radio" name="payMethod" value="flutterwave" ${bankAccounts.length ? '' : 'checked'}><div><b>Card / online payment</b><p>Pay through the secure hosted checkout.</p></div></label>` : ''}
           </div>
           ${bankAccounts.length ? `<div class="co-pay-panel" id="coBankPanel">
@@ -2864,6 +2945,9 @@ async function viewBankTransfer(m, sp) {
     const xhr = new XMLHttpRequest();
     xhr.open('POST', url, true);
     xhr.setRequestHeader('content-type', file.type || 'application/octet-stream');
+    /* the API's CSRF guard requires this header for cookie-authenticated
+       requests - without it a signed-in customer's receipt upload is blocked */
+    xhr.setRequestHeader('X-Requested-With', 'DMFetch');
     xhr.upload.onprogress = (ev) => {
       if (!ev.lengthComputable) return;
       const pct = Math.round(ev.loaded / ev.total * 100);
@@ -2896,6 +2980,434 @@ async function viewBankTransfer(m, sp) {
     xhr.send(file);
   };
 }
+/* =====================================================================
+   VEHICLE SOURCING REQUESTS + DEPOSIT
+   ===================================================================== */
+const SOURCING_STEPS = [
+  ['awaiting_sourcing_deposit', 'Awaiting Sourcing Deposit'],
+  ['payment_submitted', 'Payment Submitted'],
+  ['deposit_under_verification', 'Deposit Under Verification'],
+  ['deposit_confirmed', 'Deposit Confirmed'],
+  ['sourcing_in_progress', 'Vehicle Sourcing in Progress'],
+  ['vehicle_found', 'Vehicle Found'],
+  ['awaiting_customer_approval', 'Awaiting Customer Approval'],
+  ['sourcing_completed', 'Sourcing Completed'],
+];
+const SOURCING_OFFTRACK = ['request_cancelled', 'refund_processing', 'refunded'];
+
+function sourcingRequestModal(v = {}, prefill = {}) {
+  const car = v || {};
+  modal(`<h2>Request a vehicle</h2>
+    <p class="sub">${car.brand ? 'This vehicle is sold out. ' : ''}Tell us what you are looking for and our sourcing team will search the international market for a matching vehicle. You can choose whether to place a sourcing deposit on the next page.</p>
+    <form id="srcForm" class="fgrid">
+      <div class="full"><label>Full name *</label><input name="name" required autocomplete="name" value="${esc((state.user && state.user.name) || '')}"></div>
+      <div><label>Email address *</label><input name="email" type="email" required autocomplete="email" value="${esc((state.user && state.user.email) || '')}"></div>
+      <div><label>Phone number</label><input name="phone" type="tel" autocomplete="tel" value="${esc((state.user && state.user.phone) || '')}"></div>
+      <div><label>Preferred make *</label><input name="make" required value="${esc(car.brand || prefill.make || '')}"></div>
+      <div><label>Preferred model *</label><input name="model" required value="${esc(car.model || prefill.model || '')}"></div>
+      <div><label>Preferred manufacturing year</label><input name="year" inputmode="numeric" placeholder="e.g. 2022 or 2020-2024" value="${esc(prefill.year || '')}"></div>
+      <div><label>Preferred colour</label><input name="colour" placeholder="e.g. Black, white or silver"></div>
+      <div><label>Budget</label><input name="budget" list="srcBudgets" placeholder="e.g. USD 50,000 - 100,000" value="${esc(prefill.budget || '')}"><datalist id="srcBudgets">${['USD 5,000–10,000', 'USD 10,000–20,000', 'USD 20,000–50,000', 'USD 50,000–100,000', 'USD 100,000–250,000', 'USD 250,000–500,000', 'USD 500,000–1,000,000', 'USD 1,000,000 and above'].map((x) => `<option value="${x}">`).join('')}</datalist></div>
+      <div class="full"><label>Additional requirements</label><textarea name="requirements" rows="3" placeholder="Trim, mileage limit, delivery country, paperwork…">${esc(prefill.requirements || '')}</textarea></div>
+    </form>
+    <div style="margin-top:14px"><button type="button" class="btn btn-gold wide" id="srcSubmit">Submit sourcing request</button></div>
+    <p class="muted" style="margin-top:10px">We reply by email. The sourcing deposit is only charged after our team confirms the amount and you accept the terms.</p>`, 'wide');
+  $('#srcSubmit').onclick = async () => {
+    const form = $('#srcForm');
+    if (!form.reportValidity()) return;
+    const d = Object.fromEntries(new FormData(form));
+    const b = $('#srcSubmit'); b.disabled = true; b.textContent = 'Sending…';
+    try {
+      const r = await api('/api/sourcing-requests', { method: 'POST', body: { vehicleId: car.id, ...d } });
+      closeModal();
+      route('/sourcing-deposit/' + encodeURIComponent(r.reference));
+      toast('Request received. Your reference is ' + r.reference + '.');
+    } catch (e) { toast(e.message, true); b.disabled = false; b.textContent = 'Submit sourcing request'; }
+  };
+}
+
+/* ---------------- international sourcing catalogue ---------------- */
+async function viewSourcing() {
+  title('International Vehicle Sourcing — DM Motor Group');
+  metaDesc('Request any automobile through our international sourcing catalogue: economy cars to hypercars, classic to brand new, with transparent administrator-approved price estimates.');
+  let data = { items: [], categories: [], budgetBands: [] };
+  try { data = await api('/api/sourcing-catalog'); } catch {}
+  const all = data.items || [];
+  const bands = [['', 'Any budget'], ...(data.budgetBands || []).map(([lo, hi]) => [`${lo}-${hi}`, hi ? `USD ${Number(lo).toLocaleString()} – ${Number(hi).toLocaleString()}` : `USD ${Number(lo).toLocaleString()} and above`])];
+  const sel = { make: '', model: '', generation: '', variant: '', year: '', band: '', min: '', max: '' };
+  const uniq = (arr) => [...new Set(arr.filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  /* catalogue values imported from listings can carry placeholders - never
+     show "Not verified" or a bare year as if it were a real specification */
+  const clean = (x) => (/^not verified$/i.test(String(x == null ? '' : x).trim()) ? '' : String(x == null ? '' : x).trim());
+  const titleOf = (e) => {
+    const variant = /^\d{4}$/.test(String(e.variant || '').trim()) ? '' : clean(e.variant);
+    return [e.yearFrom ? e.yearFrom + (e.yearTo && e.yearTo !== e.yearFrom ? '–' + e.yearTo : '') : '', e.make, e.model, variant].filter(Boolean).join(' ');
+  };
+  const matching = () => all.filter((e) => (!sel.make || e.make === sel.make) && (!sel.model || e.model === sel.model)
+    && (!sel.generation || e.generation === sel.generation) && (!sel.variant || e.variant === sel.variant)
+    && (!sel.year || (Number(e.yearFrom) <= +sel.year && (!e.yearTo || Number(e.yearTo) >= +sel.year))));
+  const yearsFor = () => {
+    const out = new Set();
+    for (const e of matching()) {
+      const from = Number(e.yearFrom) || 0, to = Number(e.yearTo) || from;
+      if (!from) continue;
+      for (let y = from; y <= Math.min(to, from + 40); y++) out.add(y);
+    }
+    return [...out].sort((a, b) => b - a);
+  };
+
+  app.innerHTML = `<div class="wrap-page sourcing-catalogue">
+    <div class="page-head"><div><span class="crumb"><a href="/">Home</a> → Vehicle Sourcing</span>
+      <h1>International Vehicle Sourcing</h1>
+      <p style="color:var(--ink-dim);max-width:78ch">Our sourcing service helps you find a specific automobile anywhere in the market. The catalogue covers economy vehicles from approximately USD 5,000 through executive, luxury, supercar and collector automobiles to several million dollars.</p></div>
+      <button class="btn btn-gold" id="catStart">Start a sourcing request</button>
+    </div>
+
+    <section class="cat-builder">
+      <h2>Find your vehicle</h2>
+      <div class="cat-grid">
+        <div><label>Manufacturer</label><select id="catMake"><option value="">Any manufacturer</option>${uniq(all.map((e) => e.make)).map((x) => `<option>${esc(x)}</option>`).join('')}</select></div>
+        <div><label>Model</label><select id="catModel"><option value="">Any model</option></select></div>
+        <div><label>Generation</label><select id="catGeneration"><option value="">Any generation</option></select></div>
+        <div><label>Variant / trim</label><select id="catVariant"><option value="">Any variant</option></select></div>
+        <div><label>Manufacturing year</label><select id="catYear"><option value="">Any year</option></select></div>
+        <div><label>Budget</label><select id="catBand">${bands.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('')}</select></div>
+        <div><label>Custom minimum (USD)</label><input id="catMin" type="number" min="0" placeholder="e.g. 5000"></div>
+        <div><label>Custom maximum (USD)</label><input id="catMax" type="number" min="0" placeholder="No maximum"></div>
+      </div>
+      <p class="muted" style="margin-top:8px">Budget filters are matched against administrator-approved price estimates. They are not a promise that a specific vehicle is available at that price.</p>
+    </section>
+
+    <section id="catSummary"></section>
+    <div class="cat-results-head"><h2>Available models <span class="muted" id="catCount"></span></h2></div>
+    <div class="cat-grid-cards" id="catResults"></div>
+  </div>`;
+
+  const budgetRange = () => {
+    if (sel.band) { const [lo, hi] = sel.band.split('-').map(Number); return [lo, hi || Infinity]; }
+    const lo = Number(sel.min) || 0, hi = Number(sel.max) || Infinity;
+    return [lo, hi];
+  };
+  const render = () => {
+    /* dependent dropdowns */
+    const models = uniq(matching0('model'));
+    const gens = uniq(matching0('generation'));
+    const variants = uniq(matching0('variant'));
+    const years = yearsFor();
+    const fill = (id, arr, any, cur) => { const el = $(id); el.innerHTML = `<option value="">${any}</option>` + arr.map((x) => `<option ${String(x) === String(cur) ? 'selected' : ''}>${esc(x)}</option>`).join(''); };
+    fill('#catModel', models, 'Any model', sel.model);
+    fill('#catGeneration', gens, 'Any generation', sel.generation);
+    fill('#catVariant', variants, 'Any variant', sel.variant);
+    fill('#catYear', years, 'Any year', sel.year);
+    const [lo, hi] = budgetRange();
+    const inBudget = (e) => {
+      if (!e.priceApproved || !(Number(e.priceLow) > 0)) return !sel.band && !sel.min && !sel.max;
+      const low = Number(e.priceLow), high = Number(e.priceHigh) || low;
+      return high >= lo && low <= hi;
+    };
+    const list = matching().filter(inBudget);
+    $('#catCount').textContent = `${list.length} of ${all.length}`;
+    /* summary of the current selection */
+    const one = list.length === 1 ? list[0] : (sel.variant || sel.generation) && list[0] ? list[0] : null;
+    $('#catSummary').innerHTML = one ? `<div class="cat-summary">
+      <div class="cat-summary-head"><div><span class="crumb">${esc([one.make, one.model, one.generation].filter(Boolean).join(' · '))}</span>
+        <h3>${esc(titleOf(one))}</h3></div>
+        <span class="avail">${esc(one.category)}</span></div>
+      <div class="cat-summary-specs">
+        ${one.engineType ? `<div><span>Engine</span><b>${esc(one.engineType)}${one.engineCapacity ? ' · ' + esc(one.engineCapacity) : ''}</b></div>` : ''}
+        <div><span>Fuel</span><b>${esc(clean(one.fuelType) || 'Not specified')}</b></div>
+        <div><span>Transmission</span><b>${esc(clean(one.transmission) || 'Not specified')}</b></div>
+        <div><span>Drivetrain</span><b>${esc(clean(one.drivetrain) || 'Not specified')}</b></div>
+        <div><span>Body style</span><b>${esc(clean(one.bodyStyle) || 'Not specified')}</b></div>
+        <div><span>Estimated price</span><b>${one.priceApproved && one.priceLow > 0 ? `${esc(one.currency)} ${Number(one.priceLow).toLocaleString()}${one.priceHigh && one.priceHigh !== one.priceLow ? ' – ' + Number(one.priceHigh).toLocaleString() : ''}` : 'Estimate pending administrator approval'}</b></div>
+      </div>
+      ${variantsAvailable(one) ? `<p class="muted" style="margin-top:8px">Available variants: ${variantsAvailable(one).map(esc).join(' · ')}</p>` : ''}
+      <button class="btn btn-gold" data-request="${esc(one.id)}">Request this vehicle</button>
+    </div>` : '';
+    $('#catResults').innerHTML = list.length ? list.slice(0, 120).map((e) => `
+      <article class="cat-card">
+        <div class="cat-card-head"><b>${esc(titleOf(e))}</b><span class="avail">${esc(e.category)}</span></div>
+        <div class="cat-card-specs">${[e.engineType, e.engineCapacity, e.fuelType, e.transmission, e.drivetrain, e.bodyStyle].map(clean).filter(Boolean).map(esc).join(' · ') || 'Specification on request'}</div>
+        <div class="cat-card-price">${e.priceApproved && e.priceLow > 0 ? `${esc(e.currency)} ${Number(e.priceLow).toLocaleString()}${e.priceHigh && e.priceHigh !== e.priceLow ? ' – ' + Number(e.priceHigh).toLocaleString() : ''}` : '<span class="muted">Price estimate pending</span>'}</div>
+        <button class="btn btn-ghost sm" data-request="${esc(e.id)}">Request this vehicle</button>
+      </article>`).join('') : `<div class="empty" style="grid-column:1/-1"><b>No catalogue models match those filters</b>You can still request any vehicle: our team sources internationally.<button class="btn btn-gold" id="catEmptyReq">Submit a sourcing request</button></div>`;
+    $$('#catResults [data-request], #catSummary [data-request]').forEach((b) => b.onclick = () => {
+      const e = all.find((x) => String(x.id) === b.dataset.request);
+      if (e) sourcingRequestModal({}, { make: e.make, model: e.model, year: e.yearFrom ? String(e.yearFrom) : '', budget: e.priceApproved && e.priceLow ? `USD ${Number(e.priceLow).toLocaleString()} – ${Number(e.priceHigh || e.priceLow).toLocaleString()}` : '', requirements: [e.generation, e.variant, e.engineType, e.bodyStyle].filter(Boolean).join(' · ') });
+    });
+    $('#catEmptyReq') && ($('#catEmptyReq').onclick = () => sourcingRequestModal());
+  };
+  /* helper used for dependent dropdowns: values for one field ignoring its own selection */
+  function matching0(field) {
+    const keep = sel[field]; sel[field] = '';
+    const rows = matching(); sel[field] = keep;
+    return rows.map((e) => e[field]);
+  }
+  function variantsAvailable(e) {
+    return uniq(all.filter((x) => x.make === e.make && x.model === e.model && (!e.generation || x.generation === e.generation)).map((x) => (/^\d{4}$/.test(String(x.variant || '').trim()) ? '' : clean(x.variant))));
+  }
+  $('#catMake').onchange = (e) => { sel.make = e.target.value; sel.model = sel.generation = sel.variant = sel.year = ''; render(); };
+  $('#catModel').onchange = (e) => { sel.model = e.target.value; sel.generation = sel.variant = sel.year = ''; render(); };
+  $('#catGeneration').onchange = (e) => { sel.generation = e.target.value; sel.variant = sel.year = ''; render(); };
+  $('#catVariant').onchange = (e) => { sel.variant = e.target.value; sel.year = ''; render(); };
+  $('#catYear').onchange = (e) => { sel.year = e.target.value; render(); };
+  $('#catBand').onchange = (e) => { sel.band = e.target.value; sel.min = sel.max = ''; render(); };
+  $('#catMin').oninput = (e) => { sel.min = e.target.value; sel.band = ''; $('#catBand').value = ''; render(); };
+  $('#catMax').oninput = (e) => { sel.max = e.target.value; sel.band = ''; $('#catBand').value = ''; render(); };
+  $('#catStart').onclick = () => sourcingRequestModal();
+  render();
+}
+
+async function viewSourcingDeposit(m) {
+  const reference = String(m[1] || '');
+  title('Vehicle Sourcing Deposit — DM Motor Group');
+  let r;
+  try { r = await api('/api/sourcing-requests/lookup?reference=' + encodeURIComponent(reference)); }
+  catch (e) {
+    app.innerHTML = `<div class="wrap" style="padding:60px 0"><div class="err-card"><h2>We could not open this request</h2><p>${esc(e.message || 'Sourcing request not found')}</p><a class="btn btn-gold" href="/vehicles">Back to showroom</a></div></div>`;
+    return;
+  }
+  const cur = String((r.deposit && r.deposit.currency) || 'USD');
+  let accounts = [];
+  try { accounts = (await api('/api/payment-methods/bank-accounts?currency=' + encodeURIComponent(cur))).accounts || []; } catch { accounts = []; }
+  const amount = Number((r.deposit && r.deposit.amount) || 0);
+  const accepted = !!((r.deposit || {}).termsAcceptedAt);
+  const status = r.status;
+  const currentStep = SOURCING_STEPS.findIndex(([k]) => k === status);
+  const off = SOURCING_OFFTRACK.includes(status);
+  const fv = r.foundVehicle;
+  const balance = r.balanceDue;
+  const money = (n, c) => fmtMoney(Number(n) || 0, c || 'USD');
+  const prefs = r.preferences || {};
+  const reqVehicle = r.requestedVehicle;
+
+  app.innerHTML = `
+  <div class="wrap-page sourcing-page">
+    <a class="checkout-back" href="${reqVehicle ? '/vehicles/' + esc(reqVehicle.slug) : '/vehicles'}">← Back to vehicle</a>
+    <div class="checkout-head"><div><span class="crumb">VEHICLE SOURCING</span><h1>Vehicle Sourcing Deposit</h1>
+      <p>Your requested vehicle is currently unavailable in our inventory. We offer a vehicle sourcing service to help locate a vehicle matching your preferences. A sourcing deposit is required to begin the sourcing process. This deposit is separate from the vehicle's purchase price.</p></div>
+      <div class="sourcing-ref"><span>Request reference</span><b>${esc(r.reference)}</b></div>
+    </div>
+
+    <div class="sourcing-grid">
+      <div>
+        <section class="checkout-card">
+          <h2 style="margin-top:0">Your request</h2>
+          <div class="co-line"><span>Requested vehicle</span><b>${esc(reqVehicle ? reqVehicle.title : `${prefs.make || ''} ${prefs.model || ''}`.trim() || 'Vehicle to be sourced')}</b></div>
+          <div class="co-line"><span>Preferred make / model</span><b>${esc(`${prefs.make || 'Any'} ${prefs.model || ''}`.trim())}</b></div>
+          <div class="co-line"><span>Preferred year</span><b>${esc(prefs.year || 'Any')}</b></div>
+          <div class="co-line"><span>Preferred colour</span><b>${esc(prefs.colour || 'Any')}</b></div>
+          ${prefs.requirements ? `<div class="co-line"><span>Additional requirements</span><b style="max-width:60%;text-align:right">${esc(prefs.requirements)}</b></div>` : ''}
+          <div class="co-line"><span>Customer name</span><b>${esc(r.customer.name)}</b></div>
+          <div class="co-line"><span>Email</span><b>${esc(r.customer.email)}</b></div>
+        </section>
+
+        <section class="checkout-card">
+          <h2 style="margin-top:0">Sourcing deposit</h2>
+          ${amount > 0 ? `<div class="co-pay-amount"><span>Required deposit</span><b>${money(amount, cur)}</b></div>` :
+            `<div class="note">Our sourcing team is confirming the deposit amount for your request. You will be notified by email when it is ready to pay.</div>`}
+          ${(r.deposit && r.deposit.terms) ? `<div class="note" style="margin-top:14px"><b>Deposit terms and refund policy</b><br>${esc(r.deposit.terms)}</div>` : ''}
+          ${amount > 0 && !accepted ? `<label style="display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-size:14px"><input type="checkbox" id="srcTerms" style="margin-top:3px"> <span>I have read and accept the deposit terms and refund policy above.</span></label>
+            <button type="button" class="btn btn-gold wide" id="srcAccept" style="margin-top:12px" disabled>Accept terms and continue</button>` : ''}
+          ${accepted ? `<p class="muted" style="margin-top:8px">Terms accepted. You can now transfer the deposit and upload your receipt below.</p>` : ''}
+        </section>
+
+        ${amount > 0 && accepted ? `<section class="checkout-card">
+          <h2 style="margin-top:0">Payment instructions</h2>
+          <p class="muted">Transfer the exact deposit amount and quote your request reference <b>${esc(r.reference)}</b>. Only pay to the account shown here.</p>
+          ${accounts.length ? accounts.map((a) => `
+            <div class="co-acct">
+              <div class="co-acct-row"><span>Bank name</span><b>${esc(a.bankName)}</b></div>
+              <div class="co-acct-row"><span>Account holder</span><b>${esc(a.accountName)}</b></div>
+              <div class="co-acct-row"><span>Account number</span><b class="co-mono">${esc(a.accountNumber)}</b></div>
+              ${a.routingNumber ? `<div class="co-acct-row"><span>Routing number</span><b class="co-mono">${esc(a.routingNumber)}</b></div>` : ''}
+              ${a.iban ? `<div class="co-acct-row"><span>IBAN</span><b class="co-mono">${esc(a.iban)}</b></div>` : ''}
+              ${a.swift ? `<div class="co-acct-row"><span>SWIFT / BIC</span><b class="co-mono">${esc(a.swift)}</b></div>` : ''}
+              <div class="co-acct-row"><span>Currency</span><b>${esc(a.currency)}</b></div>
+              ${a.instructions ? `<p class="co-acct-note">${esc(a.instructions)}</p>` : ''}
+            </div>`).join('') : '<div class="note">No bank account is available for this currency right now. Please contact the dealership.</div>'}
+
+          ${['awaiting_sourcing_deposit', 'payment_submitted', 'deposit_under_verification'].includes(status) ? `
+          <h3 style="margin-top:20px">Confirm your payment</h3>
+          <p class="muted">After transferring, upload your bank receipt. Our accounts team verifies every deposit by hand before it is confirmed.</p>
+          <div class="fgrid" style="margin-top:10px">
+            <div class="full"><label>Bank receipt (JPG, PNG or PDF, max 8 MB) *</label><input type="file" id="srcReceipt" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"></div>
+            <div><label>Payment reference from your transfer *</label><input id="srcPayRef" placeholder="e.g. CHK123456789"></div>
+            <div><label>Amount transferred *</label><input id="srcPayAmount" type="number" min="0.01" step="0.01" value="${amount}"></div>
+            <div><label>Date of payment *</label><input id="srcPayDate" type="date" value="${new Date().toISOString().slice(0, 10)}"></div>
+            <div class="full"><label>Notes (optional)</label><input id="srcPayNotes"></div>
+          </div>
+          <button type="button" class="btn btn-gold wide" id="srcUpload" style="margin-top:12px">Submit deposit receipt</button>
+          <div id="srcUploadOut" style="margin-top:10px"></div>` : ''}
+        </section>` : ''}
+
+        ${fv ? `<section class="checkout-card">
+          <h2 style="margin-top:0">Vehicle located for you</h2>
+          <div class="sourcing-photos">${(fv.photos || []).map((p) => `<a href="${esc(p)}" target="_blank" rel="noopener"><img src="${esc(p)}" alt="${esc(fv.brand)} ${esc(fv.model)}" loading="lazy"></a>`).join('') || '<p class="muted">Photographs will be added by our sourcing team.</p>'}</div>
+          <div class="co-line"><span>Make and model</span><b>${esc(fv.brand)} ${esc(fv.model)}</b></div>
+          <div class="co-line"><span>Manufacturing year</span><b>${esc(fv.year || '—')}</b></div>
+          <div class="co-line"><span>Mileage</span><b>${fv.mileage ? esc(fv.mileage.toLocaleString()) + ' mi' : '—'}</b></div>
+          <div class="co-line"><span>Engine</span><b>${esc(fv.engine || '—')}</b></div>
+          <div class="co-line"><span>Transmission</span><b>${esc(fv.transmission || '—')}</b></div>
+          <div class="co-line"><span>Condition</span><b>${esc(fv.condition || '—')}</b></div>
+          <div class="co-line"><span>Delivery / collection</span><b>${esc(fv.delivery || 'To be agreed')}</b></div>
+          ${fv.description ? `<p class="muted" style="margin-top:10px">${esc(fv.description)}</p>` : ''}
+          <div class="sourcing-balance">
+            <div><span>Final purchase price</span><b>${money(fv.price, fv.currency)}</b></div>
+            <div><span>Sourcing deposit credited</span><b>− ${money(amount, cur)}</b></div>
+            <div class="total"><span>Remaining purchase balance</span><b>${money(balance, fv.currency)}</b></div>
+          </div>
+          ${status === 'awaiting_customer_approval' ? `
+            <div style="margin-top:14px"><label>Your decision note (optional)</label><input id="srcDecisionNote" style="width:100%"></div>
+            <div class="cta-2" style="margin-top:12px">
+              <button type="button" class="btn btn-gold" id="srcApprove">Approve this vehicle</button>
+              <button type="button" class="btn btn-ghost" id="srcDecline">Decline and keep searching</button>
+            </div>` : `<p class="muted" style="margin-top:10px">Our team will contact you about the remaining balance and delivery.</p>`}
+        </section>` : ''}
+
+        ${r.quotation && (r.quotation.amount || r.quotation.note) ? (() => {
+          const pd = r.purchaseDeposit || {};
+          const quoted = Number(r.quotation.amount || 0);
+          const half = Math.round(quoted * 0.5);
+          const balance = quoted - half;
+          const credit = r.deposit && r.deposit.verifiedAt ? Number(amount || 0) : 0;
+          const dueNow = Math.max(0, half - credit);
+          const accepted = !!r.quotation.acceptedAt;
+          const qcur = r.quotation.currency || 'USD';
+          return `<section class="checkout-card">
+          <h2 style="margin-top:0">Official quotation</h2>
+          ${quoted > 0 ? `<div class="co-line"><span>Confirmed vehicle price</span><b>${money(quoted, qcur)}</b></div>
+          <div class="sourcing-balance">
+            <div><span>Required 50% purchase deposit</span><b>${money(half, qcur)}</b></div>
+            <div><span>Sourcing deposit already paid (credited)</span><b>− ${money(credit, cur)}</b></div>
+            <div class="total"><span>Amount due now</span><b>${money(dueNow, qcur)}</b></div>
+            <div><span>Remaining balance after deposit</span><b>${money(balance, qcur)}</b></div>
+          </div>` : ''}
+          ${r.quotation.note ? `<p class="muted" style="margin-top:10px">${esc(r.quotation.note)}</p>` : ''}
+          ${r.quotation.terms ? `<div class="note"><b>Purchase terms</b><br>${esc(r.quotation.terms)}</div>` : ''}
+          ${r.quotation.url ? `<a class="btn btn-ghost sm" href="${esc(r.quotation.url)}" target="_blank" rel="noopener">Open quotation document</a>` : ''}
+          ${quoted > 0 && !accepted ? `<label style="display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-size:14px"><input type="checkbox" id="quoteTerms" style="margin-top:3px"> <span>I accept the quotation and the written purchase terms, including the refund and delivery conditions.</span></label>
+            <button type="button" class="btn btn-gold wide" id="quoteAccept" style="margin-top:12px" disabled>Accept quotation and proceed</button>` : ''}
+          ${accepted ? `<p class="muted" style="margin-top:10px">Quotation accepted ${esc(String(r.quotation.acceptedAt).slice(0, 10))}. The 50% purchase deposit is now due.</p>` : ''}
+          ${accepted && pd.state !== 'verified' ? `
+            <h3 style="margin-top:18px">Pay the 50% purchase deposit</h3>
+            ${accounts.length ? accounts.map((a) => `<div class="co-acct">
+              <div class="co-acct-row"><span>Bank name</span><b>${esc(a.bankName)}</b></div>
+              <div class="co-acct-row"><span>Account holder</span><b>${esc(a.accountName)}</b></div>
+              <div class="co-acct-row"><span>Account number</span><b class="co-mono">${esc(a.accountNumber)}</b></div>
+              ${a.routingNumber ? `<div class="co-acct-row"><span>Routing number</span><b class="co-mono">${esc(a.routingNumber)}</b></div>` : ''}
+              ${a.swift ? `<div class="co-acct-row"><span>SWIFT / BIC</span><b class="co-mono">${esc(a.swift)}</b></div>` : ''}
+              ${a.iban ? `<div class="co-acct-row"><span>IBAN</span><b class="co-mono">${esc(a.iban)}</b></div>` : ''}
+              <div class="co-acct-row"><span>Currency</span><b>${esc(a.currency)}</b></div>
+            </div>`).join('') : '<div class="note">No bank account is available right now. Please contact the dealership.</div>'}
+            ${pd.state === 'receipt_submitted' ? `<p class="muted">Your deposit receipt has been received and is with our accounts team. They verify every transfer by hand.</p>`
+              : `<div class="fgrid" style="margin-top:12px">
+                  <div class="full"><label>Deposit receipt (JPG, PNG or PDF, max 8 MB) *</label><input type="file" id="pdReceipt" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"></div>
+                  <div><label>Payment reference from your transfer *</label><input id="pdRef"></div>
+                  <div><label>Amount transferred *</label><input id="pdAmount" type="number" min="0.01" step="0.01" value="${dueNow}"></div>
+                  <div><label>Date of payment *</label><input id="pdDate" type="date" value="${new Date().toISOString().slice(0, 10)}"></div>
+                  <div class="full"><label>Notes (optional)</label><input id="pdNotes"></div>
+                </div>
+                <button type="button" class="btn btn-gold wide" id="pdUpload" style="margin-top:12px">Submit 50% deposit receipt</button>
+                <div id="pdOut" style="margin-top:10px"></div>`}
+          ` : ''}
+          ${pd.state === 'verified' ? `<div class="verdict ok" style="margin-top:14px"><b>50% purchase deposit verified.</b> Remaining balance: ${money(balance, qcur)}. Our team will contact you about delivery.</div>` : ''}
+        </section>`;
+        })() : ''}
+
+        ${r.customerNote ? `<section class="checkout-card"><h2 style="margin-top:0">Message from our sourcing team</h2><p>${esc(r.customerNote)}</p></section>` : ''}
+      </div>
+
+      <aside>
+        <section class="checkout-card">
+          <h2 style="margin-top:0">Request status</h2>
+          <div class="sourcing-status">${status === 'refunded' ? '<span class="avail s"><i></i>Refunded</span>' : status === 'refund_processing' ? '<span class="avail r"><i></i>Refund Processing</span>' : status === 'request_cancelled' ? '<span class="avail s"><i></i>Request Cancelled</span>' : `<span class="avail"><i></i>${esc(r.statusLabel)}</span>`}</div>
+          <ol class="sourcing-steps">
+            ${SOURCING_STEPS.map(([k, label], i) => `<li class="${!off && i === currentStep ? 'on' : (!off && i < currentStep) ? 'done' : ''}"><span class="dot"></span>${esc(label)}</li>`).join('')}
+          </ol>
+        </section>
+        ${(r.history || []).length ? `<section class="checkout-card">
+          <h2 style="margin-top:0">History</h2>
+          <ul class="sourcing-history">${r.history.slice().reverse().map((h) => `<li><b>${esc(h.toLabel || h.to || '')}</b><span>${esc(String(h.at || '').slice(0, 16).replace('T', ' '))}</span>${h.note ? `<p>${esc(h.note)}</p>` : ''}</li>`).join('')}</ul>
+        </section>` : ''}
+      </aside>
+    </div>
+  </div>`;
+
+  const terms = $('#srcTerms'), accept = $('#srcAccept');
+  if (terms && accept) {
+    terms.onchange = () => { accept.disabled = !terms.checked; };
+    accept.onclick = async () => {
+      accept.disabled = true;
+      try { await api('/api/sourcing-requests/' + encodeURIComponent(reference) + '/accept-terms', { method: 'POST', body: {} }); viewSourcingDeposit(m); }
+      catch (e) { toast(e.message, true); accept.disabled = false; }
+    };
+  }
+  const upload = $('#srcUpload');
+  if (upload) upload.onclick = async () => {
+    const file = ($('#srcReceipt').files || [])[0];
+    const payRef = $('#srcPayRef').value.trim(), amt = Number($('#srcPayAmount').value), date = $('#srcPayDate').value, notes = $('#srcPayNotes').value.trim();
+    const out = $('#srcUploadOut');
+    if (!file) { out.innerHTML = '<div class="verdict bad">Please choose your bank receipt file.</div>'; return; }
+    if (!payRef) { out.innerHTML = '<div class="verdict bad">Enter the payment reference from your transfer.</div>'; return; }
+    if (!(amt > 0)) { out.innerHTML = '<div class="verdict bad">Enter the amount you transferred.</div>'; return; }
+    if (!date) { out.innerHTML = '<div class="verdict bad">Choose the date of your payment.</div>'; return; }
+    upload.disabled = true; out.innerHTML = '<div class="verdict">Uploading your receipt…</div>';
+    try {
+      const res = await fetch('/api/sourcing-requests/' + encodeURIComponent(reference) + '/receipt'
+        + '?fileName=' + encodeURIComponent(file.name) + '&customerReference=' + encodeURIComponent(payRef)
+        + '&amountTransferred=' + encodeURIComponent(amt) + '&paymentDate=' + encodeURIComponent(date) + '&paymentNotes=' + encodeURIComponent(notes),
+        { method: 'POST', headers: { 'content-type': file.type || 'application/octet-stream', 'X-Requested-With': 'DMFetch' }, body: file });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error || 'Upload failed.');
+      out.innerHTML = '<div class="verdict ok">Receipt received. Our accounts team will verify your deposit and update the status.</div>';
+      toast('Deposit receipt submitted.');
+      setTimeout(() => viewSourcingDeposit(m), 800);
+    } catch (e) { out.innerHTML = `<div class="verdict bad">${esc(e.message)}</div>`; upload.disabled = false; }
+  };
+  const act = async (action) => {
+    try {
+      await api('/api/sourcing-requests/' + encodeURIComponent(reference) + '/customer-action', { method: 'POST', body: { action, note: ($('#srcDecisionNote') || {}).value || '' } });
+      toast(action === 'approve' ? 'Thank you — vehicle approved.' : 'We will keep searching.');
+      viewSourcingDeposit(m);
+    } catch (e) { toast(e.message, true); }
+  };
+  $('#srcApprove') && ($('#srcApprove').onclick = () => act('approve'));
+  $('#srcDecline') && ($('#srcDecline').onclick = () => act('decline'));
+
+  const qt = $('#quoteTerms'), qa = $('#quoteAccept');
+  if (qt && qa) {
+    qt.onchange = () => { qa.disabled = !qt.checked; };
+    qa.onclick = async () => {
+      qa.disabled = true;
+      try { await api('/api/sourcing-requests/' + encodeURIComponent(reference) + '/accept-quotation', { method: 'POST', body: { acceptTerms: true } }); toast('Quotation accepted.'); viewSourcingDeposit(m); }
+      catch (e) { toast(e.message, true); qa.disabled = false; }
+    };
+  }
+  const pdUp = $('#pdUpload');
+  if (pdUp) pdUp.onclick = async () => {
+    const file = ($('#pdReceipt').files || [])[0];
+    const payRef = $('#pdRef').value.trim(), amt = Number($('#pdAmount').value), date = $('#pdDate').value, notes = $('#pdNotes').value.trim();
+    const out = $('#pdOut');
+    if (!file) { out.innerHTML = '<div class="verdict bad">Please choose your deposit receipt file.</div>'; return; }
+    if (!payRef) { out.innerHTML = '<div class="verdict bad">Enter the payment reference from your transfer.</div>'; return; }
+    if (!(amt > 0)) { out.innerHTML = '<div class="verdict bad">Enter the amount you transferred.</div>'; return; }
+    if (!date) { out.innerHTML = '<div class="verdict bad">Choose the date of your payment.</div>'; return; }
+    pdUp.disabled = true; out.innerHTML = '<div class="verdict">Uploading your receipt…</div>';
+    try {
+      const res = await fetch('/api/sourcing-requests/' + encodeURIComponent(reference) + '/receipt'
+        + '?kind=purchase&fileName=' + encodeURIComponent(file.name) + '&customerReference=' + encodeURIComponent(payRef)
+        + '&amountTransferred=' + encodeURIComponent(amt) + '&paymentDate=' + encodeURIComponent(date) + '&paymentNotes=' + encodeURIComponent(notes),
+        { method: 'POST', headers: { 'content-type': file.type || 'application/octet-stream', 'X-Requested-With': 'DMFetch' }, body: file });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error || 'Upload failed.');
+      out.innerHTML = '<div class="verdict ok">Receipt received. Our accounts team will verify the 50% deposit and confirm it by hand.</div>';
+      toast('Purchase deposit receipt submitted.');
+      setTimeout(() => viewSourcingDeposit(m), 800);
+    } catch (e) { out.innerHTML = `<div class="verdict bad">${esc(e.message)}</div>`; pdUp.disabled = false; }
+  };
+}
+
 async function viewVehicle(m) {
   return (async () => {
     const [v, all] = await Promise.all([api(`/api/vehicles/${m[1]}`), fetchAllVehicles()]);
@@ -2941,7 +3453,8 @@ async function viewVehicle(m) {
     metaDesc(cleanText(v.description) ? cleanText(v.description).slice(0, 180) : `View the ${v.brand} ${v.model} ${yearText(v)} at DM Motor Group.`);
     const videos = (v.media || []).filter((x) => x.type === 'video');
     const inCmp = cmpList().some((x) => x.slug === v.slug);
-    const avail = v.status === 'published' ? ['Available now', ''] : v.status === 'reserved' ? ['Reserved — deposit under agreement', 'r'] : v.status === 'draft' ? ['Preview — details being verified', ''] : ['Sold — archived listing', 's'];
+    const av = vehicleAvailability(v);
+    const avail = [av.label, av.tone];
     app.innerHTML = `
     <div class="crumb"><a href="/">Home</a> → <a href="/vehicles">Showroom</a> → ${esc(v.brand)} ${esc(v.model)} ${yearText(v)}</div>
     <div class="detail-top">
@@ -2961,22 +3474,36 @@ async function viewVehicle(m) {
           <span style="color:var(--ink-faint);font-size:13px">Transparent pricing · the final drive-away figure is confirmed in writing before any payment.</span>
         </div>` : ''}
         <div class="cta-stack">
-          ${v.status !== 'sold' ? `
-            <button class="btn btn-gold wide buy-now-btn" id="btnBuyNow" ${Number(v.price) > 0 && v.status === 'published' ? '' : 'disabled'}
-              title="${v.status === 'reserved' ? 'This vehicle is reserved' : v.status === 'draft' ? 'This listing is still being verified' : Number(v.price) > 0 ? 'Open secure checkout' : 'The selling price has not been confirmed yet'}">BUY NOW${Number(v.price) > 0 ? ` · ${fmtMoney(Number(v.price), v.currency || 'USD')}` : ''}</button>
-            <button class="btn btn-gold wide" id="btnChatVehicle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;flex:none"><path d="M4 5.5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 13h5"/></svg> Message DM Motor Group about this vehicle</button>
+          ${av.key === 'sold' ? `
+            <div class="avail-panel s">
+              <span class="avail s"><i></i>SOLD OUT</span>
+              <p>This vehicle has been sold. Sold listings stay online for transparency of our sales history.</p>
+            </div>
+            <button type="button" class="btn btn-gold wide" id="btnSourceRequest">Request this vehicle</button>
+            <a class="btn btn-ghost wide" href="/contact">Contact the dealership</a>` : av.buyable ? `
+            <button type="button" class="btn btn-gold wide buy-now-btn" id="btnBuyNow" title="Open secure checkout">PURCHASE NOW${Number(v.price) > 0 ? ` · ${fmtMoney(Number(v.price), v.currency || 'USD')}` : ''}</button>
+            <button type="button" class="btn btn-gold wide" id="btnChatVehicle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;flex:none"><path d="M4 5.5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 13h5"/></svg> Message DM Motor Group about this vehicle</button>
             <div class="cta-2">
-              <button class="btn btn-ghost" id="btnDelivery">Request delivery information</button>
-              <button class="btn btn-ghost" id="btnReserve">Reserve this vehicle</button>
+              <button type="button" class="btn btn-ghost" id="btnDelivery">Request delivery information</button>
+              <button type="button" class="btn btn-ghost" id="btnReserve">Reserve this vehicle</button>
             </div>
             <div class="cta-2">
-              <button class="btn btn-ghost" id="btnFavD">${state.favourites.has(v.id) ? '♥ Saved to favourites' : '♡ Save to favourites'}</button>
-              <button class="btn btn-ghost" id="btnCmpD">${inCmp ? '✓ In comparison' : '⇄ Compare this vehicle'}</button>
-              <button class="btn btn-ghost" id="btnShare">↗ Share vehicle</button>
+              <button type="button" class="btn btn-ghost" id="btnFavD">${state.favourites.has(v.id) ? '♥ Saved to favourites' : '♡ Save to favourites'}</button>
+              <button type="button" class="btn btn-ghost" id="btnCmpD">${inCmp ? '✓ In comparison' : '⇄ Compare this vehicle'}</button>
+              <button type="button" class="btn btn-ghost" id="btnShare">↗ Share vehicle</button>
             </div>
-            ${v.status === 'draft' ? `<p class="note" style="margin-top:10px;text-align:center">Preview listing — specifications are still being verified. Contact our team for confirmed details.</p>` : v.status !== 'reserved' ? `<p class="note" style="margin-top:10px;text-align:center">Available for purchase. Contact our team if we have any questions about this vehicle.</p>` : ''}` : `
-            <div class="note" style="text-align:center"><b>This vehicle has been sold.</b><br>We keep sold listings on the site for transparency of our sales history.</div>
-            <a class="btn btn-gold wide" href="/contact" style="margin-top:12px">Contact the dealership</a>`}
+            <p class="note" style="margin-top:10px;text-align:center">Available for purchase. The final drive-away figure is confirmed in writing before any payment.</p>` : `
+            <div class="avail-panel ${av.tone}">
+              <span class="avail ${av.tone}"><i></i>${esc(av.label)}</span>
+              <p>${esc(av.note)}</p>
+            </div>
+            <button type="button" class="btn btn-gold wide" id="btnAsk">${av.action === 'price' ? 'Request the selling price' : 'Ask about this vehicle'}</button>
+            <button type="button" class="btn btn-ghost wide" id="btnChatVehicle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;flex:none"><path d="M4 5.5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 13h5"/></svg> Message DM Motor Group about this vehicle</button>
+            <div class="cta-2">
+              <button type="button" class="btn btn-ghost" id="btnFavD">${state.favourites.has(v.id) ? '♥ Saved to favourites' : '♡ Save to favourites'}</button>
+              <button type="button" class="btn btn-ghost" id="btnCmpD">${inCmp ? '✓ In comparison' : '⇄ Compare this vehicle'}</button>
+              <button type="button" class="btn btn-ghost" id="btnShare">↗ Share vehicle</button>
+            </div>`}
         </div>
         <div class="keyfacts">
           ${yearText(v) ? `<div><span><i class="kfi" aria-hidden="true">${KFI.year}</i>Year</span><b>${yearText(v)}</b></div>` : ''}${mileageText(v) ? `<div><span><i class="kfi" aria-hidden="true">${KFI.mileage}</i>Mileage</span><b>${mileageText(v)}</b></div>` : ''}
@@ -3063,17 +3590,20 @@ async function viewVehicle(m) {
     if (vlist) vlist.onclick = (e) => { const b = e.target.closest('.vchip'); if (b) mountVideo(+b.dataset.vi); };
     bindCards(app);
     renderVehicleDetails(v.slug, v);
-    /* CTAs */
+    /* CTAs - every binding is guarded: a sold or unavailable listing renders a
+       different set of buttons and must never break the ones that do exist. */
     $('#btnChatVehicle') && ($('#btnChatVehicle').onclick = () => openVehicleChat(v));
     $('#btnDelivery') && ($('#btnDelivery').onclick = () => enquiryModal({ vehicleId: v.id, vehicleTitle: `${v.brand} ${v.model} ${yearText(v)}`, type: 'delivery' }));
-    $('#btnBuyNow') && ($('#btnBuyNow').onclick = () => route('/checkout/' + encodeURIComponent(v.slug)));
+    $('#btnBuyNow') && ($('#btnBuyNow').onclick = () => route(checkoutHref(v)));
+    $('#btnAsk') && ($('#btnAsk').onclick = () => enquiryModal({ vehicleId: v.id, vehicleTitle: `${v.brand} ${v.model} ${yearText(v)}`, type: av.action === 'price' ? 'price' : 'question' }));
+    $('#btnSourceRequest') && ($('#btnSourceRequest').onclick = () => sourcingRequestModal(v));
     $('#btnReserve') && ($('#btnReserve').onclick = () => reserveModal(v));
-    $('#btnFavD').onclick = async () => { await toggleFav(v); $('#btnFavD').textContent = state.favourites.has(v.id) ? '♥ Saved to favourites' : '♡ Save to favourites'; };
-    $('#btnCmpD').onclick = (e) => { cmpToggle({ slug: v.slug, title: `${v.brand} ${v.model} ${yearText(v)}`, cover: v.cover }, e); $('#btnCmpD').textContent = cmpList().some((x) => x.slug === v.slug) ? '✓ In comparison' : '⇄ Compare this vehicle'; };
-    $('#btnShare').onclick = async () => {
+    $('#btnFavD') && ($('#btnFavD').onclick = async () => { await toggleFav(v); const b = $('#btnFavD'); if (b) b.textContent = state.favourites.has(v.id) ? '♥ Saved to favourites' : '♡ Save to favourites'; });
+    $('#btnCmpD') && ($('#btnCmpD').onclick = (e) => { cmpToggle({ slug: v.slug, title: `${v.brand} ${v.model} ${yearText(v)}`, cover: v.cover }, e); const b = $('#btnCmpD'); if (b) b.textContent = cmpList().some((x) => x.slug === v.slug) ? '✓ In comparison' : '⇄ Compare this vehicle'; });
+    $('#btnShare') && ($('#btnShare').onclick = async () => {
       const url = location.origin + '/vehicles/' + v.slug, text = `${v.brand} ${v.model} ${yearText(v)} — ${priceText(v.price, v.currency)} at DM Motor Group`;
       try { if (navigator.share) await navigator.share({ title: text, text, url }); else { await navigator.clipboard.writeText(url); toast('Link copied — share it anywhere.'); } } catch {}
-    };
+    });
     $('#copyVin') && ($('#copyVin').onclick = async () => { await navigator.clipboard.writeText(v.vin); toast('VIN copied.'); });
     $$('.spec-2col').forEach((el) => {
       if (window.innerWidth < 760) { el.style.gridTemplateColumns = '1fr'; el.style.gap = '18px'; }
@@ -3183,7 +3713,7 @@ async function viewAccount(_m, sp) {
   const tab = sp.get('tab') || (state.user ? 'overview' : 'signin');
   if (!state.user) return renderAuthPage(tab);
   const tabs = [['overview', 'My account', ''], ['orders', 'Orders & delivery', ''], ['reservations', 'Reservations', ''],
-    ['purchases', 'My Vehicle Purchases', ''], ['payments', 'Payments & invoices', ''], ['favourites', 'Favourites', state.favourites.size],
+    ['purchases', 'My Vehicle Purchases', ''], ['sourcing', 'Sourcing requests', ''], ['payments', 'Payments & invoices', ''], ['favourites', 'Favourites', state.favourites.size],
     ['enquiries', 'Enquiry history', ''], ['notifications', 'Notifications', state.unread], ['profile', 'Profile & security', '']];
   let body = '';
   const STAGE_LIST = [
@@ -3245,6 +3775,19 @@ async function viewAccount(_m, sp) {
       </div>`).join('') : `<div class="empty"><b>No reservations yet</b>Use “Reserve this vehicle” on any vehicle page. A vehicle can hold one live reservation at a time.</div>`;
   }
     // PURCHASES_TAB_INSERTION_POINT
+  if (tab === 'sourcing') {
+    const mine = await api('/api/sourcing-requests/mine').catch(() => ({ items: [] }));
+    const items = mine.items || [];
+    body = items.length ? items.map((r) => `
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline">
+          <b>${esc((r.requestedVehicle && r.requestedVehicle.title) || `${(r.preferences || {}).make || ''} ${(r.preferences || {}).model || ''}`.trim() || 'Vehicle sourcing request')}</b>
+          <span class="status-pill">${esc(r.statusLabel)}</span>
+        </div>
+        <div style="color:var(--ink-faint);font-size:12.5px;margin-top:6px">Reference ${esc(r.reference)} · deposit ${esc((r.deposit || {}).currency || 'USD')} ${Number((r.deposit || {}).amount || 0).toLocaleString()} · created ${esc(String(r.createdAt || '').slice(0, 10))}</div>
+        <a class="btn btn-gold sm" style="margin-top:10px" href="/sourcing-deposit/${esc(r.reference)}">View request &amp; payment status</a>
+      </div>`).join('') : `<div class="empty"><b>No sourcing requests yet</b>When a vehicle you want is sold out, open it and press “Request this vehicle”.</div>`;
+  }
   if (tab === 'purchases') {
     /* Production stores purchases as `orders`; the old local-only
      * /api/purchases/mine endpoint does not exist on the live API. */
@@ -3488,6 +4031,16 @@ async function viewVerification() {
     <h1 class="info-title">Company information</h1>
     <p class="info-lede">Official business details published by DM Motor Group. Confidential identifiers and registration documents are never displayed publicly.</p>
     ${companyCards(c)}
+    <div class="panel" style="margin-top:16px"><h3>Leadership &amp; operations</h3>
+      <p class="detail-desc">DM Motor Group LLC is a United States motor vehicle dealer. Our team handles every stage of a purchase, from acquisition and title work to export documentation.</p>
+      <div class="team-grid">
+        <div class="team-card"><b>Michael R. Bennett</b><span>Managing Member / Dealer Principal</span><p>Oversees inventory acquisition, title release and compliance.</p></div>
+        <div class="team-card"><b>Sarah E. Caldwell</b><span>Sales &amp; Export Coordinator</span><p>Handles vehicle walkarounds, quotations and buyer verification.</p></div>
+        <div class="team-card"><b>Daniel J. Whitaker</b><span>Accounts &amp; Documentation Lead</span><p>Confirms incoming wires, bills of sale and title/export packets.</p></div>
+      </div>
+      <p class="detail-desc" style="margin-top:12px"><b>Offices:</b> 3005 Flameleaf St, Garland, TX 75044-6539 (principal) · 1325 Money St, Apt 23A, Augusta, KS 67010-1664 (documentation) · (316) 555-0142 · Monday–Saturday 09:00–19:00 Central Time.</p>
+      <p class="detail-desc">Check our dealer licence with the state dealer licensing authority and our entity status with the state Secretary of State registry before any transfer. We provide both in writing with every purchase.</p>
+    </div>
     <div class="panel" style="margin-top:16px"><h3>Verification status</h3>
       <p class="detail-desc">${verified ? `Company details were verified${c.biz_verified_at ? ' on ' + esc(c.biz_verified_at) : ''}.` : 'Independent verification has not been completed. No verification badge is shown.'}</p>
     </div>

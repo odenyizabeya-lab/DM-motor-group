@@ -176,6 +176,7 @@ table code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.
 .status.published,.status.active,.status.confirmed,.status.completed,.status.paid{border-color:rgba(61,157,107,.5);color:#8fd8b4;background:rgba(61,157,107,.08)}
 .status.draft,.status.new,.status.pending{border-color:var(--line2);color:var(--faint)}
 .status.reserved,.status.under_verification,.status.partially_paid{border-color:rgba(201,164,92,.5);color:var(--gold2);background:rgba(201,164,92,.07)}
+.status.coming_soon{border-color:rgba(111,179,216,.4);color:var(--blue);background:rgba(111,179,216,.07)}
 .status.sold,.status.rejected,.status.cancelled,.status.failed{border-color:rgba(192,57,43,.5);color:#e6a29a;background:rgba(192,57,43,.07)}
 .status.refunded{border-color:rgba(111,179,216,.4);color:var(--blue)}
 .starrow,.acts,.acts,.rowbtns{display:flex;gap:6px;flex-wrap:wrap}
