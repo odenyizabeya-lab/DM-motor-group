@@ -828,6 +828,49 @@ route('GET', '/api/videos', async ({ env, q }) => {
   });
 });
 
+/* ---------- promotional click tracking ---------- */
+const PROMO_KEY = 'promo_clicks';
+async function promoClicksRead(env) {
+  const rows = await L.rest.get(env, 'settings', { key: `eq.${PROMO_KEY}`, select: 'value' }).catch(() => []);
+  try { return rows && rows[0] ? JSON.parse(rows[0].value || '{}') : {}; } catch { return {}; }
+}
+async function promoClicksWrite(env, x) {
+  await L.rest.rpc(env, 'set_settings', { p: { [PROMO_KEY]: JSON.stringify(x).slice(0, 400000) } });
+}
+route('POST', '/api/promo-click', async ({ env, request, ip }) => {
+  if (!L.rateLimit(`promoclick:${ip || 'x'}`, 120, 3600e3)) return L.json({ ok: false });
+  let b = {}; try { b = await readJson(request); } catch { b = {}; }
+  const slug = String(b.slug || '').trim().slice(0, 120);
+  const title = String(b.title || '').trim().slice(0, 120);
+  const target = String(b.target || 'open').trim().slice(0, 30);
+  const session = String(b.sessionId || '').trim().slice(0, 60) || 'anon';
+  const data = await promoClicksRead(env);
+  data.total = (data.total || 0) + 1;
+  data.sessions = Array.isArray(data.sessions) ? data.sessions : [];
+  if (!data.sessions.includes(session)) { data.sessions.push(session); data.sessions = data.sessions.slice(-2000); }
+  data.vehicles = data.vehicles || {};
+  const key = slug || '(unknown)';
+  const v = data.vehicles[key] || { title: title || key, count: 0, targets: {}, sessions: [], lastAt: '' };
+  v.title = title || v.title;
+  v.count = (v.count || 0) + 1;
+  v.targets = v.targets || {};
+  v.targets[target] = (v.targets[target] || 0) + 1;
+  v.sessions = Array.isArray(v.sessions) ? v.sessions : [];
+  if (!v.sessions.includes(session)) { v.sessions.push(session); v.sessions = v.sessions.slice(-500); }
+  v.lastAt = new Date().toISOString();
+  data.vehicles[key] = v;
+  await promoClicksWrite(env, data);
+  return L.json({ ok: true });
+});
+route('GET', '/api/admin/promo-clicks', async ({ env, request }) => {
+  await L.staff(env, request);
+  const data = await promoClicksRead(env);
+  const perVehicle = Object.entries(data.vehicles || {}).map(([slug, v]) => ({
+    slug, title: v.title || slug, count: v.count || 0, uniqueSessions: (v.sessions || []).length, targets: v.targets || {}, lastAt: v.lastAt || '',
+  })).sort((a, b) => b.count - a.count);
+  return L.json({ total: data.total || 0, uniqueSessions: (data.sessions || []).length, perVehicle });
+});
+
 /* ------------------------------------------------------------ enquiries */
 route('POST', '/api/enquiries', async ({ env, request, ip, ctx }) => {
   /* Size is checked first: an oversized payload is rejected before it can

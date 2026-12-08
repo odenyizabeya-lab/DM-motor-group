@@ -889,6 +889,7 @@ const routes = [
   { re: /^\/$/, view: viewHome, titlev: () => 'DM Motor Group — United States Automobile Dealership' },
   { re: /^\/vehicles$/, view: viewShowroom, title: 'Vehicle Showroom — DM Motor Group' },
   { re: /^\/vehicles\/([a-z0-9-]+)\/?$/, view: viewVehicle, title: 'Vehicle Details — DM Motor Group' },
+  { re: /^\/promotion\/([a-z0-9-]+)\/?$/, view: viewPromotion, title: 'Featured Vehicle — DM Motor Group' },
   { re: /^\/checkout\/([a-z0-9-]+)\/?$/, view: viewCheckout, title: 'Secure Checkout — DM Motor Group' },
   { re: /^\/bank-transfer\/([a-z0-9A-Z-]+)\/?$/, view: viewBankTransfer, title: 'Bank Transfer Payment — DM Motor Group' },
   { re: /^\/sourcing-deposit\/([a-z0-9-]+)\/?$/, view: viewSourcingDeposit, title: 'Vehicle Sourcing Deposit — DM Motor Group' },
@@ -999,6 +1000,24 @@ async function loadPromoVehicles() {
   return all;
 }
 
+/* currently shown vehicle + click tracking */
+let __promoCurrent = null;
+
+function promoSessionId() {
+  try {
+    let id = sessionStorage.getItem('dm_promo_session');
+    if (!id) { id = 'ps-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10); sessionStorage.setItem('dm_promo_session', id); }
+    return id;
+  } catch { return 'ps-anon'; }
+}
+
+function trackPromoClick(v, target = 'open') {
+  if (!v) return;
+  try {
+    api('/api/promo-click', { method: 'POST', body: { slug: v.slug || '', title: `${v.brand || ''} ${v.model || ''}`.trim(), target, sessionId: promoSessionId() } }).catch(() => {});
+  } catch { /* tracking never blocks navigation */ }
+}
+
 function promoSlide(v) {
   const av = vehicleAvailability(v);
   const hasPrice = Number(v.price) > 0;
@@ -1008,15 +1027,19 @@ function promoSlide(v) {
   const title = `${v.brand} ${v.model}`.trim();
   const year = yearText(v);
   const photo = v.cover || v.coverFull || '';
-  const img = photo;
+  const video = v.mainVideo || '';
   return `<div class="dm-intro-slide">
-      ${img ? `<img class="dm-intro-photo" src="${esc(img)}" alt="${esc(title)}" loading="eager" onerror="this.hidden=true">` : `<div class="dm-intro-photo dm-intro-noimg">${esc(v.brand || 'Vehicle')}</div>`}
+      ${video
+        ? `<video class="dm-intro-photo" muted playsinline loop preload="metadata" disablepictureinpicture controlslist="nodownload noplaybackrate" src="${esc(video)}" aria-label="${esc(title)} video"></video>`
+        : photo
+          ? `<img class="dm-intro-photo" src="${esc(photo)}" alt="${esc(title)}" loading="eager" onerror="this.hidden=true">`
+          : `<div class="dm-intro-photo dm-intro-noimg">${esc(v.brand || 'Vehicle')}</div>`}
       <div class="dm-intro-info">
         <span class="dm-intro-name">${esc(title)}</span>
         ${year ? `<span class="dm-intro-year">${esc(year)}</span>` : ''}
         <span class="dm-intro-price">${esc(priceText)}</span>
         <span class="dm-intro-status ${av.tone || ''}">${esc(statusText)}</span>
-        <a class="btn btn-gold dm-intro-go" href="/vehicles/${esc(v.slug)}">VIEW DETAILS</a>
+        <a class="btn btn-gold dm-intro-go" href="/promotion/${esc(v.slug)}">Explore Vehicle</a>
       </div>
     </div>`;
 }
@@ -1025,6 +1048,7 @@ function renderPromoSlide(el, v) {
   const stage = el.querySelector('.dm-intro-stage');
   const prev = stage.querySelector('.dm-intro-slide');
   if (prev) {
+    const pv = prev.querySelector('video'); if (pv) { try { pv.pause(); } catch {} }
     prev.classList.remove('in');
     prev.classList.add('out');
     setTimeout(() => { if (prev.parentNode) prev.parentNode.removeChild(prev); }, 300);
@@ -1034,8 +1058,9 @@ function renderPromoSlide(el, v) {
   const slide = tmp.firstElementChild;
   stage.appendChild(slide);
   requestAnimationFrame(() => requestAnimationFrame(() => slide.classList.add('in')));
-  const link = slide.querySelector('a[href]');
-  if (link) link.onclick = (e) => { e.preventDefault(); const href = link.getAttribute('href'); dismissIntroPromo(); route(href); };
+  const vid = slide.querySelector('video');
+  if (vid) { vid.muted = true; vid.volume = 0; const p = vid.play(); if (p && p.catch) p.catch(() => {}); }
+  __promoCurrent = v;
 }
 
 async function promoRotateTick() {
@@ -1049,6 +1074,72 @@ async function promoRotateTick() {
   __promoIndex = (__promoIndex + 1) % __promoVehicles.length;
   const bar = el.querySelector('.dm-intro-progress > i');
   if (bar) { bar.style.transition = 'none'; bar.style.width = '0%'; void bar.offsetWidth; bar.style.transition = `width ${DM_PROMO_STEP_MS}ms linear`; bar.style.width = '100%'; }
+}
+
+/* ---------------- dedicated promotion details page ---------------- */
+async function viewPromotion(m) {
+  const slug = String(m[1] || '');
+  title('Featured Vehicle — DM Motor Group');
+  let v;
+  try { v = await api('/api/vehicles/' + encodeURIComponent(slug)); }
+  catch (e) {
+    app.innerHTML = `<div class="wrap" style="padding:60px 0"><div class="err-card"><h2>We could not open this vehicle</h2><p>${esc(e.message || 'Vehicle not found')}</p><a class="btn btn-gold" href="/vehicles">Back to showroom</a></div></div>`;
+    return;
+  }
+  const av = vehicleAvailability(v);
+  const hasPrice = Number(v.price) > 0;
+  const cur = v.currency || 'USD';
+  const priceText = hasPrice ? fmtMoney(Number(v.price), cur) : 'Price on request';
+  const year = yearText(v);
+  const titleText = `${v.brand} ${v.model}`.trim();
+  const verified = av.buyable;
+  const statusText = av.buyable ? 'AVAILABLE' : av.key === 'reserved' ? 'RESERVED' : av.key === 'sold' ? 'SOLD OUT' : av.label.toUpperCase();
+  const photos = (v.media || []).filter((x) => x.type === 'image').map((x) => x.thumbUrl || x.url).filter(Boolean);
+  const vids = (v.media || []).filter((x) => x.type === 'video').map((x) => x.url).filter(Boolean);
+  const videoUrl = v.mainVideo || vids[0] || '';
+
+  app.innerHTML = `
+  <div class="wrap-page promotion-page">
+    <a class="checkout-back" href="/vehicles">← Back to showroom</a>
+    <div class="promo-head">
+      <div><span class="crumb">DM MOTOR GROUP · FEATURED</span><h1>${esc(titleText)}${year ? ` <span style="color:var(--ink-faint)">${esc(year)}</span>` : ''}</h1></div>
+      <div class="promo-status ${av.tone || ''}"><i></i>${esc(statusText)}</div>
+    </div>
+    <div class="promo-grid">
+      <div>
+        <section class="checkout-card promo-video-card">
+          <div id="promoVideo" class="promo-video">${!videoUrl && (v.coverFull || v.cover || photos[0]) ? `<img src="${esc(v.coverFull || v.cover || photos[0])}" alt="${esc(titleText)}" style="width:100%;height:100%;object-fit:cover">` : ''}</div>
+        </section>
+        <section class="checkout-card" id="promoDetails">
+          <div id="detailsBody"><div class="note">Loading the complete vehicle file…</div></div>
+        </section>
+      </div>
+      <aside class="checkout-card promo-summary">
+        <h2 style="margin-top:0">${esc(titleText)}</h2>
+        ${year ? `<div class="co-line"><span>Manufacturing year</span><b>${esc(year)}</b></div>` : ''}
+        <div class="co-line"><span>Price</span><b>${esc(priceText)}</b></div>
+        <div class="co-line"><span>Availability</span><b>${esc(statusText)}</b></div>
+        <div class="co-line"><span>Body style</span><b>${esc(v.bodyType || 'Not verified')}</b></div>
+        <div class="co-line"><span>Fuel</span><b>${esc(v.fuel || 'Not verified')}</b></div>
+        <div class="co-line"><span>Transmission</span><b>${esc(v.transmission || 'Not verified')}</b></div>
+        <div style="display:flex;flex-direction:column;gap:10px;margin-top:18px">
+          <a class="btn btn-gold wide" id="btnExploreVehicle" href="/vehicles/${esc(v.slug)}">Explore Vehicle</a>
+          ${av.buyable
+            ? `<button type="button" class="btn btn-gold wide buy-now-btn" id="btnPromoBuyNow">Buy Now${hasPrice ? ` · ${fmtMoney(Number(v.price), cur)}` : ''}</button>`
+            : `<button type="button" class="btn btn-ghost wide" disabled title="${esc(av.key === 'reserved' ? 'This vehicle is reserved' : av.key === 'sold' ? 'This vehicle has been sold' : 'This vehicle has not been verified for purchase')}">Buy Now — ${esc(statusText === 'UNDER VERIFICATION' ? 'NOT VERIFIED' : statusText)}</button>`}
+        </div>
+        ${!verified ? `<p class="note" style="margin-top:14px;text-align:center">${esc(av.note || 'Purchasing is not available for this vehicle.')}</p>` : `<p class="muted" style="margin-top:14px;font-size:12.5px">The price shown is the confirmed selling price. Final delivery or registration costs are confirmed in writing before you commit.</p>`}
+      </aside>
+    </div>
+  </div>`;
+  /* video first */
+  const vidBox = $('#promoVideo');
+  if (videoUrl) { const p = videoPlayer(videoUrl, '', { autoPlay: true, muted: true }); vidBox.appendChild(p); }
+  renderVehicleDetails(v.slug, v);
+  const explore = $('#btnExploreVehicle');
+  if (explore) explore.onclick = (e) => { e.preventDefault(); trackPromoClick(v, 'explore'); route('/vehicles/' + encodeURIComponent(v.slug)); };
+  const buy = $('#btnPromoBuyNow');
+  if (buy) buy.onclick = () => { trackPromoClick(v, 'buy_now'); route(checkoutHref(v)); };
 }
 
 async function showIntroPromo() {
@@ -1071,7 +1162,20 @@ async function showIntroPromo() {
     <div class="dm-intro-stage" aria-live="polite"></div>
     <div class="dm-intro-progress"><i></i></div>`;
   document.body.appendChild(el);
-  document.getElementById('dmIntroClose').onclick = dismissIntroPromo;
+  /* small close button - never triggers navigation */
+  document.getElementById('dmIntroClose').onclick = (e) => { e.stopPropagation(); e.preventDefault(); dismissIntroPromo(); };
+  document.getElementById('dmIntroClose').addEventListener('click', (e) => e.stopPropagation());
+  /* the entire promotional banner, video and buttons open the dedicated
+     promotion details page for the currently shown vehicle */
+  el.addEventListener('click', (e) => {
+    if (e.target.closest('#dmIntroClose')) return;
+    const v = __promoCurrent;
+    if (!v || !v.slug) return;
+    e.preventDefault();
+    trackPromoClick(v, e.target.closest('a,button') ? 'button' : (e.target.closest('video') ? 'video' : 'open'));
+    dismissIntroPromo();
+    route('/promotion/' + encodeURIComponent(v.slug));
+  });
   requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in')));
   __promoIndex = 0;
   await promoRotateTick();
@@ -2080,7 +2184,21 @@ async function renderVehicleDetails(slug, v) {
   if (!box) return;
   const data = await loadDetails();
   const d = data.vehicles && data.vehicles[slug];
-  box.innerHTML = detailsBlock(d, v);
+  if (d) { box.innerHTML = detailsBlock(d, v); return; }
+  /* No generated specification file: still show every verified listing field
+   * honestly - never invent anything, leave unknown fields out. */
+  const rows = [
+    ['Manufacturer', v.brand], ['Model', v.model], ['Manufacturing year', yearText(v)],
+    ['Vehicle category', v.bodyType], ['Fuel type', v.fuel], ['Engine', v.engine],
+    ['Transmission', v.transmission], ['Drivetrain', v.drivetrain], ['Mileage', mileageText(v)],
+    ['Exterior colour', v.exteriorColor], ['Interior colour', v.interiorColor], ['Condition', v.condition],
+    ['Registration', v.registration], ['VIN', v.vin], ['Location', v.location], ['Selling price', Number(v.price) > 0 ? fmtMoney(Number(v.price), v.currency || 'USD') : 'Price on request'],
+  ].filter(([, x]) => realSpec(x));
+  const features = [...(v.features || []), ...(v.safetyFeatures || [])].filter(Boolean);
+  box.innerHTML = `<div class="d-sec dv-spec"><h3><span class="d-num">1</span> Complete vehicle specification</h3>
+    ${rows.length ? `<table class="d-table">${rows.map(([k, x]) => `<tr><td>${esc(k)}</td><td>${esc(realSpec(x))}</td></tr>`).join('')}</table>` : `<p class="d-muted">Specifications are being verified by our team. No unverified details are shown.</p>`}
+    ${features.length ? `<h4 style="margin-top:14px">Confirmed features</h4><ul class="feat-cols">${features.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
+    <p class="d-muted" style="margin-top:12px">Specifications not recorded are not shown. We never invent details.</p></div>`;
 }
 
 /* ---------------- vehicle reservation request (new: uses purchase system) ---------------- */

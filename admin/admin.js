@@ -381,9 +381,10 @@ async function doRenderRoute() {
 
 /* ================================================== DASHBOARD */
 async function dashboard() {
-  const [stats, enq, act, vehicles] = await Promise.all([
+  const [stats, enq, act, vehicles, promo] = await Promise.all([
     api('/api/admin/stats'), api('/api/admin/enquiries'), api('/api/admin/activity?limit=14'),
     api('/api/admin/vehicles').catch(() => []),
+    api('/api/admin/promo-clicks').catch(() => ({ total: 0, uniqueSessions: 0, perVehicle: [] })),
   ]);
   const noPrice = vehicles.filter((v) => Number(v.price || 0) <= 0);
   const noVideo = vehicles.filter((v) => !Number(v.videoCount || 0));
@@ -399,8 +400,15 @@ async function dashboard() {
     ${statCard('Sold', stats.sold, 'check')}
     ${statCard('New enquiries', stats.enquiriesNew, 'mail')}
     ${statCard('Customer accounts', stats.customers, 'users')}
+    ${statCard('Promotion opens', promo.total || 0, 'trend')}
     ${statCard('Photos', stats.photos, 'folder')}
     ${statCard('Videos', stats.videos, 'video')}
+  </div>
+  <div class="panel" style="margin-top:14px"><h3>${ico('trend')} Homepage promotion clicks</h3>
+    <p class="muted" style="margin-bottom:12px">How many customers open the rotating vehicle promotion. ${promo.uniqueSessions || 0} unique visiting session${(promo.uniqueSessions || 0) === 1 ? '' : 's'} in total. Nothing personal is collected.</p>
+    ${(promo.perVehicle || []).length ? `<div class="table-wrap"><table class="tbl"><thead><tr><th>Vehicle</th><th>Opens</th><th>Unique</th><th>Last</th></tr></thead><tbody>
+      ${(promo.perVehicle || []).slice(0, 15).map((x) => `<tr><td><b>${esc(x.title)}</b><br><span class="muted">${esc(x.slug)}</span></td><td>${x.count}</td><td>${x.uniqueSessions}</td><td class="muted">${esc(String(x.lastAt || '').slice(0, 16).replace('T', ' '))}</td></tr>`).join('')}
+    </tbody></table></div>` : '<div class="empty" style="padding:18px">No promotion clicks recorded yet.</div>'}
   </div>
   <div class="callout">${ico('alert')}<div><b>${stats.enquiriesNew ? `${stats.enquiriesNew} new enquiries awaiting attention` : 'Inbox is up to date'}</b>
     <p>${stats.enquiriesNew ? 'Reply to new buyer enquiries promptly — every message is also recorded in the activity log.' : 'There are no unanswered enquiries right now.'}</p>
