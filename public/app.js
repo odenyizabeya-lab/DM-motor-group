@@ -400,7 +400,7 @@ function vCard(v, opts = {}) {
       <div class="foot">
         <a class="btn btn-ghost sm" href="/vehicles/${esc(v.slug)}">View details</a>
         <button class="btn btn-gold sm buy-now-btn" data-act="buy" ${Number(v.price) > 0 && !['sold', 'reserved', 'draft'].includes(v.status) ? '' : 'disabled'}
-          title="${v.status === 'sold' ? 'This vehicle has been sold' : v.status === 'reserved' ? 'This vehicle is reserved' : Number(v.price) > 0 ? 'Open secure checkout' : 'Price not set — contact the dealership'}">${Number(v.price) <= 0 ? 'Price on request' : v.status === 'sold' ? 'Sold' : v.status === 'reserved' ? 'Reserved' : 'Buy now'}</button>
+          title="${v.status === 'sold' ? 'This vehicle has been sold' : v.status === 'reserved' ? 'This vehicle is reserved' : Number(v.price) > 0 ? 'Open secure checkout' : 'The selling price has not been confirmed yet'}">${v.status === 'sold' ? 'Sold' : v.status === 'reserved' ? 'Reserved' : 'Buy now'}</button>
       </div>
     </div>
   </article>`;
@@ -3558,7 +3558,7 @@ window.addEventListener('pageshow', () => {});
   getMeta().catch(() => {});
   api('/api/home').then((h) => { state.settings = (h && h.settings) || {}; applySettings(h); }).catch(() => {});
   await route(location.pathname + location.search, true);
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=97').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=98').catch(() => {});
 })();
 /* Android app installation (Chrome "Add to Home screen" flow) */
 window.__pwaPrompt = null;
