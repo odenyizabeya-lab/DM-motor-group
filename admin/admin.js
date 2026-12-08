@@ -946,9 +946,10 @@ async function paymentsPage(initialFilter = '') {
 /* ================================================== MANUAL BANK TRANSFER
    Dedicated admin view for manual bank transfer payments. Works with both
    backends: the production orders API and the local SQLite API. Shows every
-   bank transfer with customer details, amount, uploaded receipt and
-   approve/reject controls. An order is marked Paid only after a staff member
-   has verified the funds in the company bank account. */
+   bank transfer with customer details, amounts, uploaded receipt and a
+   review panel to approve, reject or annotate the payment. An order is marked
+   Paid only after a staff member has verified the funds in the company bank
+   account. */
 async function paymentsManualPage() {
   const data = await api('/api/admin/payments');
   const norm = (p) => {
@@ -966,16 +967,23 @@ async function paymentsManualPage() {
       vehicleLabel: typeof p.vehicle === 'string' ? p.vehicle : [v.brand, v.model, v.year].filter(Boolean).join(' '),
       hasReceipt: !!(p.receiptUrl || p.hasReceipt || p.receiptPath),
       receiptUrl: p.receiptUrl || '',
+      receiptName: p.receiptName || '',
+      customerReference: p.customerReference || p.customer_reference || '',
+      amountTransferred: Number(p.amountTransferred || p.amount_transferred || 0),
+      paymentDate: p.paymentDate || p.payment_date || '',
+      paymentNotes: p.paymentNotes || p.payment_notes || '',
+      internalNote: p.internalNote || p.internal_note || '',
+      audit: Array.isArray(p.audit) ? p.audit : [],
       method: p.method || p.payment_method || '',
       date: p.createdAt || p.created_at || '',
-      /* production rows carry a customer object and a DMG reference */
       isProduction: !!(c.name || p.reference),
     };
   };
   const all = (data.payments || []).map(norm).filter((p) => !p.method || /bank|manual/i.test(String(p.method)));
   const BUCKETS = {
-    awaiting: ['awaiting_verification', 'payment_submitted', 'under_verification'],
+    awaiting: ['awaiting_verification', 'payment_submitted'],
     pending: ['pending', 'awaiting_payment'],
+    reviewing: ['under_verification'],
     paid: ['verified', 'confirmed'],
     rejected: ['rejected', 'failed'],
     refunded: ['refunded'],
@@ -991,9 +999,10 @@ async function paymentsManualPage() {
     </div>`)}
   <div class="toolbar segmented" id="mbFilters">
     <button class="on" data-st="all">All <span class="muted">${all.length}</span></button>
-    <button data-st="awaiting">Awaiting verification <span class="muted">${all.filter((p) => bucketOf(p.status) === 'awaiting').length}</span></button>
-    <button data-st="pending">Pending <span class="muted">${all.filter((p) => bucketOf(p.status) === 'pending').length}</span></button>
-    <button data-st="paid">Verified / Paid <span class="muted">${all.filter((p) => bucketOf(p.status) === 'paid').length}</span></button>
+    <button data-st="awaiting">Payment submitted <span class="muted">${all.filter((p) => bucketOf(p.status) === 'awaiting').length}</span></button>
+    <button data-st="reviewing">Under verification <span class="muted">${all.filter((p) => bucketOf(p.status) === 'reviewing').length}</span></button>
+    <button data-st="pending">Awaiting payment <span class="muted">${all.filter((p) => bucketOf(p.status) === 'pending').length}</span></button>
+    <button data-st="paid">Paid <span class="muted">${all.filter((p) => bucketOf(p.status) === 'paid').length}</span></button>
     <button data-st="rejected">Rejected <span class="muted">${all.filter((p) => bucketOf(p.status) === 'rejected').length}</span></button>
   </div>
   <div class="panel"><div class="table-wrap"><table class="tbl" id="mbTbl"></table></div></div>`;
@@ -1007,57 +1016,90 @@ async function paymentsManualPage() {
     $('#mbTbl').innerHTML = `<thead><tr><th>Order reference</th><th>Customer</th><th>Vehicle</th><th>Amount</th><th>Receipt</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead><tbody>
       ${rows.map((p) => {
       const bucket = bucketOf(p.status);
-      const statusClass = bucket === 'paid' ? 'published' : bucket === 'rejected' ? 'sold' : bucket === 'awaiting' ? 'reserved' : 'draft';
-      const canVerify = bucket === 'awaiting' || bucket === 'pending';
+      const statusClass = bucket === 'paid' ? 'published' : bucket === 'rejected' ? 'sold' : (bucket === 'awaiting' || bucket === 'reviewing') ? 'reserved' : 'draft';
       return `<tr>
         <td><code>${esc(p.reference)}</code></td>
-        <td><b>${esc(p.customerName)}</b><br><span class="muted">${esc(p.customerEmail)}${p.customerPhone ? '<br>' + esc(p.customerPhone) : ''}</span></td>
+        <td><b>${esc(p.customerName)}</b><br><span class="muted">${esc(p.customerEmail)}</span></td>
         <td>${esc(p.vehicleLabel || '—')}</td>
         <td><b>${esc(p.currency || '')} ${Number(p.amount || 0).toLocaleString()}</b></td>
-        <td>${p.hasReceipt
-          ? `<button class="btn btn-ghost sm" data-a="receipt" data-id="${p.id}" data-url="${esc(p.receiptUrl)}">View receipt</button>`
-          : '<span class="muted">none uploaded</span>'}</td>
+        <td>${p.hasReceipt ? `<span class="status published">uploaded</span>` : '<span class="muted">none</span>'}</td>
         <td class="muted">${esc(String(p.date).slice(0, 16).replace('T', ' '))}</td>
         <td><span class="status ${statusClass}">${esc(p.statusLabel)}</span></td>
-        <td><div class="starrow">
-          ${canVerify ? `<button class="btn btn-ghost sm" data-a="verify" data-id="${p.id}" data-prod="${p.isProduction ? 1 : 0}">Verify</button>` : ''}
-          ${bucket !== 'rejected' && bucket !== 'refunded' ? `<button class="btn btn-ghost sm" data-a="reject" data-id="${p.id}" data-prod="${p.isProduction ? 1 : 0}">Reject</button>` : ''}
-        </div></td>
+        <td><button class="btn btn-ghost sm" data-review="${esc(p.id)}">${ico('eye')} Review</button></td>
       </tr>`;
     }).join('') || '<tr><td colspan="8" data-label="" style="justify-content:center;color:var(--faint);text-align:center">No manual bank transfer payments in this view yet.</td></tr>'}</tbody>`;
+    $$('#mbTbl [data-review]').forEach((b) => b.onclick = () => reviewPayment(all.find((x) => String(x.id) === String(b.dataset.review))));
   };
   draw();
 
-  $('#mbTbl').onclick = async (e) => {
-    const b = e.target.closest('button[data-a]'); if (!b) return;
-    const id = b.dataset.id;
-    try {
-      if (b.dataset.a === 'receipt') {
-        if (b.dataset.url) { window.open(b.dataset.url, '_blank', 'noopener'); return; }
-        const r = await api(`/api/admin/payments/${id}/receipt`);
+  function reviewPayment(p) {
+    if (!p) return;
+    const prod = p.isProduction;
+    const bucket = bucketOf(p.status);
+    const canApprove = bucket === 'awaiting' || bucket === 'reviewing' || bucket === 'pending';
+    modal(`<h2>Review bank transfer</h2>
+      <div class="info-rows" style="margin-bottom:14px">
+        <div><span>Order reference</span><b><code>${esc(p.reference)}</code></b></div>
+        <div><span>Customer</span><b>${esc(p.customerName)}${p.customerPhone ? ' · ' + esc(p.customerPhone) : ''}</b></div>
+        <div><span>Customer email</span><b>${esc(p.customerEmail || '—')}</b></div>
+        <div><span>Vehicle</span><b>${esc(p.vehicleLabel || '—')}</b></div>
+        <div><span>Amount due</span><b>${esc(p.currency || '')} ${Number(p.amount || 0).toLocaleString()}</b></div>
+        <div><span>Amount transferred</span><b>${p.amountTransferred ? esc(p.currency || '') + ' ' + Number(p.amountTransferred).toLocaleString() : '<span class="muted">not provided</span>'}</b></div>
+        <div><span>Bank payment reference</span><b>${esc(p.customerReference || '—')}</b></div>
+        <div><span>Date of payment</span><b>${esc(p.paymentDate || '—')}</b></div>
+        <div><span>Receipt file</span><b>${p.hasReceipt ? esc(p.receiptName || 'uploaded') : '<span class="muted">none uploaded</span>'}</b></div>
+        <div><span>Status</span><b>${esc(p.statusLabel)}</b></div>
+        ${p.audit.length ? `<div><span>Last decision</span><b>${esc(p.audit[p.audit.length - 1].to + ' by ' + p.audit[p.audit.length - 1].by)}</b></div>` : ''}
+      </div>
+      ${p.paymentNotes ? `<div class="note" style="margin-bottom:12px"><b>Customer notes:</b> ${esc(p.paymentNotes)}</div>` : ''}
+      ${p.hasReceipt ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+        <button class="btn btn-ghost sm" id="mbViewReceipt">${ico('eye')} Open receipt (image / PDF)</button>
+      </div>` : '<div class="note" style="margin-bottom:12px">The customer has not uploaded a receipt for this transfer yet.</div>'}
+      <div class="fgrid" style="grid-template-columns:1fr">
+        <div class="full"><label>Internal verification note (staff only)</label>
+          <textarea id="mbInternal" rows="2" placeholder="e.g. Matched against bank statement line 3 on 8 Dec">${esc(p.internalNote)}</textarea></div>
+        <div class="full"><label>Note for the customer (shown on rejection)</label>
+          <input id="mbReview" type="text" value="${esc(p.reviewNote || '')}" placeholder="Reason, reference number, amount received…"></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">
+        ${canApprove ? `<button class="btn btn-gold" id="mbApprove">${ico('check')} Approve payment (funds verified)</button>` : ''}
+        ${bucket !== 'rejected' && bucket !== 'refunded' ? `<button class="btn btn-danger" id="mbReject">${ico('x')} Reject</button>` : ''}
+        ${bucket === 'awaiting' ? `<button class="btn btn-ghost" id="mbReviewing">${ico('clock')} Mark under verification</button>` : ''}
+      </div>
+      <p class="muted" style="margin-top:12px">Approving records your name and the time, issues the receipt and marks the order Paid. A receipt alone never marks a payment Paid.</p>`);
+
+    if (p.hasReceipt) $('#mbViewReceipt').onclick = async () => {
+      try {
+        if (p.receiptUrl) { window.open(p.receiptUrl, '_blank', 'noopener'); return; }
+        const r = await api(`/api/admin/payments/${p.id}/receipt`);
         window.open(r.url, '_blank', 'noopener');
-        return;
-      }
-      const prod = b.dataset.prod === '1';
-      let note = '';
-      if (b.dataset.a === 'verify') {
-        note = prompt('Confirm this bank transfer? Enter the amount you received in the company bank account:', '');
-        if (note === null) return;
-        if (!note.trim()) { toast('Confirmation needs the amount you actually received.', true); return; }
-        note = 'Bank verified: received ' + note.trim();
-      } else if (b.dataset.a === 'reject') {
-        note = prompt('Why is this payment rejected? The customer sees this note:', '');
-        if (note === null) return;
-      }
-      if (prod) {
-        await api(`/api/admin/payments/${id}`, { method: 'PUT', body: { status: b.dataset.a === 'verify' ? 'confirmed' : 'rejected', reviewNote: note || '' } });
-      } else {
-        await api(`/api/admin/purchase-payments/${id}/verify`, { method: 'PUT', body: { status: b.dataset.a === 'verify' ? 'verified' : 'rejected', rejectionReason: note || '', reviewNote: note || '' } });
-      }
-      toast('Payment updated.');
-      paymentsManualPage();
-    } catch (err) { toast(err.message, true); }
-  };
+      } catch (err) { toast(err.message, true); }
+    };
+
+    const save = async (status, kind) => {
+      const reviewNote = $('#mbReview').value.trim();
+      const internalNote = $('#mbInternal').value.trim();
+      try {
+        if (prod) {
+          await api(`/api/admin/payments/${p.id}`, { method: 'PUT', body: { status, reviewNote, internalNote } });
+        } else {
+          await api(`/api/admin/purchase-payments/${p.id}/verify`, { method: 'PUT', body: { status, reviewNote, internalNote, rejectionReason: status === 'rejected' ? reviewNote : '' } });
+        }
+        toast(kind);
+        closeModal();
+        paymentsManualPage();
+      } catch (err) { toast(err.message, true); }
+    };
+    if ($('#mbApprove')) $('#mbApprove').onclick = () => {
+      if (!confirm('Approve this payment?\n\nOnly approve after you have confirmed the funds in the company bank account.')) return;
+      save(prod ? 'confirmed' : 'verified', 'Payment approved.');
+    };
+    if ($('#mbReject')) $('#mbReject').onclick = () => {
+      if (!$('#mbReview').value.trim()) { toast('Add a short reason for the customer before rejecting.', true); return; }
+      save('rejected', 'Payment rejected.');
+    };
+    if ($('#mbReviewing')) $('#mbReviewing').onclick = () => save('under_verification', 'Payment marked under verification.');
+  }
 }
 
 /* ================================================== VEHICLE SALES & PAYMENTS

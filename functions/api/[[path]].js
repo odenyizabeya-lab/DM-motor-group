@@ -2486,11 +2486,11 @@ route('GET', '/api/payment-methods/bank-accounts', async ({ env, q }) => {
    ======================================================================== */
 const PAY_STATUSES = ['awaiting_payment', 'payment_submitted', 'under_verification', 'confirmed', 'rejected', 'refunded'];
 const PAY_LABEL = {
-  awaiting_payment: 'Pending',
-  payment_submitted: 'Awaiting Bank Transfer Verification',
-  under_verification: 'Awaiting Bank Transfer Verification',
+  awaiting_payment: 'Awaiting Payment',
+  payment_submitted: 'Payment Submitted',
+  under_verification: 'Under Verification',
   confirmed: 'Paid',
-  rejected: 'Failed',
+  rejected: 'Rejected',
   refunded: 'Refunded',
 };
 /* The orders table only allows a fixed set of values, so the payment status is
@@ -2694,13 +2694,20 @@ route('POST', '/api/payments/:id/receipt', async ({ env, request, g, url, ctx })
   if (pay.status === 'confirmed') throw L.err(409, 'This payment has already been confirmed by our accounts team.');
   if (pay.status === 'rejected') throw L.err(409, 'This payment was rejected. Please contact the dealership for help.');
   const fileName = String(url.searchParams.get('fileName') || 'receipt.jpg').slice(0, 120);
-  /* the customer's own bank reference (what they typed on the payment page) */
+  /* details the customer entered with the receipt */
   const customerReference = String(url.searchParams.get('customerReference') || '').trim().slice(0, 120);
+  const amountTransferred = Number(url.searchParams.get('amountTransferred') || 0) || 0;
+  const paymentDate = String(url.searchParams.get('paymentDate') || '').trim().slice(0, 30);
+  const paymentNotes = String(url.searchParams.get('paymentNotes') || '').trim().slice(0, 1000);
+  if (!customerReference) throw L.err(400, 'Please enter the payment reference.');
+  if (!(amountTransferred > 0)) throw L.err(400, 'Please enter the amount you transferred.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(paymentDate)) throw L.err(400, 'Please enter the date of your payment.');
   const ext = (fileName.toLowerCase().match(/\.([a-z0-9]+)$/i) || [])[1] || 'jpg';
   const allowed = ['jpg', 'jpeg', 'png', 'webp', 'pdf'];
-  if (!allowed.includes(ext)) throw L.err(400, 'Upload a JPG, PNG, WEBP or PDF receipt.');
+  if (!allowed.includes(ext)) throw L.err(400, 'Upload a JPG, JPEG, PNG or PDF receipt.');
   const declared = +(request.headers.get('content-length') || 0);
   if (declared > 8 * 1024 * 1024) throw L.err(413, 'The receipt file must be 8 MB or smaller.');
+  if (declared <= 0) throw L.err(400, 'Please choose your receipt file.');
 
   await L.storageEnsureBucket(env, 'payment-receipts', false, 8);
   const objectPath = `${pay.reference.replace(/[^A-Z0-9-]/gi, '')}-${Date.now().toString(36)}.${ext}`;
@@ -2713,6 +2720,9 @@ route('POST', '/api/payments/:id/receipt', async ({ env, request, g, url, ctx })
     receiptUrl: '',
     receiptName: fileName.slice(0, 120),
     customerReference,
+    amountTransferred,
+    paymentDate,
+    paymentNotes,
     submittedAt: new Date().toISOString(),
     status: 'payment_submitted',
   };
@@ -2992,9 +3002,13 @@ route('GET', '/api/admin/payments', async ({ env, request, q }) => {
       accountName: p.payment.accountName || '', accountCurrency: p.payment.bankCurrency || '',
       receiptName: p.payment.receiptName || '', hasReceipt: !!p.payment.receiptPath,
       receiptPath: p.payment.receiptPath || '',
+      customerReference: p.payment.customerReference || '',
+      amountTransferred: Number(p.payment.amountTransferred || 0),
+      paymentDate: p.payment.paymentDate || '',
+      paymentNotes: p.payment.paymentNotes || '',
       method: p.payment.method || 'manual_bank_transfer',
       reviewedAt: p.payment.reviewedAt || '', reviewedBy: p.payment.reviewedBy || '',
-      reviewNote: p.payment.reviewNote || '',
+      reviewNote: p.payment.reviewNote || '', internalNote: p.payment.internalNote || '',
       vehicle: { id: v.id || r.vehicle_id, brand: v.brand || '', model: v.model || '', year: v.year || '', slug: v.slug || '' },
     };
   }).filter((p) => p.reference);   /* manual bank transfer + online Flutterwave payments */
@@ -3019,8 +3033,13 @@ route('PUT', '/api/admin/payments/:id', async ({ env, request, g, ctx }) => {
     status: b.status,
     reviewedAt: b.status === 'awaiting_payment' ? '' : new Date().toISOString(),
     reviewedBy: b.status === 'awaiting_payment' ? '' : u.email,
-    reviewNote: String(b.reviewNote || '').slice(0, 1000),
+    reviewNote: b.reviewNote !== undefined ? String(b.reviewNote || '').slice(0, 1000) : (pay.reviewNote || ''),
+    internalNote: b.internalNote !== undefined ? String(b.internalNote || '').slice(0, 2000) : (pay.internalNote || ''),
   };
+  /* every approval and rejection is kept on the record */
+  const auditTrail = Array.isArray(pay.audit) ? pay.audit : [];
+  if (b.status !== pay.status) auditTrail.push({ at: new Date().toISOString(), by: u.email, from: pay.status || '', to: b.status, note: String(b.reviewNote || '').slice(0, 500) });
+  next.audit = auditTrail.slice(-50);
   await L.rest.update(env, 'orders', { id: row.id }, {
     status: ORDER_STATUS_FOR_PAYMENT[b.status] || 'new',
     notes: JSON.stringify({ payment: next }),

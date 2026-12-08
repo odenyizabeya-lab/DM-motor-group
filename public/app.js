@@ -2345,22 +2345,35 @@ async function viewCheckout(m) {
   }
 }
 
-/* Client-side mirror of the server PAYMENT_STATUS_LABELS so the
-   bank-transfer page can show honest status names without a round trip. */
-const PAYMENT_STATUS_LABELS_CLIENT = {
+/* Exact customer-facing payment statuses:
+   Awaiting Payment → Payment Submitted → Under Verification → Paid / Rejected */
+const CUSTOMER_STATUS = {
   awaiting_payment: 'Awaiting Payment',
-  pending: 'Pending',
-  payment_submitted: 'Awaiting Bank Transfer Verification',
+  pending: 'Awaiting Payment',
+  payment_submitted: 'Payment Submitted',
+  awaiting_verification: 'Payment Submitted',
   under_verification: 'Under Verification',
-  awaiting_verification: 'Awaiting Bank Transfer Verification',
   confirmed: 'Paid',
   verified: 'Paid',
   rejected: 'Rejected',
-  failed: 'Failed',
+  failed: 'Rejected',
   refunded: 'Refunded',
 };
+const customerStatus = (s) => CUSTOMER_STATUS[s] || 'Awaiting Payment';
+const statusTone = (s) => ['confirmed', 'verified'].includes(s) ? 'ok'
+  : ['rejected', 'failed'].includes(s) ? 'bad'
+  : ['payment_submitted', 'under_verification', 'awaiting_verification'].includes(s) ? 'wait' : '';
 /* statuses where the customer has already told us about the transfer */
 const PAY_SUBMITTED_STATUSES = ['payment_submitted', 'under_verification', 'awaiting_verification', 'confirmed', 'verified', 'rejected', 'refunded'];
+function statusBoxInner(status) {
+  const tone = statusTone(status);
+  const note = tone === 'ok' ? 'Your payment has been verified. Thank you — your order is now confirmed.'
+    : tone === 'bad' ? 'This payment was not accepted. Please contact the dealership with your order reference.'
+    : tone === 'wait' ? 'Our accounts team is verifying the funds in our bank account. We never confirm payments automatically.'
+    : 'Transfer the exact amount and quote your order reference, then confirm your payment below.';
+  return `<div class="bt-status-value bt-tone-${tone}">${esc(customerStatus(status))}</div>
+    <p class="bt-status-note${tone === 'ok' ? ' bt-status-ok' : tone === 'bad' ? ' bt-status-bad' : ''}">${note}</p>`;
+}
 const PAYMENT_STATUS_LABEL_CLIENT = (s) => PAYMENT_STATUS_LABELS_CLIENT[s] || (s || '').replace(/_/g, ' ');
 
 /* ============================================================
@@ -2395,8 +2408,6 @@ async function viewBankTransfer(m, sp) {
   const amount = Number(pm.amount || 0);
   const currency = String(pm.currency || 'USD');
   const status = String(pm.status || 'pending');
-  const statusLabel = PAYMENT_STATUS_LABEL_CLIENT(status) || status.replace(/_/g, ' ');
-  const paidStatuses = ['confirmed', 'verified'];
 
   const bank = {
     bankName: 'Bank of America, N.A.',
@@ -2409,9 +2420,6 @@ async function viewBankTransfer(m, sp) {
   };
 
   const alreadySubmitted = PAY_SUBMITTED_STATUSES.includes(status);
-  const isPaid = paidStatuses.includes(status);
-  const isRejected = status === 'rejected' || status === 'failed';
-  const isAwaitingVerify = status === 'awaiting_verification' || status === 'payment_submitted' || status === 'under_verification';
 
   app.innerHTML = `
   <div class="wrap-page bank-transfer-page">
@@ -2498,35 +2506,53 @@ async function viewBankTransfer(m, sp) {
             <button class="bt-copy bt-copy-wide" data-copy="${esc(reference)}" title="Copy order reference">Copy reference</button>
           </div>
 
-          <div class="bt-status-box">
-            <div class="bt-status-label">Payment status</div>
-            <div class="bt-status-value ${isPaid ? 'bt-status-verified' : isRejected ? 'bt-status-rejected' : 'bt-status-awaiting_verification'}">${esc(statusLabel)}</div>
-            ${isAwaitingVerify ? `<p class="bt-status-note">Our accounts team will verify the funds in our bank account and confirm your order by hand. We never confirm payments automatically.</p>` : ''}
-            ${isPaid ? `<p class="bt-status-note bt-status-ok">Your payment has been verified. Thank you — your order is now confirmed.</p>` : ''}
-            ${isRejected ? `<p class="bt-status-note bt-status-bad">This payment was not accepted. Please contact the dealership with your order reference.</p>` : ''}
+          <div class="bt-status-box" id="btStatusBox" data-status="${esc(status)}">
+            <div class="bt-status-label">Payment status <span class="bt-status-live" title="Updates automatically">● live</span></div>
+            ${statusBoxInner(status)}
           </div>
 
-          ${!alreadySubmitted ? `
-          <div class="bt-action-card">
-            <h3>I Have Made Payment</h3>
-            <p class="bt-action-sub">Tell us you have sent the transfer so our accounts team can verify it.</p>
-            <form id="btConfirmForm">
+          <div class="bt-action-card" id="btConfirmSection" ${alreadySubmitted ? 'hidden' : ''}>
+            <h3>Confirm Your Payment</h3>
+            <p class="bt-action-sub">After completing your bank transfer, please upload your payment receipt so our team can verify your transaction.</p>
+            <form id="btConfirmForm" novalidate>
               <div class="bt-field bt-full">
-                <label>Payment reference <span class="bt-req">*</span></label>
-                <input name="paymentReference" type="text" placeholder="e.g. CHK123456789 or ACH transfer reference" required autocomplete="off">
-                <span class="bt-hint">Enter the reference shown on your bank transfer confirmation or receipt.</span>
+                <label>Upload Payment Receipt <span class="bt-req">*</span></label>
+                <input id="btReceiptInput" name="receipt" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" hidden>
+                <div class="bt-file-row">
+                  <button type="button" class="btn btn-ghost sm" id="btChooseFile">Choose File</button>
+                  <span class="bt-file-name" id="btFileName">No file chosen</span>
+                  <button type="button" class="bt-file-remove" id="btRemoveFile" hidden>Remove</button>
+                </div>
+                <div class="bt-file-preview" id="btFilePreview" hidden></div>
+                <span class="bt-hint">JPG, JPEG, PNG or PDF · maximum 8 MB</span>
               </div>
               <div class="bt-field bt-full">
-                <label>Upload payment evidence <span class="bt-req">*</span></label>
-                <input name="receipt" type="file" accept="image/*,application/pdf" required>
-                <span class="bt-hint">JPG, PNG, WEBP or PDF (max 8 MB). A photograph of your bank transfer receipt or confirmation.</span>
+                <label>Payment Reference <span class="bt-req">*</span></label>
+                <input name="paymentReference" id="btPayRef" type="text" placeholder="e.g. CHK123456789" autocomplete="off" required>
+                <span class="bt-hint">The reference shown on your bank transfer confirmation.</span>
               </div>
-              <button class="btn btn-gold wide" id="btSubmitConfirm" type="submit">Submit payment confirmation</button>
+              <div class="bt-field bt-full">
+                <label>Amount Transferred <span class="bt-req">*</span></label>
+                <input name="amountTransferred" id="btAmountInput" type="number" min="0.01" step="0.01" inputmode="decimal" value="${amount > 0 ? amount : ''}" placeholder="e.g. ${amount || '25000'}" required>
+              </div>
+              <div class="bt-field bt-full">
+                <label>Date of Payment <span class="bt-req">*</span></label>
+                <input name="paymentDate" id="btDateInput" type="date" required>
+              </div>
+              <div class="bt-field bt-full">
+                <label>Payment Notes (optional)</label>
+                <textarea name="paymentNotes" id="btNotesInput" rows="2" placeholder="Anything our accounts team should know about your transfer"></textarea>
+              </div>
+              <div class="bt-progress" id="btProgress" hidden>
+                <div class="bt-progress-bar"><span id="btProgressFill"></span></div>
+                <span class="bt-progress-label" id="btProgressLabel">Uploading…</span>
+              </div>
+              <div class="bt-form-error" id="btFormError" hidden></div>
+              <button class="btn btn-gold wide" id="btSubmitConfirm" type="submit" style="margin-top:14px">Submit Payment for Verification</button>
             </form>
             <div id="btConfirmResult" style="margin-top:12px"></div>
-            <p class="bt-action-note">Once submitted, your order moves to <b>Awaiting Payment Verification</b>. Our accounts team checks the funds in our bank account and will confirm your order by email, usually within one working day.</p>
+            <p class="bt-action-note">Your payment is <b>never marked as Paid automatically</b>. Our accounts team verifies the funds in our bank account before your order is confirmed.</p>
           </div>
-          ` : ''}
         </div>
       </div>
 
@@ -2614,8 +2640,27 @@ async function viewBankTransfer(m, sp) {
     .bt-status-note.bt-status-ok { color: var(--green); }
     .bt-status-note.bt-status-bad { color: var(--red); }
 
-    /* Action card (I Have Made Payment) */
+    /* Action card (Confirm Your Payment) */
     .bt-action-card { margin-top: 20px; border: 1px solid var(--line); border-radius: var(--r-sm); padding: 20px; background: var(--panel2); }
+    .bt-action-card[hidden] { display: none !important; }
+    .bt-status-live { font-size: 9px; color: var(--green); letter-spacing: .5px; margin-left: 6px; text-transform: none; }
+    .bt-tone-ok { color: var(--green); } .bt-tone-bad { color: var(--red); } .bt-tone-wait { color: var(--gold2); } .bt-tone- { color: var(--gold2); }
+    .bt-file-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .bt-file-name { font-size: 12.5px; color: var(--ink-dim); word-break: break-all; flex: 1; min-width: 140px; }
+    .bt-file-remove { font-size: 11px; color: #e6a29a; border: 1px solid rgba(192,57,43,.45); border-radius: 99px; padding: 5px 12px; background: rgba(192,57,43,.08); }
+    .bt-file-remove:hover { border-color: var(--red); }
+    .bt-file-preview { margin-top: 10px; border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden; background: var(--bg2); }
+    .bt-preview-img { display: block; width: 100%; max-height: 220px; object-fit: contain; background: #000; }
+    .bt-pdf-chip { display: flex; align-items: center; gap: 10px; padding: 12px 14px; font-size: 12.5px; color: var(--ink-dim); }
+    .bt-pdf-ico { background: rgba(192,57,43,.14); color: #e6a29a; border: 1px solid rgba(192,57,43,.4); border-radius: 6px; font-size: 10px; font-weight: 700; padding: 4px 8px; letter-spacing: 1px; }
+    .bt-progress { margin-top: 12px; }
+    .bt-progress-bar { height: 8px; background: var(--line); border-radius: 99px; overflow: hidden; }
+    .bt-progress-bar span { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, var(--gold3), var(--gold2)); border-radius: 99px; transition: width .25s ease; }
+    .bt-progress-label { display: block; margin-top: 6px; font-size: 11.5px; color: var(--ink-dim); }
+    .bt-form-error { margin-top: 12px; padding: 10px 12px; border: 1px solid rgba(192,57,43,.45); border-radius: var(--r-sm); background: rgba(192,57,43,.08); color: #e6a29a; font-size: 12.5px; line-height: 1.5; }
+    .bt-action-card input[type=text], .bt-action-card input[type=number], .bt-action-card input[type=date], .bt-action-card textarea { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-sm); color: var(--ink); padding: 11px 12px; font-size: 15px; width: 100%; }
+    .bt-action-card input:focus, .bt-action-card textarea:focus { border-color: var(--gold); outline: none; }
+    .bt-action-card label { display: block; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--ink-faint); margin: 12px 0 5px; font-weight: 600; }
     .bt-action-card h3 { font-size: 17px; margin: 0 0 6px 0; color: var(--ink); font-family: var(--sans); font-weight: 600; }
     .bt-action-sub { font-size: 13px; color: var(--ink-dim); margin-bottom: 16px; line-height: 1.6; }
     .bt-action-note { font-size: 12px; color: var(--ink-faint); margin-top: 14px; line-height: 1.6; }
@@ -2648,53 +2693,144 @@ async function viewBankTransfer(m, sp) {
     };
   });
 
-  /* Submit payment confirmation form */
+  /* ---------------- Confirm Your Payment: receipt picker, preview, upload ---------------- */
   const form = $('#btConfirmForm');
   const result = $('#btConfirmResult');
   const submitBtn = $('#btSubmitConfirm');
-  if (form) {
-    form.onsubmit = async (e) => {
-      e.preventDefault();
-      const fd = Object.fromEntries(new FormData(form));
-      const paymentReference = String(fd.paymentReference || '').trim();
-      const fileInput = form.querySelector('input[name="receipt"]');
-      const file = fileInput && fileInput.files[0];
-      if (!paymentReference) { toast('Please enter the payment reference.', true); return; }
-      if (!file) { toast('Please upload your payment receipt.', true); return; }
+  const fileInput = $('#btReceiptInput');
+  const fileNameEl = $('#btFileName');
+  const filePreview = $('#btFilePreview');
+  const removeBtn = $('#btRemoveFile');
+  const progress = $('#btProgress');
+  const progressFill = $('#btProgressFill');
+  const progressLabel = $('#btProgressLabel');
+  const formError = $('#btFormError');
+  const ACCEPTED = ['image/jpeg', 'image/png', 'application/pdf'];
+  const ACCEPTED_EXT = /\.(jpe?g|png|pdf)$/i;
+  const MAX_BYTES = 8 * 1024 * 1024;
+  let previewUrl = '';
 
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'Submitting…';
-      result.innerHTML = '';
+  const showError = (msg) => { formError.hidden = !msg; formError.textContent = msg || ''; };
+  const clearFile = () => {
+    if (fileInput) fileInput.value = '';
+    if (fileNameEl) fileNameEl.textContent = 'No file chosen';
+    if (filePreview) { filePreview.hidden = true; filePreview.innerHTML = ''; }
+    if (removeBtn) removeBtn.hidden = true;
+    if (previewUrl) { try { URL.revokeObjectURL(previewUrl); } catch {} previewUrl = ''; }
+  };
+  const showFile = (file) => {
+    if (!file) { clearFile(); return; }
+    if (fileNameEl) fileNameEl.textContent = file.name;
+    if (removeBtn) removeBtn.hidden = false;
+    if (!filePreview) return;
+    filePreview.hidden = false;
+    if (previewUrl) { try { URL.revokeObjectURL(previewUrl); } catch {} previewUrl = ''; }
+    if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
+      filePreview.innerHTML = `<div class="bt-pdf-chip"><span class="bt-pdf-ico">PDF</span><span>${esc(file.name)}</span></div>`;
+    } else {
+      previewUrl = URL.createObjectURL(file);
+      filePreview.innerHTML = `<img src="${previewUrl}" alt="Receipt preview" class="bt-preview-img">`;
+    }
+  };
 
-      try {
-        const maxMB = 8;
-        if (file.size > maxMB * 1024 * 1024) throw new Error(`File is too large. Maximum ${maxMB} MB.`);
-        if (!pm.id) throw new Error('This payment could not be identified. Please contact the dealership with your order reference.');
+  if ($('#btChooseFile')) $('#btChooseFile').onclick = () => fileInput && fileInput.click();
+  if (fileInput) fileInput.onchange = () => {
+    showError('');
+    const file = fileInput.files && fileInput.files[0];
+    if (!file) { clearFile(); return; }
+    if (!(ACCEPTED.includes(file.type) || ACCEPTED_EXT.test(file.name))) { clearFile(); showError('Please choose a JPG, JPEG, PNG or PDF file.'); return; }
+    if (file.size > MAX_BYTES) { clearFile(); showError('The file is too large. Maximum size is 8 MB.'); return; }
+    showFile(file);
+  };
+  if (removeBtn) removeBtn.onclick = () => { clearFile(); showError(''); };
+  const dateInput = $('#btDateInput');
+  if (dateInput && !dateInput.value) dateInput.value = new Date().toISOString().slice(0, 10);
 
-        const url = `/api/payments/${encodeURIComponent(pm.id)}/receipt`
-          + `?reference=${encodeURIComponent(reference)}`
-          + `&fileName=${encodeURIComponent(file.name || 'receipt.jpg')}`
-          + `&customerReference=${encodeURIComponent(paymentReference)}`;
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'content-type': file.type || 'application/octet-stream' },
-          body: file,
-        });
-        const out = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(out.error || 'The receipt could not be uploaded. Please try again.');
+  /* status box updates in place, so the page follows the administrator's decision */
+  const renderStatus = (st) => {
+    const box = $('#btStatusBox');
+    if (box) { box.dataset.status = st; box.innerHTML = statusBoxInner(st); }
+    const section = $('#btConfirmSection');
+    if (section && PAY_SUBMITTED_STATUSES.includes(st)) section.hidden = true;
+  };
+  const pollStatus = async () => {
+    if (document.hidden) return;
+    try {
+      const r = await fetch('/api/payments/lookup?reference=' + encodeURIComponent(reference), { cache: 'no-store' });
+      if (!r.ok) return;
+      const j = await r.json();
+      const cur = $('#btStatusBox');
+      if (j && j.status && cur && cur.dataset.status !== j.status) {
+        renderStatus(j.status);
+        if (j.status === 'rejected' && j.reviewNote) toast('Your payment needs attention: ' + j.reviewNote, true);
+      }
+    } catch { /* keep the last known status */ }
+  };
+  setInterval(pollStatus, 20000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) pollStatus(); });
 
-        result.innerHTML = `<div class="verdict ok"><b>Receipt received.</b><br>Your payment confirmation (<b>${esc(reference)}</b>) has been submitted to our accounts team. Your order is now <b>Awaiting Payment Verification</b>. We will verify the funds in our bank account and confirm your order by email, usually within one working day.</div>`;
+  if (form) form.onsubmit = (e) => {
+    e.preventDefault();
+    showError('');
+    result.innerHTML = '';
+    const file = fileInput && fileInput.files && fileInput.files[0];
+    const paymentReference = String(($('#btPayRef') || {}).value || '').trim();
+    const amountTransferred = Number(($('#btAmountInput') || {}).value || 0);
+    const paymentDate = String(($('#btDateInput') || {}).value || '').trim();
+    const paymentNotes = String(($('#btNotesInput') || {}).value || '').trim();
+    if (!file) return showError('Please upload your payment receipt.');
+    if (!paymentReference) return showError('Please enter the payment reference from your transfer.');
+    if (!(amountTransferred > 0)) return showError('Please enter the amount you transferred.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(paymentDate)) return showError('Please choose the date of your payment.');
+    if (!pm.id) return showError('This payment could not be identified. Please contact the dealership with your order reference.');
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Submitting…';
+    progress.hidden = false;
+    progressFill.style.width = '0%';
+    progressLabel.textContent = 'Uploading your receipt… 0%';
+
+    const url = `/api/payments/${encodeURIComponent(pm.id)}/receipt`
+      + `?reference=${encodeURIComponent(reference)}`
+      + `&fileName=${encodeURIComponent(file.name || 'receipt.jpg')}`
+      + `&customerReference=${encodeURIComponent(paymentReference)}`
+      + `&amountTransferred=${encodeURIComponent(amountTransferred)}`
+      + `&paymentDate=${encodeURIComponent(paymentDate)}`
+      + `&paymentNotes=${encodeURIComponent(paymentNotes)}`;
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', url, true);
+    xhr.setRequestHeader('content-type', file.type || 'application/octet-stream');
+    xhr.upload.onprogress = (ev) => {
+      if (!ev.lengthComputable) return;
+      const pct = Math.round(ev.loaded / ev.total * 100);
+      progressFill.style.width = pct + '%';
+      progressLabel.textContent = pct < 100 ? `Uploading your receipt… ${pct}%` : 'Processing your confirmation…';
+    };
+    xhr.onload = () => {
+      let out = {};
+      try { out = JSON.parse(xhr.responseText || '{}'); } catch {}
+      if (xhr.status >= 200 && xhr.status < 300) {
+        progress.hidden = true;
+        renderStatus((out && out.status) || 'payment_submitted');
+        result.innerHTML = `<div class="verdict ok"><b>Your payment receipt has been submitted successfully.</b><br>Our team will verify your payment and update your order status.</div>`;
         form.reset();
-        /* refresh the status */
-        setTimeout(() => { location.reload(); }, 1800);
-      } catch (err) {
-        result.innerHTML = `<div class="verdict bad">${esc(err.message || 'The receipt could not be submitted. Please try again.')}</div>`;
-        toast(err.message || 'Submission failed.', true);
+        clearFile();
+        submitBtn.textContent = 'Submitted ✓';
+      } else {
+        progress.hidden = true;
+        showError((out && out.error) || `Upload failed (${xhr.status}). Please try again.`);
         submitBtn.disabled = false;
-        submitBtn.textContent = 'Submit payment confirmation';
+        submitBtn.textContent = 'Submit Payment for Verification';
       }
     };
-  }
+    xhr.onerror = () => {
+      progress.hidden = true;
+      showError('The upload could not reach the server. Please check your connection and try again.');
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Submit Payment for Verification';
+    };
+    xhr.send(file);
+  };
 }
 async function viewVehicle(m) {
   return (async () => {
@@ -3397,7 +3533,7 @@ window.addEventListener('pageshow', () => {});
   getMeta().catch(() => {});
   api('/api/home').then((h) => { state.settings = (h && h.settings) || {}; applySettings(h); }).catch(() => {});
   await route(location.pathname + location.search, true);
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=93').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=94').catch(() => {});
 })();
 /* Android app installation (Chrome "Add to Home screen" flow) */
 window.__pwaPrompt = null;
