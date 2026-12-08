@@ -865,7 +865,7 @@ route('POST', '/api/enquiries', async ({ env, request, ip, ctx }) => {
   if (dup === true) return L.json({ ok: true, message: 'Your enquiry has been received.' });
 
   const u = await L.authUser(env, request);
-  const TYPE_LABEL = { price: 'pricing & availability', inspection: 'physical inspection', testdrive: 'viewing / test drive', delivery: 'delivery & export', purchase: 'purchase & reservation', pictures: 'extra photographs', videos: 'extra videos', whatsapp: 'WhatsApp contact', question: 'your question', livevideo: 'live video presentation' };
+  const TYPE_LABEL = { price: 'pricing & availability', inspection: 'physical inspection', testdrive: 'viewing / test drive', delivery: 'delivery & export', purchase: 'purchase & reservation', pictures: 'extra photographs', videos: 'extra videos', question: 'your question' };
   const type = L.ENQ_TYPES.includes(b.type) ? b.type : 'question';
   const saved = await L.rest.insert(env, 'enquiries', {
     vehicle_id: vehicle ? vehicle.id : null,
@@ -2681,6 +2681,8 @@ route('POST', '/api/payments/:id/receipt', async ({ env, request, g, url, ctx })
   if (pay.status === 'confirmed') throw L.err(409, 'This payment has already been confirmed by our accounts team.');
   if (pay.status === 'rejected') throw L.err(409, 'This payment was rejected. Please contact the dealership for help.');
   const fileName = String(url.searchParams.get('fileName') || 'receipt.jpg').slice(0, 120);
+  /* the customer's own bank reference (what they typed on the payment page) */
+  const customerReference = String(url.searchParams.get('customerReference') || '').trim().slice(0, 120);
   const ext = (fileName.toLowerCase().match(/\.([a-z0-9]+)$/i) || [])[1] || 'jpg';
   const allowed = ['jpg', 'jpeg', 'png', 'webp', 'pdf'];
   if (!allowed.includes(ext)) throw L.err(400, 'Upload a JPG, PNG, WEBP or PDF receipt.');
@@ -2697,6 +2699,7 @@ route('POST', '/api/payments/:id/receipt', async ({ env, request, g, url, ctx })
     receiptPath: objectPath,
     receiptUrl: '',
     receiptName: fileName.slice(0, 120),
+    customerReference,
     submittedAt: new Date().toISOString(),
     status: 'payment_submitted',
   };
@@ -2744,9 +2747,13 @@ route('GET', '/api/payments/lookup', async ({ env, request, q, ip }) => {
   });
   if (!row) throw L.err(404, 'We could not find a payment with that reference.');
   const pay = readPayment(row);
+  const veh = row.vehicle_id
+    ? (await L.rest.get(env, 'vehicles', { id: `eq.${row.vehicle_id}`, select: 'id,slug,brand,model,year' }).catch(() => []))[0] || null
+    : null;
   return L.json({
-    ok: true, reference, status: pay.status, statusLabel: pay.statusLabel,
+    ok: true, id: row.id, reference, status: pay.status, statusLabel: pay.statusLabel,
     amount: Number(row.amount || 0), currency: row.currency,
+    vehicle: veh ? { id: veh.id, slug: veh.slug, brand: veh.brand, model: veh.model, year: veh.year } : null,
     submittedAt: pay.payment.submittedAt || '', reviewedAt: pay.payment.reviewedAt || '',
     reviewNote: pay.payment.reviewedAt ? pay.payment.reviewNote : '',
   });
@@ -3105,7 +3112,7 @@ const COMPANY_DOC_KINDS = {
   articles_incorporation: 'Articles of Incorporation',
   business_license: 'Business License',
   tax_registration: 'Tax Registration Document',
-  uae_trade_license: 'UAE Trade License (optional)',
+  international_registration: 'International Registration Document (optional — only if applicable)',
 };
 const COMPANY_PUBLIC_KEYS = [
   'biz_legal_name', 'biz_type', 'biz_registration_no', 'biz_address_street', 'biz_address_unit',

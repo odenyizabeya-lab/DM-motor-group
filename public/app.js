@@ -2348,13 +2348,19 @@ async function viewCheckout(m) {
 /* Client-side mirror of the server PAYMENT_STATUS_LABELS so the
    bank-transfer page can show honest status names without a round trip. */
 const PAYMENT_STATUS_LABELS_CLIENT = {
+  awaiting_payment: 'Awaiting Payment',
   pending: 'Pending',
+  payment_submitted: 'Awaiting Bank Transfer Verification',
+  under_verification: 'Under Verification',
   awaiting_verification: 'Awaiting Bank Transfer Verification',
+  confirmed: 'Paid',
   verified: 'Paid',
   rejected: 'Rejected',
   failed: 'Failed',
   refunded: 'Refunded',
 };
+/* statuses where the customer has already told us about the transfer */
+const PAY_SUBMITTED_STATUSES = ['payment_submitted', 'under_verification', 'awaiting_verification', 'confirmed', 'verified', 'rejected', 'refunded'];
 const PAYMENT_STATUS_LABEL_CLIENT = (s) => PAYMENT_STATUS_LABELS_CLIENT[s] || (s || '').replace(/_/g, ' ');
 
 /* ============================================================
@@ -2371,27 +2377,26 @@ async function viewBankTransfer(m, sp) {
     return;
   }
 
-  /* Load the order and its payment record. */
-  let p, pm, v;
+  /* Load the payment record. The public lookup works on both the local and
+   * the production API and carries everything this page needs: the payment
+   * id, status, amount, currency and the vehicle. */
+  let pm = null;
   try {
-    const [purchase, payments] = await Promise.all([
-      api(`/api/purchase/view/${encodeURIComponent(reference)}`).catch(() => null),
-      fetch('/api/payments/lookup?reference=' + encodeURIComponent(reference)).then((r) => r.ok ? r.json() : null).catch(() => null),
-    ]);
-    p = purchase && purchase.purchase ? purchase.purchase : null;
-    pm = payments;
-    v = p && p.vehicle ? p.vehicle : null;
-  } catch { p = null; pm = null; v = null; }
+    pm = await fetch('/api/payments/lookup?reference=' + encodeURIComponent(reference), { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  } catch { pm = null; }
+  const v = (pm && pm.vehicle && typeof pm.vehicle === 'object') ? pm.vehicle : null;
 
-  if (!p || !pm) {
+  if (!pm) {
     app.innerHTML = `<div class="wrap" style="padding:60px 0"><div class="err-card"><h2>Order not found</h2><p>We could not find an order with reference <b>${esc(reference)}</b>. Please check the reference or contact the dealership.</p><a class="btn btn-gold" href="/vehicles">Back to showroom</a></div></div>`;
     return;
   }
 
-  const amount = Number(pm.amount || p.vehicle_price || 0);
-  const currency = String(pm.currency || p.currency || 'USD');
+  const amount = Number(pm.amount || 0);
+  const currency = String(pm.currency || 'USD');
   const status = String(pm.status || 'pending');
   const statusLabel = PAYMENT_STATUS_LABEL_CLIENT(status) || status.replace(/_/g, ' ');
+  const paidStatuses = ['confirmed', 'verified'];
 
   const bank = {
     bankName: 'Bank of America, N.A.',
@@ -2403,11 +2408,14 @@ async function viewBankTransfer(m, sp) {
     addressLine2: 'BOYNTON BEACH, FL 33426',
   };
 
-  const alreadySubmitted = status === 'awaiting_verification' || status === 'verified' || status === 'rejected';
+  const alreadySubmitted = PAY_SUBMITTED_STATUSES.includes(status);
+  const isPaid = paidStatuses.includes(status);
+  const isRejected = status === 'rejected' || status === 'failed';
+  const isAwaitingVerify = status === 'awaiting_verification' || status === 'payment_submitted' || status === 'under_verification';
 
   app.innerHTML = `
   <div class="wrap-page bank-transfer-page">
-    <a class="bt-back" href="/vehicles/${esc(v && v.slug || '')}">← Back to vehicle</a>
+    <a class="bt-back" href="${v && v.slug ? '/vehicles/' + esc(v.slug) : '/vehicles'}">← Back to vehicle</a>
 
     <div class="bt-head">
       <div class="bt-brand">
@@ -2492,10 +2500,10 @@ async function viewBankTransfer(m, sp) {
 
           <div class="bt-status-box">
             <div class="bt-status-label">Payment status</div>
-            <div class="bt-status-value bt-status-${status}">${esc(statusLabel)}</div>
-            ${status === 'awaiting_verification' ? `<p class="bt-status-note">Our accounts team will verify the funds in our bank account and confirm your order by hand. We never confirm payments automatically.</p>` : ''}
-            ${status === 'verified' ? `<p class="bt-status-note bt-status-ok">Your payment has been verified. Thank you — your order is now confirmed.</p>` : ''}
-            ${status === 'rejected' ? `<p class="bt-status-note bt-status-bad">This payment was not accepted. Please contact the dealership with your order reference.</p>` : ''}
+            <div class="bt-status-value ${isPaid ? 'bt-status-verified' : isRejected ? 'bt-status-rejected' : 'bt-status-awaiting_verification'}">${esc(statusLabel)}</div>
+            ${isAwaitingVerify ? `<p class="bt-status-note">Our accounts team will verify the funds in our bank account and confirm your order by hand. We never confirm payments automatically.</p>` : ''}
+            ${isPaid ? `<p class="bt-status-note bt-status-ok">Your payment has been verified. Thank you — your order is now confirmed.</p>` : ''}
+            ${isRejected ? `<p class="bt-status-note bt-status-bad">This payment was not accepted. Please contact the dealership with your order reference.</p>` : ''}
           </div>
 
           ${!alreadySubmitted ? `
@@ -2661,24 +2669,24 @@ async function viewBankTransfer(m, sp) {
       try {
         const maxMB = 8;
         if (file.size > maxMB * 1024 * 1024) throw new Error(`File is too large. Maximum ${maxMB} MB.`);
+        if (!pm.id) throw new Error('This payment could not be identified. Please contact the dealership with your order reference.');
 
-        const dataUrl = await new Promise((res, rej) => {
-          const rd = new FileReader();
-          rd.onload = () => res(String(rd.result || ''));
-          rd.onerror = () => rej(new Error('Could not read the file.'));
-          rd.readAsDataURL(file);
-        });
-        const b64 = String(dataUrl).split(',')[1] || '';
-
-        const r = await api(`/api/payments/${pm.id}/receipt`, {
+        const url = `/api/payments/${encodeURIComponent(pm.id)}/receipt`
+          + `?reference=${encodeURIComponent(reference)}`
+          + `&fileName=${encodeURIComponent(file.name || 'receipt.jpg')}`
+          + `&customerReference=${encodeURIComponent(paymentReference)}`;
+        const res = await fetch(url, {
           method: 'POST',
-          body: { fileName: file.name, mimeType: file.type || 'application/octet-stream', dataBase64: b64, paymentReference },
+          headers: { 'content-type': file.type || 'application/octet-stream' },
+          body: file,
         });
+        const out = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(out.error || 'The receipt could not be uploaded. Please try again.');
 
         result.innerHTML = `<div class="verdict ok"><b>Receipt received.</b><br>Your payment confirmation (<b>${esc(reference)}</b>) has been submitted to our accounts team. Your order is now <b>Awaiting Payment Verification</b>. We will verify the funds in our bank account and confirm your order by email, usually within one working day.</div>`;
         form.reset();
         /* refresh the status */
-        setTimeout(() => { location.reload(); }, 1500);
+        setTimeout(() => { location.reload(); }, 1800);
       } catch (err) {
         result.innerHTML = `<div class="verdict bad">${esc(err.message || 'The receipt could not be submitted. Please try again.')}</div>`;
         toast(err.message || 'Submission failed.', true);
@@ -3389,7 +3397,7 @@ window.addEventListener('pageshow', () => {});
   getMeta().catch(() => {});
   api('/api/home').then((h) => { state.settings = (h && h.settings) || {}; applySettings(h); }).catch(() => {});
   await route(location.pathname + location.search, true);
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=92').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=93').catch(() => {});
 })();
 /* Android app installation (Chrome "Add to Home screen" flow) */
 window.__pwaPrompt = null;
