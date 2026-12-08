@@ -334,7 +334,7 @@ body.ai-open .ai-backdrop{display:block}
 /* compact centered rotating showcase - slightly wider & taller than a notice,
    never covering most of the screen; page behind stays usable */
 .dm-intro-promo{position:fixed;z-index:150;left:50%;top:50%;transform:translate(-50%,-50%) scale(.97);
-  width:330px;max-width:calc(100vw - 28px);max-height:calc(100vh - 48px);
+  width:260px;max-width:calc(100vw - 32px);max-height:calc(100vh - 64px);
   background:linear-gradient(168deg,#1a1d24,#0e1115);border:1px solid rgba(201,164,92,.45);border-radius:16px;
   box-shadow:0 24px 50px -16px rgba(0,0,0,.78),inset 0 1px 0 rgba(255,255,255,.05);overflow:hidden;
   opacity:0;pointer-events:auto;transition:opacity .32s ease,transform .32s cubic-bezier(.22,1,.36,1)}
@@ -344,30 +344,30 @@ body.ai-open .ai-backdrop{display:block}
   display:grid;place-items:center;transition:.2s;padding:0;line-height:1}
 .dm-intro-promo .dm-intro-close:hover{border-color:var(--gold);color:var(--gold2);background:rgba(10,12,15,.95)}
 .dm-intro-promo .dm-intro-eyebrow{display:block;font-size:9px;letter-spacing:2px;color:var(--gold2);text-transform:uppercase;padding:11px 12px 7px;padding-right:40px}
-.dm-intro-stage{position:relative;min-height:250px;overflow:hidden}
+.dm-intro-stage{position:relative;min-height:196px;overflow:hidden}
 /* slides */
 .dm-intro-slide{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--panel2);
   opacity:0;transform:translateX(46px);transition:opacity .28s ease,transform .3s cubic-bezier(.22,1,.36,1);will-change:transform,opacity}
 .dm-intro-slide.in{opacity:1;transform:none}
 .dm-intro-slide.out{opacity:0;transform:translateX(-46px)}
-.dm-intro-slide .dm-intro-photo{width:100%;height:150px;object-fit:cover;display:block;background:#0a0c10;flex:none}
+.dm-intro-slide .dm-intro-photo{width:100%;height:108px;object-fit:cover;display:block;background:#0a0c10;flex:none}
 .dm-intro-slide .dm-intro-noimg{display:grid;place-items:center;font-family:var(--serif);color:var(--ink-faint);font-size:15px;letter-spacing:.5px}
-.dm-intro-info{padding:10px 14px 13px;display:flex;flex-direction:column;gap:4px;min-width:0}
-.dm-intro-name{font-size:14.5px;font-weight:700;color:var(--ink);line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dm-intro-year{font-size:11px;color:var(--ink-faint);letter-spacing:.4px}
-.dm-intro-price{font-size:17px;font-weight:800;color:var(--gold2);letter-spacing:.3px}
-.dm-intro-status{font-size:9.5px;letter-spacing:1.1px;text-transform:uppercase;color:var(--gold2);margin-top:1px}
+.dm-intro-info{padding:8px 12px 11px;display:flex;flex-direction:column;gap:3px;min-width:0}
+.dm-intro-name{font-size:13px;font-weight:700;color:var(--ink);line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dm-intro-year{font-size:10.5px;color:var(--ink-faint);letter-spacing:.4px}
+.dm-intro-price{font-size:15px;font-weight:800;color:var(--gold2);letter-spacing:.3px}
+.dm-intro-status{font-size:9px;letter-spacing:1px;text-transform:uppercase;color:var(--gold2);margin-top:1px}
 .dm-intro-status.s{color:var(--red)}
 .dm-intro-status.r{color:var(--ink-dim)}
-.dm-intro-go{margin-top:7px;min-height:38px;font-size:11px;letter-spacing:.9px;text-transform:uppercase;justify-content:center;touch-action:manipulation;width:100%}
+.dm-intro-go{margin-top:5px;min-height:34px;font-size:10px;letter-spacing:.8px;text-transform:uppercase;justify-content:center;touch-action:manipulation;width:100%}
 .dm-intro-progress{position:relative;height:3px;background:rgba(255,255,255,.08);overflow:hidden}
 .dm-intro-progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold),var(--gold2))}
 @media(max-width:560px){
-  .dm-intro-promo{width:300px;max-width:calc(100vw - 24px);max-height:calc(100vh - 48px)}
+  .dm-intro-promo{width:230px;max-width:calc(100vw - 28px);max-height:calc(100vh - 56px)}
   .dm-intro-promo.in{transform:translate(-50%,-50%) scale(1)}
 }
 @media(min-width:561px) and (max-width:860px){
-  .dm-intro-promo{width:320px}
+  .dm-intro-promo{width:250px}
 }
 .rail{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
 .rail>*{flex:0 0 292px;scroll-snap-align:start}
