@@ -2766,98 +2766,174 @@ async function viewBankTransfer(m, sp) {
   const alreadySubmitted = PAY_SUBMITTED_STATUSES.includes(status);
 
   app.innerHTML = `
-  <div class="wrap-page bank-transfer-page">
+  <div class="wrap-page bank-transfer-page bt-pro">
     <a class="bt-back" href="${v && v.slug ? '/vehicles/' + esc(v.slug) : '/vehicles'}">← Back to vehicle</a>
 
-    <div class="bt-head">
+    <header class="bt-head bt-head-pro">
       <div class="bt-brand">
         <div class="bt-mark">DM</div>
-        <div class="bt-name">DM Motor Group <span class="bt-small">· Secure Bank Transfer</span></div>
+        <div class="bt-name">DM Motor Group <span class="bt-small">Secure Bank Transfer</span></div>
       </div>
       <div class="bt-notice">
-        <span class="bt-notice-icon">!</span>
-        <span>This is the DM Motor Group payment page. You are making a manual bank transfer to our dealership account — you are not inside the Bank of America app or website.</span>
+        <span class="bt-notice-icon">i</span>
+        <span>Secure payment portal for international automobile purchases. Only pay to the account shown on this page — never to a personal account.</span>
+      </div>
+    </header>
+
+    <div class="bt-hero">
+      <div class="bt-hero-left">
+        <span class="bt-eyebrow">PAY BY BANK TRANSFER</span>
+        <h1>Complete your vehicle payment</h1>
+        <p>Transfer the exact amount below and include your unique order reference. We verify every transfer by hand against our bank account before confirming.</p>
+      </div>
+      <div class="bt-amount-hero">
+        <span>Amount due</span>
+        <b>${fmtMoney(amount, currency)}</b>
+        <small>${esc(currency)}</small>
       </div>
     </div>
 
     <div class="bt-grid">
       <div class="bt-column bt-column-main">
-        <div class="bt-card bt-card-bank">
-          <div class="bt-section-title">
-            <span class="bt-ico-bank">🏦</span>
-            <h2>Pay by Bank Transfer</h2>
-          </div>
-          <p class="bt-sub">Transfer the exact amount below to our account. Use your <b>order reference</b> as the payment reference so we can match your transfer to this order.</p>
 
+        <!-- Bank account details -->
+        <section class="bt-card bt-card-bank">
+          <div class="bt-section-title"><span class="bt-ico-bank">▣</span><h2>Bank account details</h2></div>
+          <p class="bt-sub">Send <b>exactly ${fmtMoney(amount, currency)}</b> to the account below. Include your <b>order reference</b> as the payment reference where your bank supports it. Copy each field accurately.</p>
           <div class="bt-account-panel">
             ${bank.bankName ? `<div class="bt-field">
-              <span class="bt-field-label">Bank</span>
+              <span class="bt-field-label">Bank name</span>
               <span class="bt-field-value bt-large">${esc(bank.bankName)}</span>
+              <button type="button" class="bt-copy" data-copy="${esc(bank.bankName)}" title="Copy bank name">Copy</button>
             </div>` : ''}
             ${bank.accountType ? `<div class="bt-field">
               <span class="bt-field-label">Account type</span>
               <span class="bt-field-value">${esc(String(bank.accountType).replace(/^\w/, (c) => c.toUpperCase()))}</span>
+              <button type="button" class="bt-copy" data-copy="${esc(bank.accountType)}" title="Copy account type">Copy</button>
             </div>` : ''}
             ${bank.accountHolder ? `<div class="bt-field">
               <span class="bt-field-label">Account holder</span>
               <span class="bt-field-value bt-large">${esc(bank.accountHolder)}</span>
-              <button class="bt-copy" data-copy="${esc(bank.accountHolder)}" title="Copy account holder">Copy</button>
+              <button type="button" class="bt-copy" data-copy="${esc(bank.accountHolder)}" title="Copy account holder">Copy</button>
             </div>` : ''}
             ${bank.accountNumber ? `<div class="bt-field">
               <span class="bt-field-label">Account number</span>
               <span class="bt-field-value bt-large">${esc(bank.accountNumber)}</span>
-              <button class="bt-copy" data-copy="${esc(bank.accountNumber)}" title="Copy account number">Copy</button>
+              <button type="button" class="bt-copy" data-copy="${esc(bank.accountNumber)}" title="Copy account number">Copy</button>
             </div>` : ''}
             ${bank.routingNumber ? `<div class="bt-field">
               <span class="bt-field-label">ACH routing number</span>
               <span class="bt-field-value bt-large">${esc(bank.routingNumber)}</span>
-              <button class="bt-copy" data-copy="${esc(bank.routingNumber)}" title="Copy routing number">Copy</button>
-            </div>` : ''}
-            ${bank.swift ? `<div class="bt-field">
-              <span class="bt-field-label">SWIFT / BIC</span>
-              <span class="bt-field-value">${esc(bank.swift)}</span>
-              <button class="bt-copy" data-copy="${esc(bank.swift)}" title="Copy SWIFT / BIC">Copy</button>
-            </div>` : ''}
-            ${bank.iban ? `<div class="bt-field">
-              <span class="bt-field-label">IBAN</span>
-              <span class="bt-field-value">${esc(bank.iban)}</span>
-              <button class="bt-copy" data-copy="${esc(bank.iban)}" title="Copy IBAN">Copy</button>
+              <button type="button" class="bt-copy" data-copy="${esc(bank.routingNumber)}" title="Copy routing number">Copy</button>
             </div>` : ''}
             ${bank.bankAddress ? `<div class="bt-field bt-full">
               <span class="bt-field-label">Bank address</span>
               <span class="bt-field-value">${esc(bank.bankAddress)}</span>
+              <button type="button" class="bt-copy" data-copy="${esc(bank.bankAddress)}" title="Copy bank address">Copy</button>
             </div>` : ''}
-            <div class="bt-field bt-full">
+            <div class="bt-field">
               <span class="bt-field-label">Currency</span>
               <span class="bt-field-value">${esc(currency)}</span>
+              <button type="button" class="bt-copy" data-copy="${esc(currency)}" title="Copy currency">Copy</button>
+            </div>
+            ${bank.swift ? `<div class="bt-field">
+              <span class="bt-field-label">SWIFT / BIC</span>
+              <span class="bt-field-value">${esc(bank.swift)}</span>
+              <button type="button" class="bt-copy" data-copy="${esc(bank.swift)}" title="Copy SWIFT / BIC">Copy</button>
+            </div>` : ''}
+            ${bank.iban ? `<div class="bt-field">
+              <span class="bt-field-label">IBAN</span>
+              <span class="bt-field-value">${esc(bank.iban)}</span>
+              <button type="button" class="bt-copy" data-copy="${esc(bank.iban)}" title="Copy IBAN">Copy</button>
+            </div>` : ''}
+            ${bank.instructions ? `<p class="co-acct-note" style="margin-top:8px">${esc(bank.instructions)}</p>` : ''}
+            <div class="bt-field bt-full bt-order-ref">
+              <span class="bt-field-label">Your order reference</span>
+              <span class="bt-field-value bt-large">${esc(reference)}</span>
+              <button type="button" class="bt-copy bt-copy-wide" data-copy="${esc(reference)}" title="Copy order reference">Copy reference</button>
+              <span class="bt-hint">Quote this on your transfer so we can match your payment.</span>
             </div>
           </div>
-        </div>
+        </section>
 
-        <div class="bt-card bt-card-summary">
-          <div class="bt-section-title">
-            <span class="bt-ico-summary">🧾</span>
-            <h2>Transaction Summary</h2>
-          </div>
+        <!-- Receipt upload + confirmation -->
+        <section class="bt-card bt-card-summary" id="btConfirmSection" ${alreadySubmitted ? 'hidden' : ''} style="position:static">
+          <div class="bt-section-title"><span class="bt-ico-summary">✓</span><h2>Submit payment confirmation</h2></div>
 
-          <div class="bt-summary-row">
-            <span>Vehicle</span>
-            <span class="bt-align-right">${v ? esc(`${v.brand} ${v.model} ${v.year}`) : '—'}</span>
-          </div>
-          <div class="bt-summary-row">
-            <span>Amount due</span>
-            <span class="bt-align-right bt-amount">${currency === 'USD' ? '$' : ''}${Number(amount).toLocaleString()}</span>
-          </div>
+          <form id="btConfirmForm" novalidate>
+            <div class="bt-field bt-full">
+              <label>Upload payment receipt <span class="bt-req">*</span></label>
+              <input id="btReceiptInput" name="receipt" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" hidden>
+              <div class="bt-dropzone" id="btDropzone">
+                <div class="bt-drop-ico">⬆</div>
+                <div class="bt-drop-main">Drag &amp; drop your receipt here</div>
+                <div class="bt-drop-sub">or use the button below</div>
+                <button type="button" class="btn btn-gold sm" id="btChooseFile">Choose receipt</button>
+                <span class="bt-hint">JPG, JPEG, PNG or PDF · maximum 8 MB</span>
+              </div>
+              <div class="bt-file-row" id="btFileRow" hidden>
+                <span class="bt-file-name" id="btFileName">No file chosen</span>
+                <button type="button" class="bt-file-remove" id="btRemoveFile">Remove / replace</button>
+              </div>
+              <div class="bt-file-preview" id="btFilePreview" hidden></div>
+            </div>
+
+            <div class="bt-form-grid">
+              <div class="bt-field bt-full">
+                <label>Bank transaction reference <span class="bt-req">*</span></label>
+                <input name="paymentReference" id="btPayRef" type="text" placeholder="e.g. CHK123456789" autocomplete="off" required>
+                <span class="bt-hint">The reference shown on your bank transfer confirmation.</span>
+              </div>
+              <div class="bt-field">
+                <label>Amount transferred <span class="bt-req">*</span></label>
+                <input name="amountTransferred" id="btAmountInput" type="number" min="0.01" step="0.01" inputmode="decimal" value="${amount > 0 ? amount : ''}" placeholder="e.g. ${amount || '25000'}" required>
+                <span class="bt-hint">Expected amount due: ${fmtMoney(amount, currency)}</span>
+              </div>
+              <div class="bt-field">
+                <label>Date of payment <span class="bt-req">*</span></label>
+                <input name="paymentDate" id="btDateInput" type="date" required>
+              </div>
+              <div class="bt-field bt-full">
+                <label>Additional payment notes (optional)</label>
+                <textarea name="paymentNotes" id="btNotesInput" rows="2" placeholder="Anything our accounts team should know about your transfer"></textarea>
+              </div>
+            </div>
+
+            <!-- order reference + expected amount, shown for verification -->
+            <div class="bt-auto-info">
+              <div><span>Your order reference</span><b>${esc(reference)}</b></div>
+              <div><span>Expected payment amount</span><b>${fmtMoney(amount, currency)}</b></div>
+            </div>
+
+            <div class="bt-progress" id="btProgress" hidden>
+              <div class="bt-progress-bar"><span id="btProgressFill"></span></div>
+              <span class="bt-progress-label" id="btProgressLabel">Uploading…</span>
+            </div>
+            <div class="bt-form-error" id="btFormError" hidden></div>
+            <button class="btn btn-gold wide checkout-submit" id="btSubmitConfirm" type="submit" style="margin-top:16px">Submit payment for verification</button>
+          </form>
+          <div id="btConfirmResult" style="margin-top:12px"></div>
+          <p class="bt-action-note">Your payment is <b>never marked as paid automatically</b>. Our accounts team verifies the funds in our bank account before your order is confirmed.</p>
+        </section>
+
+        <!-- already submitted -->
+        <section class="bt-card" id="btSubmittedSection" ${alreadySubmitted ? '' : 'hidden'}>
+          <div class="bt-section-title"><span class="bt-ico-summary">✓</span><h2>Payment confirmation submitted</h2></div>
+          <p class="bt-sub">Payment confirmation submitted successfully. Our accounts team will review your transaction and update your payment status once the funds have been verified.</p>
+        </section>
+      </div>
+
+      <aside class="bt-column bt-column-side">
+        <div class="bt-card">
+          <div class="bt-section-title"><span class="bt-ico-summary">▦</span><h2>Order summary</h2></div>
+          <div class="bt-summary-row"><span>Vehicle</span><span class="bt-align-right">${v ? esc(`${v.brand} ${v.model} ${v.year}`) : '—'}</span></div>
+          <div class="bt-summary-row"><span>Amount due</span><span class="bt-align-right bt-amount">${fmtMoney(amount, currency)}</span></div>
           <div class="bt-summary-row bt-divider"></div>
-          <div class="bt-summary-row bt-total">
-            <span>Total to transfer</span>
-            <span class="bt-align-right bt-amount-big">${currency === 'USD' ? '$' : ''}${Number(amount).toLocaleString()}</span>
-          </div>
+          <div class="bt-summary-row bt-total"><span>Total to transfer</span><span class="bt-align-right bt-amount-big">${fmtMoney(amount, currency)}</span></div>
 
           <div class="bt-reference-box">
             <div class="bt-ref-label">Your order reference</div>
             <div class="bt-ref-value">${esc(reference)}</div>
-            <button class="bt-copy bt-copy-wide" data-copy="${esc(reference)}" title="Copy order reference">Copy reference</button>
           </div>
 
           <div class="bt-status-box" id="btStatusBox" data-status="${esc(status)}">
@@ -2865,72 +2941,29 @@ async function viewBankTransfer(m, sp) {
             ${statusBoxInner(status)}
           </div>
 
-          <div class="bt-action-card" id="btConfirmSection" ${alreadySubmitted ? 'hidden' : ''}>
-            <h3>Confirm Your Payment</h3>
-            <p class="bt-action-sub">After completing your bank transfer, please upload your payment receipt so our team can verify your transaction.</p>
-            <form id="btConfirmForm" novalidate>
-              <div class="bt-field bt-full">
-                <label>Upload Payment Receipt <span class="bt-req">*</span></label>
-                <input id="btReceiptInput" name="receipt" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" hidden>
-                <div class="bt-file-row">
-                  <button type="button" class="btn btn-ghost sm" id="btChooseFile">Choose File</button>
-                  <span class="bt-file-name" id="btFileName">No file chosen</span>
-                  <button type="button" class="bt-file-remove" id="btRemoveFile" hidden>Remove</button>
-                </div>
-                <div class="bt-file-preview" id="btFilePreview" hidden></div>
-                <span class="bt-hint">JPG, JPEG, PNG or PDF · maximum 8 MB</span>
-              </div>
-              <div class="bt-field bt-full">
-                <label>Payment Reference <span class="bt-req">*</span></label>
-                <input name="paymentReference" id="btPayRef" type="text" placeholder="e.g. CHK123456789" autocomplete="off" required>
-                <span class="bt-hint">The reference shown on your bank transfer confirmation.</span>
-              </div>
-              <div class="bt-field bt-full">
-                <label>Amount Transferred <span class="bt-req">*</span></label>
-                <input name="amountTransferred" id="btAmountInput" type="number" min="0.01" step="0.01" inputmode="decimal" value="${amount > 0 ? amount : ''}" placeholder="e.g. ${amount || '25000'}" required>
-              </div>
-              <div class="bt-field bt-full">
-                <label>Date of Payment <span class="bt-req">*</span></label>
-                <input name="paymentDate" id="btDateInput" type="date" required>
-              </div>
-              <div class="bt-field bt-full">
-                <label>Payment Notes (optional)</label>
-                <textarea name="paymentNotes" id="btNotesInput" rows="2" placeholder="Anything our accounts team should know about your transfer"></textarea>
-              </div>
-              <div class="bt-progress" id="btProgress" hidden>
-                <div class="bt-progress-bar"><span id="btProgressFill"></span></div>
-                <span class="bt-progress-label" id="btProgressLabel">Uploading…</span>
-              </div>
-              <div class="bt-form-error" id="btFormError" hidden></div>
-              <button class="btn btn-gold wide" id="btSubmitConfirm" type="submit" style="margin-top:14px">Submit Payment for Verification</button>
-            </form>
-            <div id="btConfirmResult" style="margin-top:12px"></div>
-            <p class="bt-action-note">Your payment is <b>never marked as Paid automatically</b>. Our accounts team verifies the funds in our bank account before your order is confirmed.</p>
-          </div>
+          <!-- professional status tracker -->
+          <ol class="bt-tracker" id="btTracker">
+            ${[['awaiting_payment','Awaiting Payment'],['payment_submitted','Payment Submitted'],['under_verification','Under Verification'],['confirmed','Payment Verified'],['rejected','Payment Rejected']].map(([k, l], i) => `<li class="bt-trk" data-trk="${k}"><span class="dot"></span>${esc(l)}</li>`).join('')}
+          </ol>
+          <a class="btn btn-ghost wide" href="${v && v.slug ? '/vehicles/' + esc(v.slug) : '/vehicles'}" style="margin-top:14px">Return to my order</a>
         </div>
-      </div>
 
-      <div class="bt-column bt-column-side">
         <div class="bt-card bt-card-info">
-          <div class="bt-section-title">
-            <span class="bt-ico-info">ℹ</span>
-            <h2>How bank transfer works</h2>
-          </div>
+          <div class="bt-section-title"><span class="bt-ico-info">i</span><h2>How bank transfer works</h2></div>
           <ol class="bt-steps">
             <li><strong>Create your order.</strong> Your purchase is recorded with reference <b>${esc(reference)}</b>.</li>
-            <li><strong>Transfer the exact amount.</strong> Send <b>${currency === 'USD' ? '$' : ''}${Number(amount).toLocaleString()}</b> to the account above, quoting the reference.</li>
-            <li><strong>Submit your receipt.</strong> Use the Confirm Your Payment form to upload your transfer evidence.</li>
-            <li><strong>We verify.</strong> Our accounts team checks the money in our bank account by hand.</li>
-            <li><strong>Order confirmed.</strong> Once verified, your payment status changes to Paid and your receipt is issued.</li>
+            <li><strong>Transfer the exact amount.</strong> Send <b>${fmtMoney(amount, currency)}</b>, quoting your order reference.</li>
+            <li><strong>Upload your receipt.</strong> Submit proof of transfer and your bank transaction details.</li>
+            <li><strong>We verify.</strong> Our accounts team checks the money in our bank account.</li>
+            <li><strong>Payment verified.</strong> An administrator confirms receipt; your status changes to Payment Verified.</li>
           </ol>
-          <div class="bt-warning">
-            <strong>Please do not send card details.</strong> We never ask for card numbers, CVV or passwords by message, email or phone. Pay only to the account shown on this page.
-          </div>
+          <div class="bt-warning"><strong>Never send card details.</strong> We never ask for card numbers, CVV or passwords by message, email or phone.</div>
         </div>
-      </div>
+      </aside>
     </div>
   </div>
 
+  
   <style>
     .bank-transfer-page { padding-top: 20px; }
     .bt-back { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-dim); font-size: 13px; margin-bottom: 14px; text-decoration: none; }
@@ -3068,13 +3101,17 @@ async function viewBankTransfer(m, sp) {
   const clearFile = () => {
     if (fileInput) fileInput.value = '';
     if (fileNameEl) fileNameEl.textContent = 'No file chosen';
+    const fileRow = $('#btFileRow'); if (fileRow) fileRow.hidden = true;
+    const dropzone = $('#btDropzone'); if (dropzone) dropzone.hidden = false;
     if (filePreview) { filePreview.hidden = true; filePreview.innerHTML = ''; }
-    if (removeBtn) removeBtn.hidden = true;
+    if (removeBtn) removeBtn.hidden = false;
     if (previewUrl) { try { URL.revokeObjectURL(previewUrl); } catch {} previewUrl = ''; }
   };
   const showFile = (file) => {
     if (!file) { clearFile(); return; }
     if (fileNameEl) fileNameEl.textContent = file.name;
+    const fileRow = $('#btFileRow'); if (fileRow) fileRow.hidden = false;
+    const dropzone = $('#btDropzone'); if (dropzone) dropzone.hidden = true;
     if (removeBtn) removeBtn.hidden = false;
     if (!filePreview) return;
     filePreview.hidden = false;
@@ -3087,16 +3124,32 @@ async function viewBankTransfer(m, sp) {
     }
   };
 
-  if ($('#btChooseFile')) $('#btChooseFile').onclick = () => fileInput && fileInput.click();
-  if (fileInput) fileInput.onchange = () => {
+  /* reusable validation + selection for both chooser and drag-and-drop */
+  const acceptFile = (file) => {
     showError('');
-    const file = fileInput.files && fileInput.files[0];
     if (!file) { clearFile(); return; }
     if (!(ACCEPTED.includes(file.type) || ACCEPTED_EXT.test(file.name))) { clearFile(); showError('Please choose a JPG, JPEG, PNG or PDF file.'); return; }
     if (file.size > MAX_BYTES) { clearFile(); showError('The file is too large. Maximum size is 8 MB.'); return; }
+    /* replace any previously chosen receipt */
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    if (fileInput) { fileInput.files = dt.files; }
     showFile(file);
   };
+
+  if ($('#btChooseFile')) $('#btChooseFile').onclick = () => fileInput && fileInput.click();
+  if (fileInput) fileInput.onchange = () => acceptFile(fileInput.files && fileInput.files[0]);
   if (removeBtn) removeBtn.onclick = () => { clearFile(); showError(''); };
+
+  /* drag and drop where supported */
+  const dropzone = $('#btDropzone');
+  if (dropzone) {
+    ['dragenter', 'dragover'].forEach((ev) => dropzone.addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); dropzone.classList.add('over'); }));
+    ['dragleave', 'drop'].forEach((ev) => dropzone.addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); dropzone.classList.remove('over'); }));
+    dropzone.addEventListener('drop', (e) => { const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) acceptFile(f); });
+    dropzone.addEventListener('click', (e) => { if (e.target.closest('#btChooseFile')) return; if (fileInput) fileInput.click(); });
+  }
+  clearFile();
   const dateInput = $('#btDateInput');
   if (dateInput && !dateInput.value) dateInput.value = new Date().toISOString().slice(0, 10);
 
@@ -3106,7 +3159,28 @@ async function viewBankTransfer(m, sp) {
     if (box) { box.dataset.status = st; box.innerHTML = statusBoxInner(st); }
     const section = $('#btConfirmSection');
     if (section && PAY_SUBMITTED_STATUSES.includes(st)) section.hidden = true;
+    const submitted = $('#btSubmittedSection');
+    if (submitted) submitted.hidden = !PAY_SUBMITTED_STATUSES.includes(st);
+    /* professional tracker */
+    const trackOrder = ['awaiting_payment', 'payment_submitted', 'under_verification', 'confirmed'];
+    const trackIdx = { awaiting_payment: 0, pending: 0, payment_submitted: 1, awaiting_verification: 1, under_verification: 2, confirmed: 3, verified: 3 }[st];
+    $$('#btTracker li').forEach((li) => {
+      const k = li.dataset.trk;
+      li.classList.toggle('done', trackIdx != null && trackOrder.indexOf(k) < trackIdx);
+      li.classList.toggle('on', k === st || trackIdx != null && trackOrder.indexOf(k) === trackIdx);
+      li.classList.toggle('bad', st === 'rejected' && k === 'rejected');
+    });
   };
+  renderStatus(status);
+
+  /* copy buttons for bank details + order reference */
+  $$('.bt-copy').forEach((btn) => {
+    btn.onclick = async () => {
+      const val = btn.dataset.copy || '';
+      try { await navigator.clipboard.writeText(val); toast('Copied to clipboard.'); }
+      catch { toast('Copy failed — please copy it manually.', true); }
+    };
+  });
   const pollStatus = async () => {
     /* stop quietly once the customer has navigated away from this page */
     if (!document.querySelector('#btStatusBox')) { clearInterval(pollTimer); return; }
@@ -3171,7 +3245,7 @@ async function viewBankTransfer(m, sp) {
       if (xhr.status >= 200 && xhr.status < 300) {
         progress.hidden = true;
         renderStatus((out && out.status) || 'payment_submitted');
-        result.innerHTML = `<div class="verdict ok"><b>Your payment receipt has been submitted successfully.</b><br>Our team will verify your payment and update your order status.</div>`;
+        result.innerHTML = `<div class="verdict ok"><b>Payment confirmation submitted successfully.</b><br>Our accounts team will review your transaction and update your payment status once the funds have been verified.</div>`;
         form.reset();
         clearFile();
         submitBtn.textContent = 'Submitted ✓';

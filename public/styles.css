@@ -1515,3 +1515,57 @@ body.chat-open{overflow:hidden}
   .pm-body b{font-size:13px}
   .pay-method .btn{width:100%;margin-left:0}
 }
+
+/* ---------------- bank transfer payment portal (professional upgrade) ---------------- */
+.bank-transfer-page.bt-pro{max-width:1120px}
+.bt-pro .bt-head-pro{align-items:center;background:linear-gradient(160deg,#181c22,#0e1115);border:1px solid var(--line);border-radius:16px;padding:16px 20px}
+.bt-pro .bt-notice{background:rgba(201,164,92,.07);border:1px solid rgba(201,164,92,.3);border-radius:12px;font-size:13px}
+.bt-pro .bt-notice-icon{border:1px solid var(--gold);color:var(--gold2);border-radius:50%;width:22px;height:22px;display:grid;place-items:center;font-size:11px;flex:none;font-weight:700}
+.bt-hero{display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;align-items:center;border:1px solid rgba(201,164,92,.4);
+  background:linear-gradient(145deg,rgba(201,164,92,.1),rgba(201,164,92,.02) 55%);border-radius:16px;padding:20px 22px;margin-bottom:18px}
+.bt-eyebrow{font-size:10px;letter-spacing:2px;color:var(--gold2);text-transform:uppercase}
+.bt-hero h1{font-family:var(--serif);font-size:clamp(24px,3.4vw,34px);line-height:1.15;margin:6px 0 8px;color:var(--ink)}
+.bt-hero-left p{margin:0;color:var(--ink-dim);font-size:14px;line-height:1.6;max-width:52ch}
+.bt-amount-hero{text-align:right;flex:none}
+.bt-amount-hero span{display:block;font-size:10px;letter-spacing:1.6px;text-transform:uppercase;color:var(--ink-faint)}
+.bt-amount-hero b{display:block;font-size:34px;font-weight:800;color:var(--gold2);letter-spacing:.5px;line-height:1.15}
+.bt-amount-hero small{color:var(--ink-dim);font-size:12px;letter-spacing:1px}
+.bt-pro .bt-card{border-radius:16px}
+.bt-pro .bt-field-value{font-size:16px}
+.bt-pro .bt-order-ref{border:1px dashed rgba(201,164,92,.5);border-radius:12px;padding:12px 14px;background:rgba(201,164,92,.06)}
+.bt-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;margin-top:6px}
+@media(max-width:640px){.bt-form-grid{grid-template-columns:1fr}}
+.bt-pro input[type=text],.bt-pro input[type=number],.bt-pro input[type=date],.bt-pro textarea{
+  background:var(--panel);border:1px solid var(--line);border-radius:10px;color:var(--ink);padding:12px 13px;font-size:16px;width:100%;min-height:48px}
+.bt-pro textarea{min-height:64px;resize:vertical}
+.bt-pro input:focus,.bt-pro textarea:focus{border-color:var(--gold);outline:none;box-shadow:0 0 0 3px rgba(201,164,92,.16)}
+.bt-pro label.lab{display:block;font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-faint);margin:0 0 6px;font-weight:600}
+.bt-auto-info{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+@media(max-width:640px){.bt-auto-info{grid-template-columns:1fr}}
+.bt-auto-info>div{border:1px solid var(--line);border-radius:12px;padding:11px 14px;background:var(--panel)}
+.bt-auto-info span{display:block;font-size:10px;letter-spacing:1.1px;text-transform:uppercase;color:var(--ink-faint)}
+.bt-auto-info b{font-size:15px;color:var(--gold2);word-break:break-all}
+.bt-dropzone{border:1.5px dashed var(--line2);border-radius:14px;padding:26px 16px;text-align:center;background:var(--panel2);cursor:pointer;transition:.2s}
+.bt-dropzone:hover,.bt-dropzone.over{border-color:var(--gold);background:rgba(201,164,92,.07)}
+.bt-drop-ico{width:44px;height:44px;margin:0 auto 8px;border-radius:50%;border:1px solid rgba(201,164,92,.5);display:grid;place-items:center;color:var(--gold2);font-size:20px;background:rgba(201,164,92,.08)}
+.bt-drop-main{font-weight:700;color:var(--ink);font-size:15px}
+.bt-drop-sub{font-size:12.5px;color:var(--ink-dim);margin:2px 0 12px}
+.bt-dropzone .btn{min-height:44px;padding:11px 22px}
+.bt-tracker{list-style:none;margin:16px 0 4px;padding:0}
+.bt-tracker li{position:relative;padding:0 0 16px 26px;font-size:13px;color:var(--ink-faint);line-height:1.4}
+.bt-tracker li::before{content:"";position:absolute;left:4px;top:14px;bottom:-2px;width:2px;background:var(--line2);opacity:.6}
+.bt-tracker li:last-child::before{display:none}
+.bt-tracker li .dot{position:absolute;left:0;top:3px;width:10px;height:10px;border-radius:50%;border:1.5px solid var(--line2);background:var(--panel)}
+.bt-tracker li.done{color:var(--ink-dim)}
+.bt-tracker li.done .dot{background:var(--green);border-color:var(--green)}
+.bt-tracker li.on{color:var(--gold2);font-weight:700}
+.bt-tracker li.on .dot{background:var(--gold);border-color:var(--gold);box-shadow:0 0 0 4px rgba(201,164,92,.18)}
+.bt-tracker li.bad{color:var(--red)}
+.bt-tracker li.bad .dot{background:var(--red);border-color:var(--red)}
+.bt-pro .checkout-submit{min-height:52px;font-size:14px;letter-spacing:.6px}
+@media(max-width:900px){.bank-transfer-page .bt-amount-hero{text-align:left}}
+@media(max-width:560px){
+  .bt-pro .bt-card{padding:18px 16px}
+  .bt-hero{padding:16px}
+  .bt-amount-hero b{font-size:28px}
+}

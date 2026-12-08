@@ -2886,6 +2886,8 @@ route('POST', '/api/payments/:id/receipt', async ({ env, request, g, url, ctx })
   if (!reference || reference !== pay.reference) throw L.err(403, 'The transaction reference does not match.');
   if (pay.status === 'confirmed') throw L.err(409, 'This payment has already been confirmed by our accounts team.');
   if (pay.status === 'rejected') throw L.err(409, 'This payment was rejected. Please contact the dealership for help.');
+  /* duplicate protection */
+  if (['payment_submitted', 'under_verification'].includes(pay.status)) throw L.err(409, 'Your payment confirmation has already been submitted and is awaiting verification. Please wait for our accounts team to review it.');
   const fileName = String(url.searchParams.get('fileName') || 'receipt.jpg').slice(0, 120);
   /* details the customer entered with the receipt */
   const customerReference = String(url.searchParams.get('customerReference') || '').trim().slice(0, 120);
@@ -2989,7 +2991,14 @@ const sourcingPublic = (r) => ({
   reference: r.reference, status: r.status, statusLabel: sourcingStatusLabel(r.status),
   requestedVehicle: r.requestedVehicle || null,
   customer: { name: r.customer.name, email: (r.customer.email || '').replace(/^(.).*(@.*)$/, '$1***$2') },
-  preferences: r.preferences, deposit: r.deposit, foundVehicle: r.foundVehicle || null,
+  preferences: r.preferences, foundVehicle: r.foundVehicle || null,
+  deposit: r.deposit ? {
+    amount: r.deposit.amount || 0, currency: r.deposit.currency || 'USD', terms: r.deposit.terms || '',
+    termsAcceptedAt: r.deposit.termsAcceptedAt || '', hasReceipt: !!r.deposit.receiptPath,
+    customerReference: r.deposit.customerReference || '', amountTransferred: r.deposit.amountTransferred || 0,
+    paymentDate: r.deposit.paymentDate || '', submittedAt: r.deposit.submittedAt || '',
+    verifiedAt: r.deposit.verifiedAt || '', reviewNote: r.deposit.reviewNote || '',
+  } : null,
   quotation: r.quotation || null, customerNote: r.customerNote || '',
   purchaseDeposit: r.purchaseDeposit ? {
     state: r.purchaseDeposit.state, required: r.purchaseDeposit.required, currency: r.purchaseDeposit.currency,
@@ -3248,6 +3257,19 @@ route('POST', '/api/admin/sourcing-requests/:reference/verify-purchase-deposit',
   if (r.userId) await L.sendNotification(env, r.userId, b.approved ? '50% purchase deposit confirmed' : 'Purchase deposit needs attention', b.approved ? 'Your deposit has been verified. Our team will contact you about the remaining balance and delivery.' : 'We could not confirm your purchase deposit yet. Please check the payment details.', '/sourcing-deposit/' + r.reference);
   if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'sourcing_purchase_deposit_verified', `${r.reference} ${b.approved ? 'confirmed' : 'not confirmed'}`));
   return L.json({ ok: true, state: r.purchaseDeposit.state, status: r.status, statusLabel: sourcingStatusLabel(r.status) });
+});
+
+/* admin: short-lived signed URL for a sourcing deposit receipt */
+route('GET', '/api/admin/sourcing-requests/:reference/receipt', async ({ env, request, g, url }) => {
+  await L.staff(env, request);
+  const r = await sourcingGet(env, g.reference);
+  if (!r) throw L.err(404, 'Sourcing request not found.');
+  const kind = String(url.searchParams.get('kind') || 'sourcing') === 'purchase' ? 'purchase' : 'sourcing';
+  const rec = kind === 'purchase' ? (r.purchaseDeposit || {}) : (r.deposit || {});
+  if (!rec.receiptPath) throw L.err(404, 'No receipt has been uploaded for this request.');
+  const signed = await L.storageSignedUrl(env, 'payment-receipts', rec.receiptPath, 300);
+  if (!signed) throw L.err(404, 'The receipt file could not be opened.');
+  return L.json({ ok: true, url: signed, expiresIn: 300, name: rec.receiptName || 'receipt' });
 });
 
 route('POST', '/api/admin/sourcing-requests/:reference/photos', async ({ env, request, g, url }) => {

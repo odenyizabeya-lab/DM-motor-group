@@ -108,7 +108,8 @@ const server = http.createServer((req, res) => {
   if (p === '/robots.txt') { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('User-agent: *\nAllow: /\nDisallow: /admin\nSitemap: ' + HOST + '/sitemap.xml\n'); }
   if (p === '/sitemap.xml') return serveSitemap(req, res);
 
-  // uploads → /media/...
+  // uploads → /media/... (receipts are private: staff endpoint only)
+  if (p.startsWith('/media/receipts/')) { res.writeHead(404); return res.end('Not found'); }
   if (p.startsWith('/media/')) {
     const f = safeJoin(UPLOADS, p.slice('/media/'.length));
     return f ? sendFile(req, res, f) : (res.writeHead(404), res.end());

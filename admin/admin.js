@@ -3284,7 +3284,7 @@ async function sourcingRequestsPage() {
         <button class="btn btn-gold" id="srSaveDeposit" style="margin-top:10px">Save deposit settings</button>
         ${(dep.receiptUrl || dep.receiptPath || dep.submittedAt) ? `<div class="note" style="margin-top:14px">
           <b>Customer submitted a receipt</b>${dep.customerReference ? ` · reference ${esc(dep.customerReference)}` : ''}${Number(dep.amountTransferred) > 0 ? ` · transferred ${esc(dep.currency || 'USD')} ${Number(dep.amountTransferred).toLocaleString()}` : ''}${dep.paymentDate ? ` · paid ${esc(dep.paymentDate)}` : ''}
-          ${dep.receiptUrl ? `<br><a href="${esc(dep.receiptUrl)}" target="_blank" rel="noopener">Open the uploaded receipt</a>` : ''}
+          <br><button type="button" class="btn btn-ghost sm" id="srOpenReceipt" style="margin-top:6px">Open the uploaded receipt</button>
           ${dep.reviewNote ? `<br><span class="muted">Last review: ${esc(dep.reviewNote)}</span>` : ''}
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
             <button class="btn btn-gold sm" id="srVerifyDeposit">Verify deposit received</button>
@@ -3345,7 +3345,7 @@ async function sourcingRequestsPage() {
         ${pd.termsAcceptedAt ? `<div class="kv"><span>Quotation accepted</span><b>${esc(String(pd.termsAcceptedAt).slice(0, 16).replace('T', ' '))}</b></div>` : ''}
         ${pd.customerReference ? `<div class="kv"><span>Customer reference</span><b>${esc(pd.customerReference)}</b></div>` : ''}
         ${Number(pd.amountTransferred) > 0 ? `<div class="kv"><span>Customer says they transferred</span><b>${money(pd.amountTransferred, pd.currency)}</b></div>` : ''}
-        ${pd.receiptUrl ? `<a class="btn btn-ghost sm" href="${esc(pd.receiptUrl)}" target="_blank" rel="noopener">Open the 50% deposit receipt</a>` : ''}
+        ${(pd.receiptUrl || pd.receiptPath || pd.submittedAt) ? `<button type="button" class="btn btn-ghost sm" id="srOpenPurchaseReceipt">Open the 50% deposit receipt</button>` : ''}
         ${pd.reviewNote ? `<p class="muted" style="margin-top:8px">${esc(pd.reviewNote)}</p>` : ''}
         ${pd.state !== 'verified' && (pd.receiptUrl || pd.receiptPath || pd.submittedAt) ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
           <button class="btn btn-gold sm" id="srVerifyPurchaseDeposit">Verify 50% deposit received</button>
@@ -3360,6 +3360,19 @@ async function sourcingRequestsPage() {
   const call = async (path, opts, okMsg) => { try { await api(path, opts); toast(okMsg); reload(); } catch (e) { toast(e.message, true); } };
   if (!r) return;
   const base = '/api/admin/sourcing-requests/' + encodeURIComponent(r.reference);
+  /* receipts are private: open them through the staff endpoint (signed URL in
+     production, staff-only file route locally) */
+  const openSourcingReceipt = async (kind) => {
+    try {
+      const out = await api(base + '/receipt' + (kind === 'purchase' ? '?kind=purchase' : ''));
+      if (out && out.url) window.open(out.url, '_blank', 'noopener');
+      else window.open(base + '/receipt-file' + (kind === 'purchase' ? '?kind=purchase' : ''), '_blank', 'noopener');
+    } catch (e) {
+      window.open(base + '/receipt-file' + (kind === 'purchase' ? '?kind=purchase' : ''), '_blank', 'noopener');
+    }
+  };
+  $('#srOpenReceipt') && ($('#srOpenReceipt').onclick = () => openSourcingReceipt('sourcing'));
+  $('#srOpenPurchaseReceipt') && ($('#srOpenPurchaseReceipt').onclick = () => openSourcingReceipt('purchase'));
   $('#srSaveDeposit').onclick = () => call(base, { method: 'PUT', body: { depositAmount: Number($('#srAmount').value), depositCurrency: $('#srCurrency').value.trim() || 'USD', depositTerms: $('#srTerms').value } }, 'Deposit settings saved.');
   $('#srVerifyDeposit') && ($('#srVerifyDeposit').onclick = () => {
     const amount = prompt('Amount you actually received in the bank account (required - only verify after checking the bank):');
