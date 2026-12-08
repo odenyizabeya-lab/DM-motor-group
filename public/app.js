@@ -3595,22 +3595,37 @@ window.addEventListener('pageshow', () => {});
   getMeta().catch(() => {});
   api('/api/home').then((h) => { state.settings = (h && h.settings) || {}; applySettings(h); }).catch(() => {});
   await route(location.pathname + location.search, true);
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=100').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=102').catch(() => {});
 })();
-/* Android app installation (Chrome "Add to Home screen" flow) */
+/* Android app installation (Chrome "Add to Home screen" flow).
+ * The prompt is a slim bar above the bottom navigation, it never covers the
+ * page's main buttons, it can be closed instantly, and a dismissal is
+ * remembered so it does not keep coming back. */
 window.__pwaPrompt = null;
+const PWA_DISMISS_KEY = 'dm_install_dismissed_at';
+const pwaDismissedRecently = () => {
+  try {
+    const at = Number(localStorage.getItem(PWA_DISMISS_KEY) || 0);
+    return at && Date.now() - at < 30 * 86400e3; /* ask again after a month at most */
+  } catch { return false; }
+};
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault(); window.__pwaPrompt = e;
-  if ($('.install-android')) return;
-  const b = document.createElement('button');
+  if ($('.install-android') || pwaDismissedRecently()) return;
+  const b = document.createElement('div');
   b.className = 'install-android';
-  b.innerHTML = '📲 Install the DM Motors Android app <span class="x" aria-hidden="true">✕</span>';
-  b.onclick = async (e) => {
-    if (e.target.classList.contains('x')) { b.remove(); return; }
-    window.__pwaPrompt.prompt(); await window.__pwaPrompt.userChoice; b.remove();
+  b.innerHTML = '<span class="ia-text">📲 Install the DM Motors Android app</span><button type="button" class="ia-install">Install</button><button type="button" class="ia-close" aria-label="Close install prompt">✕</button>';
+  const close = () => {
+    try { localStorage.setItem(PWA_DISMISS_KEY, String(Date.now())); } catch {}
+    b.remove();
+  };
+  b.querySelector('.ia-close').onclick = close;
+  b.querySelector('.ia-install').onclick = async () => {
+    try { window.__pwaPrompt.prompt(); await window.__pwaPrompt.userChoice; } catch {}
+    close();
   };
   document.body.appendChild(b);
-  setTimeout(() => b.remove(), 15000);
+  setTimeout(() => { if (b.isConnected) b.remove(); }, 20000);
 });
 
 /* ==================================================================
