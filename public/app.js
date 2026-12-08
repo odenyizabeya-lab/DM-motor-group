@@ -2565,7 +2565,7 @@ async function viewBankTransfer(m, sp) {
           <ol class="bt-steps">
             <li><strong>Create your order.</strong> Your purchase is recorded with reference <b>${esc(reference)}</b>.</li>
             <li><strong>Transfer the exact amount.</strong> Send <b>${currency === 'USD' ? '$' : ''}${Number(amount).toLocaleString()}</b> to the account above, quoting the reference.</li>
-            <li><strong>Submit your receipt.</strong> Use the form below to upload your transfer evidence.</li>
+            <li><strong>Submit your receipt.</strong> Use the Confirm Your Payment form to upload your transfer evidence.</li>
             <li><strong>We verify.</strong> Our accounts team checks the money in our bank account by hand.</li>
             <li><strong>Order confirmed.</strong> Once verified, your payment status changes to Paid and your receipt is issued.</li>
           </ol>
@@ -2754,6 +2754,8 @@ async function viewBankTransfer(m, sp) {
     if (section && PAY_SUBMITTED_STATUSES.includes(st)) section.hidden = true;
   };
   const pollStatus = async () => {
+    /* stop quietly once the customer has navigated away from this page */
+    if (!document.querySelector('#btStatusBox')) { clearInterval(pollTimer); return; }
     if (document.hidden) return;
     try {
       const r = await fetch('/api/payments/lookup?reference=' + encodeURIComponent(reference), { cache: 'no-store' });
@@ -2766,7 +2768,7 @@ async function viewBankTransfer(m, sp) {
       }
     } catch { /* keep the last known status */ }
   };
-  setInterval(pollStatus, 20000);
+  const pollTimer = setInterval(pollStatus, 20000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) pollStatus(); });
 
   if (form) form.onsubmit = (e) => {
