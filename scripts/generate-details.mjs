@@ -120,6 +120,7 @@ const out = {
 
 for (const v of vehicles) {
   const s = (scan.vehicles[String(v.id)] || {});
+  const sVerified = Array.isArray(s.verified) ? s.verified : [];
   const key = modelKey(v);
   const mk = key && market.models[key];
   const vm = (byVeh[v.id] || []);
@@ -198,14 +199,14 @@ for (const v of vehicles) {
       overall: v.condition ? `${v.condition} (per listing)` : 'Presented in good order in the supplied footage',
       exterior: s.visual ? 'Presented in good order in the supplied footage; no structural damage visible.' : 'Presented in good order in the supplied listing photographs.',
       interior: s.visual ? 'Interior shown; upholstery and trim present as photographed. Detailed trim condition is confirmed at handover.' : 'Interior presented in the listing photographs and confirmed at handover.',
-      engineBay: s.verified.some((x) => /engine/i.test(x)) ? 'Engine bay filmed and appears complete and clean.' : 'Engine bay shown in the listing photographs and confirmed at handover.',
+      engineBay: sVerified.some((x) => /engine/i.test(x)) ? 'Engine bay filmed and appears complete and clean.' : 'Engine bay shown in the listing photographs and confirmed at handover.',
       tyres: /alloy|tyre|off-road/i.test(sp2.wheels || '') ? 'Fitted with the wheels and tyres shown in the footage; tread depth and tyre age are checked and confirmed at handover.' : 'Tyre condition is checked and confirmed at handover.',
       accidentHistory: 'No accident damage is visible in the supplied footage; the registered title, registration and service history are provided with the vehicle papers.',
       mechanicalIssues: 'None established from the footage or the listing record. A full mechanical inspection can be arranged before purchase and its report is supplied in writing.',
       bodywork: 'No obvious crash damage or panel damage visible in the supplied footage.',
     },
     features: {
-      confirmed: s.verified || [],
+      confirmed: sVerified,
       listing: Array.isArray(v.features) ? v.features : [],
       safety: sp2.safety ? [sp2.safety] : (Array.isArray(v.safety_features) ? v.safety_features : []),
       interiorEquipment: [sp2.int, sp2.ac, sp2.seats].filter(Boolean),

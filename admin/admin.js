@@ -2513,6 +2513,15 @@ async function companyPage() {
         ${F(s, 'biz_zip', 'ZIP Code')}
         ${F(s, 'biz_country', 'Country')}
       </div>
+      <h3 style="margin-top:18px">${ico('shield')} Dealer licensing</h3>
+      <div class="fgrid">
+        ${F(s, 'biz_legal_entity', 'Legal Entity (as registered)')}
+        ${F(s, 'biz_dealer_license', 'Dealer License Number (GDN)')}
+        ${F(s, 'biz_license_type', 'License Type')}
+        ${F(s, 'biz_license_status', 'License Status')}
+        ${F(s, 'biz_license_expires', 'Expiration Date', 'e.g. November 30, 2028')}
+        ${F(s, 'biz_license_authority', 'Licensing Authority')}
+      </div>
       <h3 style="margin-top:18px">${ico('mail')} Official contact</h3>
       <div class="fgrid">
         ${F(s, 'biz_email', 'Official Business Email', '', 'email')}

@@ -733,7 +733,7 @@ const INFO_PAGES = {
   },
   privacy: {
     title: 'Privacy policy',
-    lede: 'How DM Motor Group LLC collects, uses, protects and shares personal information. Effective December 8, 2026 · Version 1.1.',
+    lede: 'How DM Motor Group LLC collects, uses, protects and shares personal information. Effective December 8, 2026 · Version 1.2.',
     blocks: [
       h2('1. Data controller') + p('This website and our vehicle sales, sourcing and export services are operated by <b>DM Motor Group LLC</b> ("DM Motor Group", "we", "us"), a limited liability company registered in the United States and licensed as a motor vehicle dealer. Our principal office is <b>3005 Flameleaf St, Garland, TX 75044-6539, USA</b>. Our documentation and title office is <b>1325 Money St, Apt 23A, Augusta, KS 67010-1664, USA</b>. Entity registration and dealer licence details are stated in your purchase documents and can be verified with the relevant state dealer licensing authority. Privacy contact: <a href="mailto:privacy@dmmotorgroup.com">privacy@dmmotorgroup.com</a>.'),
       h2('2. What we collect') + ul([
@@ -742,9 +742,9 @@ const INFO_PAGES = {
         '<b>Verification and title documents</b> — government-issued identification where required for title transfer, export filing or fraud checks, and proof of funds or wire confirmation. Buyers do not send prior ownership documents unless they are trading in a vehicle or proving authority to act for a company.',
         '<b>Website information</b> — the pages you view, the vehicle videos you play and basic device information used to keep the site secure and to show you relevant vehicles. We use cookies and local storage to keep you signed in and to remember your comparison list; there is no third-party advertising tracking.',
       ]),
-      h2('3. Payment processing') + p('Card and online payments are processed on a hosted checkout page by <b>Flutterwave</b>, our payment processor. We never receive or store full card numbers, CVV codes or card passwords. Wire and bank transfers go only to a United States bank account held in the name of <b>DM Motor Group LLC</b>; we never ask you to send money to a personal account, and we never request deposits by text message or messaging apps.'),
+      h2('3. Payment processing') + p('Card and online payments are processed by <b>PayPal</b>. We never receive or store full card numbers, CVV codes or card passwords. Wire and bank transfers go only to a United States bank account held in the name of <b>DM Motor Group LLC</b>; we never ask you to send money to a personal account, and we never request deposits by text message or messaging apps.'),
       h2('4. How documents are protected') + p('Uploaded files travel over encrypted connections (TLS) and are stored in access-restricted storage. Only our accounts, documentation and compliance staff can open them. Documents are shared with a buyer or a third party only through controlled links or secure channels, not as open email attachments where that can be avoided. Access is logged and reviewed.'),
-      h2('5. Why we share data') + p('We share personal information only where it is needed to complete and move a vehicle: our payment processor (Flutterwave), licensed transport carriers and freight forwarders, customs brokers, state titling and DMV offices, and our accountants or legal counsel. We do not sell personal information, and we do not share it for cross-context behavioural advertising. We may disclose information where United States or foreign law requires it.'),
+      h2('5. Why we share data') + p('We share personal information only where it is needed to complete and move a vehicle: our payment service provider (PayPal), licensed transport carriers and freight forwarders, customs brokers, state titling and DMV offices, and our accountants or legal counsel. We do not sell personal information, and we do not share it for cross-context behavioural advertising. We may disclose information where United States or foreign law requires it.'),
       h2('6. Retention') + ul([
         '<b>Unconverted inquiries</b> are deleted after 12 months.',
         '<b>Completed sales, bills of sale, titles and tax records</b> are kept for 7 years to meet United States federal (IRS) and state dealer and tax record-keeping rules, then deleted.',
@@ -756,7 +756,8 @@ const INFO_PAGES = {
       h2('9. International customers') + p('If you contact us from outside the United States, your information is processed in the United States, where data protection rules may differ from those in your country. We rely on the necessity of processing to perform a contract or respond to your request, and we apply the safeguards described in this policy.'),
       h2('10. Cookies and local storage') + p('Essential cookies and local storage entries keep you signed in, hold your comparison list and remember a vehicle you were viewing. You can clear them in your browser at any time; clearing them may sign you out.'),
       h2('11. Version history') + ul([
-        '<b>v1.1 (December 8, 2026)</b> — Updated to the United States operating entity and offices, named payment processor, document security and access rules, and retention periods.',
+        '<b>v1.2 (December 8, 2026)</b> — Payment provider disclosure updated to PayPal.',
+        '<b>v1.1 (December 8, 2026)</b> — Updated to the United States operating entity and offices, document security and access rules, and retention periods.',
         '<b>v1.0</b> — Initial policy.',
       ]),
       h2('12. Contact') + p('Privacy questions or requests: <a href="mailto:privacy@dmmotorgroup.com">privacy@dmmotorgroup.com</a> · General enquiries: <a href="mailto:sales@dmmotorgroup.com">sales@dmmotorgroup.com</a> · Telephone: (316) 555-0142 · Monday–Saturday, 09:00–19:00 Central Time.'),
@@ -958,6 +959,62 @@ window.addEventListener('popstate', () => {
     androidBackCtr = 0;
   }
 });
+
+/* =====================================================================
+   PROFESSIONAL VEHICLE INTRODUCTION PROMOTION
+   A compact, muted showroom presentation in the corner - never a full-screen
+   blocker. Shown once per browsing session; dismissible; never touches
+   navigation, vehicle videos, purchase or checkout. The website itself is
+   usable immediately.
+   ===================================================================== */
+const DM_PROMO_SESSION_KEY = 'dm_intro_promo_shown';
+const DM_PROMO_VIDEO = 'https://gevxgqdevaanmxqzverv.supabase.co/storage/v1/object/public/vehicle-media/v252/source-252-mwvt391u.mp4';
+
+function dismissIntroPromo() {
+  const el = document.getElementById('dmIntroPromo');
+  if (el) {
+    el.classList.remove('in');
+    setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 320);
+  }
+  try { sessionStorage.setItem(DM_PROMO_SESSION_KEY, '1'); } catch {}
+}
+
+function showIntroPromo() {
+  /* show only on the homepage, only once per browsing session */
+  if (location.pathname !== '/') return;
+  try { if (sessionStorage.getItem(DM_PROMO_SESSION_KEY) === '1') return; } catch {}
+  if (document.getElementById('dmIntroPromo')) return;
+
+  const el = document.createElement('aside');
+  el.id = 'dmIntroPromo';
+  el.className = 'dm-intro-promo';
+  el.setAttribute('role', 'region');
+  el.setAttribute('aria-label', 'DM Motor Group vehicle presentation');
+  el.innerHTML = `
+    <button type="button" class="dm-intro-close" id="dmIntroClose" aria-label="Close promotion">✕</button>
+    <div class="dm-intro-media" aria-hidden="true">
+      <video muted playsinline loop preload="metadata" disablepictureinpicture controlslist="nodownload noplaybackrate" src="${esc(DM_PROMO_VIDEO)}"></video>
+      <span class="dm-intro-sheen"></span>
+    </div>
+    <div class="dm-intro-body">
+      <span class="dm-intro-eyebrow">DM MOTOR GROUP</span>
+      <p class="dm-intro-title">An international automobile company.</p>
+      <p class="dm-intro-copy">Every listing, fully shown. Find your vehicle in our showroom.</p>
+      <div class="dm-intro-actions">
+        <a class="btn btn-gold dm-intro-go" id="dmIntroExplore" href="/vehicles">Explore Showroom</a>
+      </div>
+    </div>`;
+  document.body.appendChild(el);
+  const vid = el.querySelector('video');
+  if (vid) {
+    vid.muted = true; vid.volume = 0;
+    const p = vid.play(); if (p && p.catch) p.catch(() => { /* autoplay refused - still a still frame */ });
+  }
+  document.getElementById('dmIntroClose').onclick = dismissIntroPromo;
+  const explore = document.getElementById('dmIntroExplore');
+  if (explore) explore.onclick = (e) => { e.preventDefault(); dismissIntroPromo(); route('/vehicles'); };
+  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in')));
+}
 
 /* ===================== Back navigation =====================
  * Root cause: doRoute() always calls history.pushState() — including when
@@ -1817,7 +1874,7 @@ let __DETAILS = null;
 async function loadDetails() {
   if (__DETAILS) return __DETAILS;
   try {
-    const r = await fetch('/details/vehicles.json?v=4');
+    const r = await fetch('/details/vehicles.json?v=5');
     __DETAILS = await r.json();
   } catch (e) { __DETAILS = { vehicles: {} }; }
   return __DETAILS;
@@ -2190,15 +2247,14 @@ async function buyNowModal(vehicle) {
   await checkoutModal(v);
 }
 
-/* ---------------- checkout: the two payment methods ----------------
-   Only two payment methods are offered anywhere on the website:
-   1. Flutterwave — online card payments (when the website is configured for
-      it): the browser goes to Flutterwave's secure checkout page, and the
-      payment is confirmed through the Flutterwave API — we never mark an
-      order paid on the strength of the redirect alone.
-   2. Manual bank transfer — our verified company accounts. The customer
+/* ---------------- checkout: the payment methods ----------------
+   The public website offers:
+   1. Manual bank transfer - our verified company accounts. The customer
       transfers and uploads a receipt; the status becomes "Awaiting Bank
       Transfer Verification" and only our accounts team can mark it paid.
+   2. PayPal - shown as "Coming soon" until it is enabled. No online card
+      payment is offered on the website today.
+   A payment is never marked paid on the strength of a redirect or a receipt.
 */
 async function checkoutModal(v) {
   /* A buyer can open checkout directly from a detail page, where the home-page
@@ -2209,7 +2265,6 @@ async function checkoutModal(v) {
   }
   const price = Number(v.price || 0);
   const cur = v.currency || 'USD';
-  const flutterwaveOn = !!(state.settings && state.settings.payment_provider === 'flutterwave');
 
   /* active accounts for this currency — the bank-transfer method is offered
    * only when there is a real account to pay into */
@@ -2238,13 +2293,13 @@ async function checkoutModal(v) {
     </div>
 
     <div class="pay-methods">
-      ${flutterwaveOn ? `<label class="pay-method pay-method-on" id="pmFlutterwave">
-        <span class="pm-dot">✓</span>
+      <label class="pay-method" id="pmPaypal" style="opacity:.75">
+        <span class="pm-dot"></span>
         <div class="pm-body">
-          <b>Secure checkout</b>
+          <b>PayPal</b> <span style="color:var(--ink-faint);font-size:12px">· Coming soon</span>
         </div>
-        <button class="btn btn-gold" id="pmFlutterwavePay">Pay ${fmtMoney(price, cur)} now</button>
-      </label>` : ''}
+        <button class="btn btn-ghost" type="button" disabled>Coming soon</button>
+      </label>
       <label class="pay-method" id="pmBank">
         <span class="pm-dot"></span>
         <div class="pm-body">
@@ -2253,31 +2308,6 @@ async function checkoutModal(v) {
         <button class="btn btn-ghost" id="pmBankPay">${bankAccounts.length ? 'Continue' : 'Details on request'}</button>
       </label>
     </div>`, 'wide');
-
-  /* online payment — when the website is configured for Flutterwave */
-  $('#pmFlutterwavePay') && ($('#pmFlutterwavePay').onclick = async () => {
-    const btn = $('#pmFlutterwavePay');
-    btn.disabled = true;
-    btn.textContent = 'Preparing payment…';
-    try {
-      const r = await api('/api/payments/online', {
-        method: 'POST',
-        body: {
-          vehicleId: v.id,
-          name: state.user ? String(state.user.name || '') : '',
-          email: state.user ? String(state.user.email || '') : '',
-          phone: state.user ? String(state.user.phone || '') : '',
-          currency: cur,
-          amount: price,
-        },
-      });
-      location.assign(r.redirectUrl);
-    } catch (e) {
-      toast(e.message || 'Could not start the payment.', true);
-      btn.disabled = false;
-      btn.textContent = 'Pay now';
-    }
-  });
 
   /* manual bank transfer — proceed to checkout, which creates the order
      and opens the professional bank transfer page */
@@ -2328,14 +2358,13 @@ async function viewCheckout(m) {
   /* The app shell loads settings in the background; checkout must wait for
    * the real configuration before deciding which payment methods exist. */
   try { const home = await api('/api/home'); state.settings = (home && home.settings) || state.settings || {}; } catch {}
-  const flutterwaveOn = !!(state.settings && state.settings.payment_provider === 'flutterwave');
   let bankAccounts = [];
   try { bankAccounts = (await api('/api/payment-methods/bank-accounts?currency=' + encodeURIComponent(cur))).accounts || []; } catch { bankAccounts = []; }
   const photos = (v.media || []).filter((x) => x.type === 'image').map((x) => x.thumbUrl || x.url).filter(Boolean);
   const cover = v.coverFull || v.cover || photos[0] || '';
   const videoUrl = v.mainVideo || ((v.media || []).find((m) => m.type === 'video') || {}).url || '';
   const u = state.user || {};
-  const canPay = flutterwaveOn || bankAccounts.length > 0;
+  const canPay = bankAccounts.length > 0;
   const stepHead = (n, t, sub) => `<div class="co-step-head"><span class="co-step-num">${n}</span><div><h2>${t}</h2>${sub ? `<p class="co-step-sub">${sub}</p>` : ''}</div></div>`;
   const acctBlock = (a) => `<div class="co-acct">
       <div class="co-acct-row"><span>Bank name</span><b>${esc(a.bankName)}</b></div>
@@ -2397,7 +2426,7 @@ async function viewCheckout(m) {
           ${stepHead(3, 'Payment', 'Choose how you would like to pay. The exact amount is the confirmed vehicle price.')}
           <div class="co-methods">
             ${bankAccounts.length ? `<label class="co-method"><input type="radio" name="payMethod" value="bank" checked><div><b>Manual bank transfer</b><p>Transfer to our verified dealership account and upload your receipt.</p></div></label>` : ''}
-            ${flutterwaveOn ? `<label class="co-method"><input type="radio" name="payMethod" value="flutterwave" ${bankAccounts.length ? '' : 'checked'}><div><b>Card / online payment</b><p>Pay through the secure hosted checkout.</p></div></label>` : ''}
+            <label class="co-method" style="opacity:.7;cursor:not-allowed"><input type="radio" name="payMethod" value="paypal" disabled><div><b>PayPal <span style="color:var(--ink-faint);font-size:12px">· Coming soon</span></b><p>Online payments will be available soon.</p></div></label>
           </div>
           ${bankAccounts.length ? `<div class="co-pay-panel" id="coBankPanel">
             <div class="co-pay-amount"><span>Exact amount to transfer</span><b>${fmtMoney(price, cur)}</b></div>
@@ -2405,7 +2434,7 @@ async function viewCheckout(m) {
             ${bankAccounts.map(acctBlock).join('')}
           </div>` : ''}
           ${!canPay ? '<div class="note">Checkout is not available right now. Please <a href="/contact">contact the dealership</a> to complete this purchase.</div>' : ''}
-          <button class="btn btn-gold wide checkout-submit" id="coSubmit" ${canPay ? '' : 'disabled'}>${bankAccounts.length ? 'Place order &amp; continue to payment' : flutterwaveOn ? 'Place order &amp; pay securely' : 'Unavailable'}</button>
+          <button class="btn btn-gold wide checkout-submit" id="coSubmit" ${canPay ? '' : 'disabled'}>${bankAccounts.length ? 'Place order &amp; continue to payment' : 'Unavailable'}</button>
         </section>
       </div>
 
@@ -2428,7 +2457,7 @@ async function viewCheckout(m) {
     const fd = Object.fromEntries(new FormData(form));
     const name = String(fd.name || '').trim(), email = String(fd.email || '').trim().toLowerCase();
     if (!name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast('Please enter your name and a valid email address.', true); return; }
-    const method = (document.querySelector('input[name=payMethod]:checked') || {}).value || (bankAccounts.length ? 'bank' : 'flutterwave');
+    const method = (document.querySelector('input[name=payMethod]:checked') || {}).value || 'bank';
     const btn = $('#coSubmit'); btn.disabled = true;
     const out = $('#coResult');
     out.innerHTML = '<div class="verdict">Creating your order…</div>';
@@ -4009,6 +4038,16 @@ function companyCards(c) {
         <div><span>Verification</span><b>${verified ? `Verified${c.biz_verified_at ? ' · ' + v(c.biz_verified_at) : ''}` : 'Not verified'}</b></div>
       </div>
     </div>
+    ${(c.biz_legal_entity || c.biz_dealer_license || c.biz_license_authority) ? `<div class="co-public-card"><span class="co-ico">◈</span><h3>Dealer licensing</h3>
+      <div class="info-rows" style="margin-top:8px">
+        ${c.biz_legal_entity ? `<div><span>Legal entity</span><b>${v(c.biz_legal_entity)}</b></div>` : ''}
+        ${c.biz_dealer_license ? `<div><span>Texas dealer license (GDN)</span><b>${v(c.biz_dealer_license)}</b></div>` : ''}
+        ${c.biz_license_type ? `<div><span>License type</span><b>${v(c.biz_license_type)}</b></div>` : ''}
+        ${c.biz_license_status ? `<div><span>License status</span><b>${v(c.biz_license_status)}</b></div>` : ''}
+        ${c.biz_license_expires ? `<div><span>Expiration date</span><b>${v(c.biz_license_expires)}</b></div>` : ''}
+        ${c.biz_license_authority ? `<div><span>Licensing authority</span><b>${v(c.biz_license_authority)}</b></div>` : ''}
+      </div>
+    </div>` : ''}
     <div class="co-public-card"><span class="co-ico">⌖</span><h3>Business address</h3>
       <p class="detail-desc" style="margin-top:8px">${v(address)}</p>
     </div>
@@ -4149,6 +4188,8 @@ window.addEventListener('pageshow', () => {});
   api('/api/home').then((h) => { state.settings = (h && h.settings) || {}; applySettings(h); }).catch(() => {});
   await route(location.pathname + location.search, true);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=102').catch(() => {});
+  /* the intro promotion appears after the page is up, never delaying it */
+  if (location.pathname === '/') showIntroPromo();
 })();
 /* Android app installation (Chrome "Add to Home screen" flow).
  * The prompt is a slim bar above the bottom navigation, it never covers the

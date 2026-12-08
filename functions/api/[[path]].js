@@ -3737,7 +3737,9 @@ const COMPANY_DOC_KINDS = {
   international_registration: 'International Registration Document (optional — only if applicable)',
 };
 const COMPANY_PUBLIC_KEYS = [
-  'biz_legal_name', 'biz_type', 'biz_registration_no', 'biz_address_street', 'biz_address_unit',
+  'biz_legal_name', 'biz_legal_entity', 'biz_type', 'biz_registration_no', 'biz_dealer_license',
+  'biz_license_type', 'biz_license_status', 'biz_license_expires', 'biz_license_authority',
+  'biz_address_street', 'biz_address_unit',
   'biz_building_number', 'biz_plot_number', 'biz_po_box', 'biz_city', 'biz_state', 'biz_zip',
   'biz_country', 'biz_email', 'biz_phone', 'biz_website', 'biz_show_registration',
   'biz_show_address_details', 'biz_show_website', 'biz_verified', 'biz_verified_at',
