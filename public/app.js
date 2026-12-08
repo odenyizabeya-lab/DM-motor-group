@@ -9,7 +9,7 @@ const app = $('#app');
 const state = { user: null, favourites: new Set(), unread: 0, meta: null, settings: {}, wa: '' };
 const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const fmtMoney = (n, cur = 'USD') => `${cur === 'USD' ? '$' : esc(cur) + ' '}${Number(n || 0).toLocaleString('en-US')}`;
-const priceText = (n, cur = 'USD') => (Number(n) > 0 ? fmtMoney(n, cur) : 'Price on request');
+const priceText = (n, cur = 'USD') => (Number(n) > 0 ? fmtMoney(n, cur) : 'Price to be confirmed');
 const fmtMi = (n) => Number(n || 0).toLocaleString('en-US') + ' mi';
 const mileageText = (v) => (Number(v && v.mileage) > 0 ? fmtMi(v.mileage) : '');
 const yearText = (v) => (Number(v && v.year) > 0 ? String(v.year) : '');
@@ -394,7 +394,7 @@ function vCard(v, opts = {}) {
       <div class="vmeta"><span>${esc(v.bodyType || 'Motor vehicle')}</span><span class="v-dot"></span><span>${esc(v.location || 'Location on request')}</span></div>
       <div class="specs">${[yearText(v), mileageText(v), v.fuel].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join('')}</div>
       <div class="price-row">
-        <span class="price">${Number(v.price) > 0 ? `<span class="cur">${esc(v.currency)}</span>${Number(v.price).toLocaleString()}` : 'Price on request'}</span>
+        <span class="price">${Number(v.price) > 0 ? `<span class="cur">${esc(v.currency)}</span>${Number(v.price).toLocaleString()}` : 'Price to be confirmed'}</span>
         ${v.isFeatured && opts.offer ? '<span class="offer-tag">Special offer</span>' : ''}
       </div>
       <div class="foot">
@@ -1492,7 +1492,7 @@ function buildSearchPanel(host) {
     suggest.innerHTML = list.slice(0, 6).map((v, i) => `
       <button class="sp-srow" data-i="${i}">
         <span class="sp-sinfo"><b>${esc(v.brand)} ${esc(v.model)}</b><span>${esc(String(v.year))} · ${esc(v.bodyType || v.fuel || '')}</span></span>
-        <span class="sp-sprice">${Number(v.price) > 0 ? esc(v.currency) + ' ' + Number(v.price).toLocaleString() : 'Price on request'}</span>
+        <span class="sp-sprice">${Number(v.price) > 0 ? esc(v.currency) + ' ' + Number(v.price).toLocaleString() : 'Price to be confirmed'}</span>
       </button>`).join('');
     suggest.querySelectorAll('.sp-srow').forEach((b) => b.onclick = () => { const v = suggestItems[+b.dataset.i]; if (v) route('/vehicles/' + v.slug); });
   };
@@ -1510,7 +1510,7 @@ function buildSearchPanel(host) {
   /* ---- status + results ---- */
   const status = $('#spStatus'), results = $('#spResults');
   const setStatus = (html) => { status.hidden = !html; status.innerHTML = html || ''; results.innerHTML = ''; };
-  const fmtPrice = (v) => (Number(v.price) > 0 ? `${esc(v.currency)} ${Number(v.price).toLocaleString()}` : 'Price on request');
+  const fmtPrice = (v) => (Number(v.price) > 0 ? `${esc(v.currency)} ${Number(v.price).toLocaleString()}` : 'Price to be confirmed');
 
   const renderResults = (d) => {
     status.hidden = true;
@@ -3558,7 +3558,7 @@ window.addEventListener('pageshow', () => {});
   getMeta().catch(() => {});
   api('/api/home').then((h) => { state.settings = (h && h.settings) || {}; applySettings(h); }).catch(() => {});
   await route(location.pathname + location.search, true);
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=98').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=99').catch(() => {});
 })();
 /* Android app installation (Chrome "Add to Home screen" flow) */
 window.__pwaPrompt = null;
