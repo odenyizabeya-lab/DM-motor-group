@@ -73,10 +73,14 @@ const blobToBase64 = (blob) => new Promise((res) => {
   try { const r = new FileReader(); r.onload = () => res(String(r.result || '').split(',')[1] || ''); r.onerror = () => res(''); r.readAsDataURL(blob); }
   catch { res(''); }
 });
+const fmtVideoTime = (sec) => {
+  const s = Math.max(0, Math.round(Number(sec) || 0));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
 function partCardHtml(p) {
   if (!p.image) return '';
   return `<button type="button" class="part-card" data-part="${esc(p.id)}" aria-label="Open ${esc(p.label)} information">
-    <span class="pc-media" style="background-image:url('${esc(p.image)}')"><span class="pc-badge actual">This vehicle</span></span>
+    <span class="pc-media" style="background-image:url('${esc(p.image)}')"><span class="pc-badge actual">This vehicle</span>${typeof p.at === 'number' ? `<span class="pc-time" title="Timestamp in this vehicle's video">${fmtVideoTime(p.at)}</span>` : ''}</span>
     <span class="pc-body"><span class="pc-name">${esc(p.label)}</span><span class="pc-sub">Frame from this vehicle's walkaround video</span></span>
     <span class="pc-arrow" aria-hidden="true">↗</span>
   </button>`;
@@ -88,15 +92,16 @@ async function loadPartsGallery(v, videoUrl) {
   /* Build the component gallery from video frames only.
    * Only components with a clear frame from THIS vehicle's video are shown.
    * Components not visible in the video are omitted entirely. */
-  const build = (frameMap, blobs) => {
+  const build = (frameMap, items) => {
     currentParts.length = 0;
     PARTS_GALLERY.forEach((p) => {
       const fi = frameMap[p.id];
-      if (fi !== undefined && blobs[fi]) {
+      const item = fi !== undefined ? items[fi] : null;
+      if (vfValidItem(item)) {
         try {
-          const image = URL.createObjectURL(blobs[fi]);
+          const image = URL.createObjectURL(item.blob);
           __frameUrls.push(image);
-          currentParts.push({ ...p, image, source: 'vehicle' });
+          currentParts.push({ ...p, image, at: item.at, source: 'vehicle' });
         } catch {}
       }
     });
@@ -128,7 +133,7 @@ async function loadPartsGallery(v, videoUrl) {
       }
       const frames = [];
       for (let i = 0; i < Math.min(blobs.length, 8); i++) {
-        const dataBase64 = await blobToBase64(blobs[i]);
+        const dataBase64 = vfValidItem(blobs[i]) ? await blobToBase64(blobs[i].blob) : '';
         if (dataBase64) frames.push({ name: 'frame-' + i, dataBase64 });
       }
       if (!frames.length) return;
@@ -178,8 +183,10 @@ function partDetailModal(id) {
   const vehicleName = `${v.brand || ''} ${v.model || ''} ${yearText(v)}`.trim();
   const specFn = { engine: (v2) => v2.engine, transmission: (v2) => v2.transmission, body: (v2) => v2.bodyType }[p.id];
   const specVal = specFn ? String(specFn(v) || '').trim() : '';
-  const media = `<span class="pd-media" style="background-image:url('${esc(p.image)}')"><span class="pd-badge actual">This vehicle</span></span>`;
-  const source = 'Photograph: frame extracted from this vehicle’s own walkaround video.';
+  const media = `<span class="pd-media" style="background-image:url('${esc(p.image)}')"><span class="pd-badge actual">This vehicle</span>${typeof p.at === 'number' ? `<span class="pc-time">${fmtVideoTime(p.at)}</span>` : ''}</span>`;
+  const source = typeof p.at === 'number'
+    ? `Screenshot extracted at ${fmtVideoTime(p.at)} from this vehicle’s own walkaround video.`
+    : 'Screenshot extracted from this vehicle’s own walkaround video.';
   const facts = specVal
     ? `<div class="pd-facts"><div class="pd-fact"><span>Vehicle record</span><b>${esc(specVal)}</b><small>Recorded in this listing's specification</small></div></div>`
     : '';
@@ -190,7 +197,7 @@ function partDetailModal(id) {
     <p class="pd-source">${source}</p>
     <p class="pd-desc">${esc(p.desc)}</p>
     ${facts}
-    <div class="pd-verify" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line2)"><span class="pd-verify-label">Image source verification</span><div class="pd-verify-detail">This screenshot was extracted directly from the video uploaded for <b>${esc(vehicleName)}</b> (listing ID #${v.id || '—'}). It is not a stock photograph, reference image, or image from any other vehicle or website.</div></div>
+    <div class="pd-verify" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line2)"><span class="pd-verify-label">Image source verification</span><div class="pd-verify-detail">This screenshot was extracted directly from the video uploaded for <b>${esc(vehicleName)}</b> (listing ID #${v.id || '—'})${typeof p.at === 'number' ? ` at <b>${fmtVideoTime(p.at)}</b>` : ''}. It is not a stock photograph, reference image, or image from any other vehicle or website.</div></div>
   </div>`, 'wide');
 }
 function partAnchor(v, label, value, cls = '') {
@@ -1107,19 +1114,24 @@ async function vfExtract(url) {
     const got = [];
     for (const t of pts) {
       try {
-        await vfSeek(vid, Math.min(Math.max(t, 0.1), Math.max(dur - 0.15, 0.1)));
+        const at = Math.min(Math.max(t, 0.1), Math.max(dur - 0.15, 0.1));
+        await vfSeek(vid, at);
         await new Promise((r) => setTimeout(r, 140));
         ctx.drawImage(vid, 0, 0, c.width, c.height);
         const m = vfScore(c);
         if (m.mean < 18 || m.mean > 236 || m.variance < 260) continue;
         const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.72));
-        if (blob) got.push({ blob, score: m.variance });
+        /* the timestamp is kept with every frame: each screenshot can always
+         * be traced back to the exact moment of this vehicle's own video */
+        if (blob) got.push({ blob, at: Math.round(at * 10) / 10, score: m.variance });
         if (got.length >= 6) break;
       } catch { /* try the next timestamp */ }
     }
     if (got.length < 3) throw new Error('not enough clear frames');
+    /* best frames first, never the same timestamp twice */
     got.sort((a, b) => b.score - a.score);
-    return got.slice(0, 6).map((g) => g.blob);
+    const seen = new Set();
+    return got.filter((g) => (seen.has(g.at) ? false : (seen.add(g.at), true))).slice(0, 6);
   } finally {
     /* keep the element parked instead of force-aborting it — a forced abort
      * of in-flight range requests surfaces as a console error on the page.
@@ -1127,6 +1139,8 @@ async function vfExtract(url) {
     try { vid.pause(); } catch {}
   }
 }
+/* a frame is only trusted when it carries a real timestamp from the video */
+const vfValidItem = (x) => !!(x && x.blob instanceof Blob && typeof x.at === 'number' && isFinite(x.at));
 
 /* cached frames per vehicle id + video fingerprint (a re-uploaded video
  * gets a new fingerprint and re-extracts automatically). Stored in
@@ -1174,13 +1188,20 @@ async function vfCacheKeys() {
 
 async function vfGetFrames(vehicleId, url) {
   const fp = String(url).split('').reduce((a, ch) => ((a * 31 + ch.charCodeAt(0)) & 0xffffff), 7);
+  /* cache key: this vehicle's listing id + this exact video's fingerprint.
+   * Frames can therefore never be served for another vehicle or another video. */
   const base = `/__dmframes/${vehicleId}/${fp}`;
   const cached = await vfCacheGet(base);
-  if (Array.isArray(cached) && cached.length >= 3) { window.__vfLast = { vehicleId, fromCache: true, frames: cached.length }; return cached; }
-  const blobs = await vfExtract(url);
-  if (blobs.length) await vfCachePut(base, blobs);
-  window.__vfLast = { vehicleId, fromCache: false, frames: blobs.length };
-  return blobs;
+  /* only timestamped frames are trusted; an older cache without timestamps is
+   * discarded and re-extracted from the video */
+  if (Array.isArray(cached) && cached.length >= 3 && cached.every(vfValidItem)) {
+    window.__vfLast = { vehicleId, fromCache: true, frames: cached.length };
+    return cached;
+  }
+  const items = await vfExtract(url);
+  if (items.length) await vfCachePut(base, items);
+  window.__vfLast = { vehicleId, fromCache: false, frames: items.length };
+  return items;
 }
 
 async function decorateVehicleWithFrames(vehicleId, url, serverFrames) {
@@ -1196,10 +1217,12 @@ async function decorateVehicleWithFrames(vehicleId, url, serverFrames) {
     } else {
       /* legacy/current vehicles: extract frames from THIS vehicle's own video
        * in the visitor's browser (cached per device), or do nothing → CSS fallback */
-      const blobs = await vfGetFrames(vehicleId, url);
-      if (!blobs || blobs.length < 3) return;
-      window.__dmFrameBlobs = blobs;
-      urls = blobs.map((b) => { const u = URL.createObjectURL(b); __frameUrls.push(u); return u; });
+      const items = await vfGetFrames(vehicleId, url);
+      if (!items || items.length < 3) return;
+      /* timestamped frames of this exact vehicle's video, shared with the
+       * component gallery below */
+      window.__dmFrameBlobs = items;
+      urls = items.map((it) => { const u = URL.createObjectURL(it.blob); __frameUrls.push(u); return u; });
       if (window.__vfLast && window.__vfLast.vehicleId === vehicleId) window.__vfLast.fromServer = false;
       else window.__vfLast = { vehicleId, fromServer: false, fromCache: false, frames: urls.length };
     }
@@ -2948,7 +2971,7 @@ async function viewVehicle(m) {
     </section>
 
     <section class="section sec-parts">${dBanner('search', 'Explore the components', 'Vehicle parts gallery', 'tap any component for details')}
-      <p class="muted" style="margin:-4px 0 16px">Explore the components of this <b>${esc(v.brand)} ${esc(v.model)} ${esc(yearText(v))}</b>. Every image below is a screenshot extracted from this vehicle’s own walkaround video. Only components that are clearly visible in the video are shown — nothing is sourced from the internet or from any other vehicle.</p>
+      <p class="muted" style="margin:-4px 0 16px">Explore the components of this <b>${esc(v.brand)} ${esc(v.model)} ${esc(yearText(v))}</b>. Every image below is a screenshot extracted from this vehicle’s own walkaround video, and each one keeps its original video timestamp. Only components that are clearly visible in the video are shown — nothing is sourced from the internet or from any other vehicle. A component that is not visible in the video is simply not displayed.</p>
       <div id="partsGallery" class="parts-gallery"><div class="parts-loading">Extracting frames from this vehicle's video…</div></div>
     </section>
 
@@ -3535,7 +3558,7 @@ window.addEventListener('pageshow', () => {});
   getMeta().catch(() => {});
   api('/api/home').then((h) => { state.settings = (h && h.settings) || {}; applySettings(h); }).catch(() => {});
   await route(location.pathname + location.search, true);
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=94').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=96').catch(() => {});
 })();
 /* Android app installation (Chrome "Add to Home screen" flow) */
 window.__pwaPrompt = null;
