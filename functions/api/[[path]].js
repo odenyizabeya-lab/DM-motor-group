@@ -2638,7 +2638,20 @@ route('POST', '/api/payments', async ({ env, request, ip, ctx }) => {
   });
   let row;
   if (prior) {
-    await L.rest.update(env, 'orders', { id: `eq.${prior.id}` }, { notes }, true);
+    const priorStatus = readPayment(prior).status;
+    /* never reset a paid order, and never wipe a receipt the customer
+       already submitted: those orders are returned exactly as they are */
+    if (priorStatus === 'confirmed') {
+      return L.json({ ok: true, alreadyPaid: true, reference, id: prior.id, amount: Number(prior.amount || amount), currency: prior.currency || currency });
+    }
+    if (priorStatus === 'payment_submitted' || priorStatus === 'under_verification') {
+      return L.json({ ok: true, reference, id: prior.id, amount: Number(prior.amount || amount), currency: prior.currency || currency,
+        message: 'Your transfer receipt is already with our accounts team — they are verifying it.' });
+    }
+    /* a fresh attempt: rewrite the payment payload AND reopen the order so
+       the customer can transfer and upload again */
+    await L.rest.update(env, 'orders', { id: `eq.${prior.id}` },
+      { notes, status: ORDER_STATUS_FOR_PAYMENT.awaiting_payment }, true);
     row = { id: prior.id };
   } else {
     row = await L.rest.insert(env, 'orders', {
