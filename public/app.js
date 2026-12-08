@@ -962,15 +962,22 @@ window.addEventListener('popstate', () => {
 
 /* =====================================================================
    PROFESSIONAL VEHICLE INTRODUCTION PROMOTION
-   A compact, muted showroom presentation in the corner - never a full-screen
-   blocker. Shown once per browsing session; dismissible; never touches
-   navigation, vehicle videos, purchase or checkout. The website itself is
-   usable immediately.
+   A small, centered, automatically rotating vehicle showcase. One real
+   listing at a time - slide away, slide in the next - cycling through ALL
+   published showroom vehicles forever. Muted, dismissible, shown once per
+   session, never a full-screen blocker. Never touches navigation, vehicle
+   videos, purchase or checkout. The website remains immediately usable.
    ===================================================================== */
 const DM_PROMO_SESSION_KEY = 'dm_intro_promo_shown';
-const DM_PROMO_VIDEO = 'https://gevxgqdevaanmxqzverv.supabase.co/storage/v1/object/public/vehicle-media/v252/source-252-mwvt391u.mp4';
+const DM_PROMO_STEP_MS = 4500;
+
+let __promoVehicles = [];
+let __promoIndex = 0;
+let __promoTimer = null;
+let __promoRotating = false;
 
 function dismissIntroPromo() {
+  if (__promoTimer) { clearInterval(__promoTimer); __promoTimer = null; }
   const el = document.getElementById('dmIntroPromo');
   if (el) {
     el.classList.remove('in');
@@ -979,41 +986,98 @@ function dismissIntroPromo() {
   try { sessionStorage.setItem(DM_PROMO_SESSION_KEY, '1'); } catch {}
 }
 
-function showIntroPromo() {
-  /* show only on the homepage, only once per browsing session */
+async function loadPromoVehicles() {
+  const all = [];
+  try {
+    const first = await api('/api/vehicles?per=100&page=1');
+    all.push(...(first.items || []));
+    for (let p = 2; p <= Math.min(first.pages || 1, 5); p++) {
+      const j = await api(`/api/vehicles?per=100&page=${p}`);
+      all.push(...(j.items || []));
+    }
+  } catch { /* showroom unreachable - show nothing */ }
+  return all;
+}
+
+function promoSlide(v) {
+  const av = vehicleAvailability(v);
+  const hasPrice = Number(v.price) > 0;
+  const statusText = av.buyable ? 'AVAILABLE' : av.key === 'reserved' ? 'RESERVED' : av.key === 'sold' ? 'SOLD OUT' : av.label.toUpperCase();
+  const cur = v.currency || 'USD';
+  const priceText = hasPrice ? fmtMoney(Number(v.price), cur) : 'Price on request';
+  const title = `${v.brand} ${v.model}`.trim();
+  const year = yearText(v);
+  const photo = v.cover || v.coverFull || '';
+  const img = photo;
+  return `<div class="dm-intro-slide">
+      ${img ? `<img class="dm-intro-photo" src="${esc(img)}" alt="${esc(title)}" loading="eager" onerror="this.hidden=true">` : `<div class="dm-intro-photo dm-intro-noimg">${esc(v.brand || 'Vehicle')}</div>`}
+      <div class="dm-intro-info">
+        <span class="dm-intro-name">${esc(title)}</span>
+        ${year ? `<span class="dm-intro-year">${esc(year)}</span>` : ''}
+        <span class="dm-intro-price">${esc(priceText)}</span>
+        <span class="dm-intro-status ${av.tone || ''}">${esc(statusText)}</span>
+        <a class="btn btn-gold dm-intro-go" href="/vehicles/${esc(v.slug)}">VIEW DETAILS</a>
+      </div>
+    </div>`;
+}
+
+function renderPromoSlide(el, v) {
+  const stage = el.querySelector('.dm-intro-stage');
+  const prev = stage.querySelector('.dm-intro-slide');
+  if (prev) {
+    prev.classList.remove('in');
+    prev.classList.add('out');
+    setTimeout(() => { if (prev.parentNode) prev.parentNode.removeChild(prev); }, 300);
+  }
+  const tmp = document.createElement('div');
+  tmp.innerHTML = promoSlide(v);
+  const slide = tmp.firstElementChild;
+  stage.appendChild(slide);
+  requestAnimationFrame(() => requestAnimationFrame(() => slide.classList.add('in')));
+  const link = slide.querySelector('a[href]');
+  if (link) link.onclick = (e) => { e.preventDefault(); const href = link.getAttribute('href'); dismissIntroPromo(); route(href); };
+}
+
+async function promoRotateTick() {
+  const el = document.getElementById('dmIntroPromo');
+  if (!el) { if (__promoTimer) { clearInterval(__promoTimer); __promoTimer = null; } return; }
+  if (!__promoVehicles.length) return;
+  if (__promoIndex === 0) {
+    try { const fresh = await loadPromoVehicles(); if (fresh.length) __promoVehicles = fresh; } catch {}
+  }
+  renderPromoSlide(el, __promoVehicles[__promoIndex % __promoVehicles.length]);
+  __promoIndex = (__promoIndex + 1) % __promoVehicles.length;
+  const bar = el.querySelector('.dm-intro-progress > i');
+  if (bar) { bar.style.transition = 'none'; bar.style.width = '0%'; void bar.offsetWidth; bar.style.transition = `width ${DM_PROMO_STEP_MS}ms linear`; bar.style.width = '100%'; }
+}
+
+async function showIntroPromo() {
   if (location.pathname !== '/') return;
   try { if (sessionStorage.getItem(DM_PROMO_SESSION_KEY) === '1') return; } catch {}
   if (document.getElementById('dmIntroPromo')) return;
+  __promoVehicles = await loadPromoVehicles();
+  if (!__promoVehicles.length) return;
+  if (document.getElementById('dmIntroPromo')) return;
+  try { if (sessionStorage.getItem(DM_PROMO_SESSION_KEY) === '1') return; } catch {}
 
   const el = document.createElement('aside');
   el.id = 'dmIntroPromo';
-  el.className = 'dm-intro-promo';
+  el.className = 'dm-intro-promo dm-intro-rotating';
   el.setAttribute('role', 'region');
-  el.setAttribute('aria-label', 'DM Motor Group vehicle presentation');
+  el.setAttribute('aria-label', 'DM Motor Group vehicle showcase');
   el.innerHTML = `
     <button type="button" class="dm-intro-close" id="dmIntroClose" aria-label="Close promotion">✕</button>
-    <div class="dm-intro-media" aria-hidden="true">
-      <video muted playsinline loop preload="metadata" disablepictureinpicture controlslist="nodownload noplaybackrate" src="${esc(DM_PROMO_VIDEO)}"></video>
-      <span class="dm-intro-sheen"></span>
-    </div>
-    <div class="dm-intro-body">
-      <span class="dm-intro-eyebrow">DM MOTOR GROUP</span>
-      <p class="dm-intro-title">An international automobile company.</p>
-      <p class="dm-intro-copy">Every listing, fully shown. Find your vehicle in our showroom.</p>
-      <div class="dm-intro-actions">
-        <a class="btn btn-gold dm-intro-go" id="dmIntroExplore" href="/vehicles">Explore Showroom</a>
-      </div>
-    </div>`;
+    <div class="dm-intro-eyebrow">DM MOTOR GROUP</div>
+    <div class="dm-intro-stage" aria-live="polite"></div>
+    <div class="dm-intro-progress"><i></i></div>`;
   document.body.appendChild(el);
-  const vid = el.querySelector('video');
-  if (vid) {
-    vid.muted = true; vid.volume = 0;
-    const p = vid.play(); if (p && p.catch) p.catch(() => { /* autoplay refused - still a still frame */ });
-  }
   document.getElementById('dmIntroClose').onclick = dismissIntroPromo;
-  const explore = document.getElementById('dmIntroExplore');
-  if (explore) explore.onclick = (e) => { e.preventDefault(); dismissIntroPromo(); route('/vehicles'); };
   requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in')));
+  __promoIndex = 0;
+  await promoRotateTick();
+  if (__promoTimer) clearInterval(__promoTimer);
+  __promoTimer = setInterval(promoRotateTick, DM_PROMO_STEP_MS);
+  __promoRotating = true;
 }
 
 /* ===================== Back navigation =====================
