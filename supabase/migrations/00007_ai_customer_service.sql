@@ -23,7 +23,7 @@ create table if not exists public.ai_settings (
   from_email            text not null default '',
   reply_domain          text not null default '',
   admin_email           text not null default '',
-  timezone              text not null default 'Asia/Dubai',
+  timezone              text not null default 'America/Chicago',
   tone                  text not null default 'warm, professional, respectful and reassuring',
   instructions          text not null default '',
   signature             text not null default 'Warm regards,',

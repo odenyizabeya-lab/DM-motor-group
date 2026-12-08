@@ -75,7 +75,7 @@ function renderEmail({ businessName = 'DM Motor Group', teamName = 'Customer Rel
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:620px;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #e6e1d7">
         <tr><td style="background:#0d0f12;padding:26px 32px;border-bottom:3px solid #c9a227">
           <div style="font-family:Georgia,'Times New Roman',serif;font-size:23px;letter-spacing:2px;color:#f5efe0">${esc(businessName)}</div>
-          <div style="font-size:10.5px;letter-spacing:3px;color:#c9a227;margin-top:4px;text-transform:uppercase">Premium International Automobiles</div>
+          <div style="font-size:10.5px;letter-spacing:3px;color:#c9a227;margin-top:4px;text-transform:uppercase">United States Automobile Dealership</div>
         </td></tr>
         <tr><td style="padding:32px 32px 8px">${body}</td></tr>
         <tr><td style="padding:8px 32px 30px">

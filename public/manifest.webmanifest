@@ -1,7 +1,7 @@
 {
   "name": "DM Motor Group",
   "short_name": "DM Motors",
-  "description": "Premium international automobile dealership — Android mobile application with full spec sheets, photographs and full-length video presentations.",
+  "description": "United States automobile dealership - Android mobile application with full spec sheets, photographs and full-length video presentations for domestic and international customers.",
   "start_url": "/?utm_source=pwa",
   "scope": "/",
   "display": "standalone",

@@ -26,7 +26,7 @@ for (const [p, label] of GETS) {
 console.log('\n=== POST endpoints (method-correct probe)');
 const POSTS = [
   ['/api/enquiries', { name: 'Probe', email: 'probe@example.com', message: 'Automated availability probe.' }],
-  ['/api/inspections', { vehicleId: 46, name: 'Probe', email: 'probe@example.com', phone: '+27000000000' }],
+  ['/api/inspections', { vehicleId: 46, name: 'Probe', email: 'probe@example.com', phone: '+15550001111' }],
   ['/api/webhooks/resend', { type: 'email.received', data: {} }],
   ['/api/auth/login', { email: 'probe@example.com', password: 'wrong-password-probe' }],
 ];

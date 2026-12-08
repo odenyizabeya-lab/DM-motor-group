@@ -27,7 +27,7 @@ const r = await evl(`(() => {
   const t = document.body.innerText;
   return {
     heroTitle: /DM Motor Group/.test((document.querySelector('.hero-title')||{}).innerText || ''),
-    heroTag: /Exceptional Automobiles/.test(t), kicker: /INTERNATIONAL AUTOMOBILE DEALERSHIP/i.test(t),
+    heroTag: /Exceptional Automobiles/.test(t), kicker: /United States Automobile Dealership/i.test(t),
     searchTabs: document.querySelectorAll('#searchPanel .sp-tab').length,
     trustBlocks: document.querySelectorAll('#app .trust').length,
     claims: /verified vehicles|accurate descriptions|escrow payments/i.test(document.querySelector('#topbar').innerText),

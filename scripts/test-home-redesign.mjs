@@ -67,15 +67,15 @@ const hdr = await evl(`(() => {
     accurate: /accurate descriptions/i.test(tb),
     escrow: /escrow/i.test(tb),
     contact: /contact dealership/i.test(tb),
-    phone: /\\+971/.test(tb),
-    location: /dubai/i.test(tb),
+    phone: /\+971|\+44|\+971|\+1 555/.test(tb),
+    location: /dubai|united arab|emirates|al awir|uae/i.test(tb),
   };
 })()`);
 check('topbar: no "Verified vehicles"', hdr && !hdr.verified);
 check('topbar: no "Accurate descriptions"', hdr && !hdr.accurate);
 check('topbar: no "Escrow payments"', hdr && !hdr.escrow);
 check('topbar: no "Contact dealership" cta', hdr && !hdr.contact);
-check('topbar: quiet factual items kept (phone/location)', hdr && hdr.phone && hdr.location);
+check('topbar: no phone and no Dubai/UAE location', hdr && !hdr.phone && !hdr.location);
 
 /* --- stat cards --- */
 const stats = await evl(`(() => ({
@@ -92,7 +92,7 @@ const hero = await evl(`(() => {
     title: /DM Motor Group/i.test(t),
     tag: /Exceptional Automobiles\\. Distinctive Standards\\./i.test(t),
     desc: /carefully presented collection of exceptional automobiles/i.test(t),
-    kicker: /International Automobile Dealership/i.test(t),
+    kicker: /United States Automobile Dealership/i.test(t),
     cta: !!document.querySelector('.hero-lux a[href="/vehicles"]') && !!document.querySelector('.hero-lux a[href="/videos"]'),
     photoImgsOutsideBackdrop: [...document.querySelectorAll('.hero-lux img')].filter((i) => !i.closest('.hero-backdrop')).length,
   };

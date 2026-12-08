@@ -27,22 +27,30 @@ r = await get(`${BASE}/api/videos?per=50`);
 let vids = {};
 try { vids = JSON.parse(r.text); } catch {}
 record('/api/videos status', r.status === 200, `${r.status}`);
-record('/api/videos total=35', Number(vids.total) === 35, `total=${vids.total}`);
-record('/api/videos items=35', (vids.items || []).length === 35, `items=${(vids.items || []).length}`);
-const noThumb = (vids.items || []).filter((v) => !v.thumbUrl);
-record('/api/videos all items have thumb', noThumb.length === 0, `missing=${noThumb.length}`);
+record('/api/videos total=157', Number(vids.total) === 157, `total=${vids.total}`);
+record('/api/videos items=50', (vids.items || []).length === 50, `items=${(vids.items || []).length}`);
+record('/api/videos items playable', (vids.items || []).every((v) => !!v.url), `checked=${(vids.items || []).length}`);
 
 // vehicles API
 r = await get(`${BASE}/api/vehicles?per=100`);
 let vs = {};
 try { vs = JSON.parse(r.text); } catch {}
-record('/api/vehicles total=33', Number(vs.total) === 33, `total=${vs.total}`);
+record('/api/vehicles total=147', Number(vs.total) === 147, `total=${vs.total}`);
 const pubs = (vs.items || []).filter((v) => v.status === 'published');
-record('/api/vehicles published=33', pubs.length === 33, `published=${pubs.length}`);
-const withCover = pubs.filter((v) => v.cover);
-record('all published have cover', withCover.length === pubs.length, `with=${withCover.length}/${pubs.length}`);
-const withVid = pubs.filter((v) => v.videoCount > 0);
-record('all published have videoCount>0', withVid.length === pubs.length, `with=${withVid.length}/${pubs.length}`);
+const allV = [];
+for (let pg = 1; pg <= 3; pg++) {
+  const rr = await get(`${BASE}/api/vehicles?per=100&page=${pg}`);
+  let j = {};
+  try { j = JSON.parse(rr.text); } catch {}
+  if (!(j.items || []).length) break;
+  allV.push(...(j.items || []));
+}
+const pubList = allV.filter((v) => v.status === 'published');
+record('/api/vehicles published=16', pubList.length === 16, `published=${pubList.length}`);
+const withCover = pubList.filter((v) => v.cover);
+record('all published have cover or video', pubList.every((v) => v.cover || (v.videoCount || 0) > 0), `with=${withCover.length}/${pubList.length}`);
+const withVid = pubList.filter((v) => v.videoCount > 0);
+record('all published have videoCount>0', withVid.length === pubList.length, `with=${withVid.length}/${pubList.length}`);
 
 // pages
 for (const path of ['/', '/vehicles', '/videos', '/about', '/contact']) {

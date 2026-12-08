@@ -492,7 +492,7 @@ async function missingTables(env, tables) {
 }
 
 /* ------------------------------------------------------------- constants */
-const ENQ_TYPES_ = ['price', 'question', 'pictures', 'videos', 'inspection', 'testdrive', 'delivery', 'purchase', 'whatsapp', 'livevideo'];
+const ENQ_TYPES_ = ['price', 'question', 'pictures', 'videos', 'inspection', 'testdrive', 'delivery', 'purchase'];
 const IMG_EXT_ = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
 const VID_EXT_ = ['mp4', 'webm', 'm4v', 'mov'];
 const VEHICLE_STATUSES_ = ['draft', 'published', 'reserved', 'sold'];

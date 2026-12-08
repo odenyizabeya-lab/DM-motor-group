@@ -65,7 +65,7 @@ const h = await evl(`api('/api/admin/youtube/history').then(r => ({ ok: Array.is
 check('history endpoint answers safely', h && h.ok === true && h.n === 0, JSON.stringify(h));
 
 /* settings save must FAIL cleanly pre-migration (honest error, not silent) */
-const s = await evl(`api('/api/admin/youtube/settings', { method: 'PUT', body: { enabled: false, publish_hour: 10, timezone: 'Asia/Dubai' } }).then(r => ({ ok: true })).catch(e => ({ err: e.message }))`);
+const s = await evl(`api('/api/admin/youtube/settings', { method: 'PUT', body: { enabled: false, publish_hour: 10, timezone: 'America/Chicago' } }).then(r => ({ ok: true })).catch(e => ({ err: e.message }))`);
 check('settings save shows clear error until migration is run', s && (!!s.err || s.ok === true), s && (s.err || '').slice(0, 80));
 
 /* connect-url: clear 503 until Google OAuth is configured */

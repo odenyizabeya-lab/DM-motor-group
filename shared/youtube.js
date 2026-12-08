@@ -46,7 +46,7 @@ export async function saveSettings(env, patch) {
     paused: (v) => !!v,
     publish_hour: (v) => mathInt(v, 0, 23),
     publish_minute: (v) => mathInt(v, 0, 59),
-    timezone: (v) => String(v || 'Asia/Dubai').slice(0, 64),
+    timezone: (v) => String(v || 'America/Chicago').slice(0, 64),
     videos_per_day: (v) => mathInt(v, 1, 4),
     frequency_days: (v) => mathInt(v, 1, 3650),
     selection_mode: (v) => (['auto', 'manual'].includes(v) ? v : 'auto'),
@@ -244,11 +244,11 @@ export function buildMetadata(v, baseUrl, settings) {
     'DM Motor Group',
     'Discover exceptional automobiles and contact our dealership for purchasing enquiries, inspections and further information.',
     '',
-    ['#DMMotorGroup', '#' + String(v.brand || '').replace(/[^A-Za-z0-9]/g, ''), v.year ? `#${v.year}Car` : null, '#Dubai'].filter(Boolean).join(' '),
+    ['#DMMotorGroup', '#' + String(v.brand || '').replace(/[^A-Za-z0-9]/g, ''), v.year ? `#${v.year}Car` : null, '#VehiclePresentation'].filter(Boolean).join(' '),
   ].join('\n');
   const tags = [...new Set([
     v.brand, v.model, `${v.brand} ${v.model}`, v.year ? `${v.year} ${v.brand}` : null, v.brand ? `${v.brand} for sale` : null,
-    v.body_type, 'DM Motor Group', 'Dubai', ...((settings && settings.tags) || []),
+    v.body_type, 'DM Motor Group', 'United States', ...((settings && settings.tags) || []),
   ].filter(Boolean).map((t) => String(t).trim()).filter(Boolean))].slice(0, 12);
   return { title, description: desc, tags, listing };
 }
@@ -405,7 +405,7 @@ export async function tick(env, { force = false } = {}) {
   if (!s.enabled && !force) return { ok: true, skipped: 'disabled' };
   if (s.paused) return { ok: true, skipped: 'paused' };
   if (!force) {
-    const tz = s.timezone || 'Asia/Dubai';
+    const tz = s.timezone || 'America/Chicago';
     const now = new Date();
     const here = tzParts(now, tz);
     const last = s.last_run_at ? tzParts(new Date(s.last_run_at), tz) : null;

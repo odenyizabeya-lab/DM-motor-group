@@ -16,18 +16,21 @@ const esc = (s) => String(s == null ? '' : s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const SPA_TITLES = new Map([
-  ['/', 'DM Motor Group — Premium International Automobile Dealership'],
-  ['/vehicles', 'Showroom — Browse Premium Vehicles | DM Motor Group'],
-  ['/videos', 'Video Presentations | DM Motor Group'],
-  ['/compare', 'Compare Vehicles | DM Motor Group'],
-  ['/contact', 'Contact the Dealership | DM Motor Group'],
-  ['/account', 'Customer Account | DM Motor Group'],
-  ['/about', 'About DM Motor Group | Premium International Automobile Dealership'],
+  ['/', 'DM Motor Group — United States Automobile Dealership'],
+  ['/vehicles', 'Vehicle Showroom — DM Motor Group'],
+  ['/videos', 'Video Presentations — DM Motor Group'],
+  ['/compare', 'Compare Vehicles — DM Motor Group'],
+  ['/contact', 'Contact Us — DM Motor Group'],
+  ['/account', 'Customer Account — DM Motor Group'],
+  ['/about', 'About DM Motor Group | United States Automobile Dealership'],
   ['/faq', 'Frequently Asked Questions | DM Motor Group'],
   ['/terms', 'Terms and Conditions of Sale | DM Motor Group'],
   ['/privacy', 'Privacy Policy | DM Motor Group'],
   ['/refund', 'Refund and Cancellation Policy | DM Motor Group'],
   ['/delivery', 'Delivery Information | DM Motor Group'],
+  ['/international', 'International Shipping & Delivery | DM Motor Group'],
+  ['/inspection', 'Vehicle Inspection Policy | DM Motor Group'],
+  ['/trust', 'Customer Trust | DM Motor Group'],
   ['/support', 'Customer Support | DM Motor Group'],
   ['/verification', 'Business Verification — DM Motor Group'],
   ['/company', 'Company Information — DM Motor Group'],
@@ -35,7 +38,7 @@ const SPA_TITLES = new Map([
 
 const HTML = HTML_HEADERS;
 
-const SPA_DESC = 'Premium, luxury, SUV, sports and electric vehicles with full specifications, photography and full-length video presentations. Trusted international motor dealership.';
+const SPA_DESC = 'United States automobile dealership presenting exceptional luxury, SUV, sports and electric vehicles with full specifications, photography and full-length video presentations for domestic and international customers.';
 
 /* Replace the SEO placeholders in a served HTML document.  This must run for
  * every HTML response, including index.html returned by the static asset
@@ -43,7 +46,7 @@ const SPA_DESC = 'Premium, luxury, SUV, sports and electric vehicles with full s
 function renderHtml(html, pathname, base, notFound = false) {
   const title = notFound
     ? 'Page not found — DM Motor Group'
-    : (SPA_TITLES.get(pathname) || 'DM Motor Group — Premium International Automobile Dealership');
+    : (SPA_TITLES.get(pathname) || 'DM Motor Group — United States Automobile Dealership');
   return String(html).replace(/__(TITLE|DESC|URL|IMG|TYPE|LD)__/g, (m, k) => ({
     TITLE: esc(title),
     DESC: esc(SPA_DESC),

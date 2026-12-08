@@ -179,7 +179,7 @@ try {
   rec('banner changes persisted', banner && banner.title === 'Audit banner v2' && banner.active === true);
 
   /* ================= TESTIMONIALS ================= */
-  r = await call('/api/admin/testimonials', { method: 'POST', token, body: { name: 'Audit Person', text: 'Audit review text.', rating: 4, location: 'Dubai' } });
+  r = await call('/api/admin/testimonials', { method: 'POST', token, body: { name: 'Audit Person', text: 'Audit review text.', rating: 4, location: 'Garland, TX, USA' } });
   const tid = r.data.id;
   rec('testimonial created', r.status === 200 && !!tid, `id=${tid}`);
   cleanup.push(() => call(`/api/admin/testimonials/${tid}`, { method: 'DELETE', token }));

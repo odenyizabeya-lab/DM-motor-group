@@ -7,12 +7,12 @@ const esc = (s) => String(s == null ? '' : s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const TITLES = {
-  '/': 'DM Motor Group — Premium International Automobile Dealership',
-  '/vehicles': 'Showroom — Browse Premium Vehicles | DM Motor Group',
-  '/videos': 'Video Presentations | DM Motor Group',
-  '/compare': 'Compare Vehicles | DM Motor Group',
-  '/contact': 'Contact the Dealership | DM Motor Group',
-  '/account': 'Customer Account | DM Motor Group',
+  '/': 'DM Motor Group — United States Automobile Dealership',
+  '/vehicles': 'Vehicle Showroom — DM Motor Group',
+  '/videos': 'Video Presentations — DM Motor Group',
+  '/compare': 'Compare Vehicles — DM Motor Group',
+  '/contact': 'Contact Us — DM Motor Group',
+  '/account': 'Customer Account — DM Motor Group',
 };
 
 export async function onRequest({ request, env }) {
@@ -35,7 +35,7 @@ export async function onRequest({ request, env }) {
   let html = await shell.text();
   html = html.replace(/__(TITLE|DESC|URL|IMG|TYPE|LD)__/g, (m, k) => ({
     TITLE: esc(title),
-    DESC: esc('Premium, luxury, SUV, sports and electric vehicles with full specifications, photography and full-length video presentations.'),
+    DESC: esc('United States automobile dealership presenting exceptional luxury, SUV, sports and electric vehicles with full specifications, photography and full-length video presentations for domestic and international customers.'),
     URL: esc(base + url.pathname),
     IMG: esc(base + '/assets/hero.svg'),
     TYPE: esc('website'),

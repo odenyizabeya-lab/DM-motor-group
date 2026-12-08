@@ -62,7 +62,7 @@ const j = async (path, opts = {}) => {
   const A = { Authorization: `Bearer ${adminT}` }, M = { Authorization: `Bearer ${mgrT}` };
 
   // CSRF: cookie-authed without CSRF header must fail — simulate via cookie login
-  const reg = await j('/api/auth/register', { method: 'POST', body: JSON.stringify({ name: 'Test Buyer', email: `buyer${Date.now()}@example.com`, password: 'Password#1', phone: '+44 7700 900123' }) });
+  const reg = await j('/api/auth/register', { method: 'POST', body: JSON.stringify({ name: 'Test Buyer', email: `buyer${Date.now()}@example.com`, password: 'Password#1', phone: '+15550001111' }) });
   ok('customer account created', reg.status === 200 && reg.data.token);
   const cTok = reg.data.token;
   const me = await j('/api/auth/me', { headers: { Authorization: `Bearer ${cTok}` } });
@@ -77,7 +77,7 @@ const j = async (path, opts = {}) => {
   const withCsrfBody = await withCsrf.json();
   ok('cookie-authed request WITH app header passes guard (reaches validation)', withCsrf.status === 400 && !!withCsrfBody.error);
 
-  const mk = await j('/api/admin/vehicles', { method: 'POST', headers: A, body: JSON.stringify({ brand: 'Test Motor Co', model: 'Prototype S', year: 2024, price: 66000, mileage: 1500, status: 'draft', bodyType: 'SUV', fuel: 'Hybrid', transmission: 'Automatic', vin: 'TESTVIN000000001', location: 'Dubai, UAE Showroom', description: 'Test listing created by the E2E suite.', features: ['Feature A', 'Feature B'], safetyFeatures: ['Airbags'], category: 'suv' }) });
+  const mk = await j('/api/admin/vehicles', { method: 'POST', headers: A, body: JSON.stringify({ brand: 'Test Motor Co', model: 'Prototype S', year: 2024, price: 66000, mileage: 1500, status: 'draft', bodyType: 'SUV', fuel: 'Hybrid', transmission: 'Automatic', vin: 'TESTVIN000000001', location: 'Garland, TX, USA', description: 'Test listing created by the E2E suite.', features: ['Feature A', 'Feature B'], safetyFeatures: ['Airbags'], category: 'suv' }) });
   ok('create vehicle draft', mk.status === 200 && mk.data.id, JSON.stringify(mk.data));
   const vid = mk.data.id, vslug = mk.data.slug;
   const pub404 = await fetch(`${BASE}/api/vehicles/${vslug}`);
@@ -130,7 +130,7 @@ const j = async (path, opts = {}) => {
   const unf = await j(`/api/favourites/${list.data.items[0].id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${cTok}` } });
   ok('remove favourite', unf.status === 200);
 
-  const enq = await j('/api/enquiries', { method: 'POST', headers: { Authorization: `Bearer ${cTok}` }, body: JSON.stringify({ vehicleId: list.data.items[0].id, type: 'inspection', name: 'Test Buyer', email: `buyer${'@example.com'}`, phone: '+44 7700 900123', message: `I would like to book a physical inspection this weekend. Ref ${Date.now()}.` }) });
+  const enq = await j('/api/enquiries', { method: 'POST', headers: { Authorization: `Bearer ${cTok}` }, body: JSON.stringify({ vehicleId: list.data.items[0].id, type: 'inspection', name: 'Test Buyer', email: `buyer${'@example.com'}`, phone: '+15550001111', message: `I would like to book a physical inspection this weekend. Ref ${Date.now()}.` }) });
   ok('submit enquiry (inspection)', enq.status === 200 && enq.data.id);
   const lenq = await j('/api/my/enquiries', { headers: { Authorization: `Bearer ${cTok}` } });
   ok('customer sees own enquiry history', lenq.data.length >= 1 && lenq.data[0].vehicleTitle);
@@ -141,7 +141,7 @@ const j = async (path, opts = {}) => {
   const aenq = await j('/api/admin/enquiries', { headers: A });
   ok('admin sees enquiry (incl. vehicle + account link)', aenq.data.length >= 1 && aenq.data.some((e) => e.type === 'inspection') && aenq.data.some((e) => e.account_name === 'Test Buyer'));
   const target = aenq.data.find((e) => e.type === 'inspection');
-  const upd = await j(`/api/admin/enquiries/${target.id}`, { method: 'PUT', headers: A, body: JSON.stringify({ status: 'responded', adminNotes: 'Inspection slot offered for Saturday 10:00.', respond: 'Good news — an inspection slot is available at the Dubai showroom on Saturday at 10:00.' }) });
+  const upd = await j(`/api/admin/enquiries/${target.id}`, { method: 'PUT', headers: A, body: JSON.stringify({ status: 'responded', adminNotes: 'Inspection slot offered for Saturday 10:00.', respond: 'Good news — an inspection slot is available at the dealership showroom on Saturday at 10:00.' }) });
   ok('admin updates status + notes + notifies', upd.status === 200);
   const notif = await j('/api/notifications', { headers: { Authorization: `Bearer ${cTok}` } });
   ok('customer received dealership notification', notif.data.items.length >= 2 && notif.data.unread >= 1);

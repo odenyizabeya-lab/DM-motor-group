@@ -22,7 +22,7 @@ create table if not exists public.youtube_settings (
   paused                 boolean      not null default false,
   publish_hour           smallint     not null default 10 check (publish_hour between 0 and 23),
   publish_minute         smallint     not null default 0   check (publish_minute between 0 and 59),
-  timezone               text         not null default 'Asia/Dubai',
+  timezone               text         not null default 'America/Chicago',
   videos_per_day         smallint     not null default 1   check (videos_per_day between 1 and 4),
   frequency_days         integer      not null default 30  check (frequency_days >= 1),
   selection_mode         text         not null default 'auto' check (selection_mode in ('auto', 'manual')),

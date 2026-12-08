@@ -278,7 +278,7 @@ export async function generateWebAiReply(env, conversation) {
     `Dealership: ${(p.company_name || s.business_name || 'DM Motor Group')}`,
     `Customer: ${conversation.customer_name || 'not provided'} <${conversation.customer_email || 'not provided'}>`,
     'Channel: DM Motor Group website messaging (no phone calls, no email)',
-    `Showroom: ${p.address_primary || p.address || 'Dubai, United Arab Emirates'}`,
+    `Showroom: ${p.address_primary || p.address || '3005 Flameleaf St, Garland, TX, United States'}`,
     `Hours: ${p.hours || 'Monday to Saturday, 9:00-19:00'}`,
     `Payment policy: ${p.payment_info || 'Payments are made through verified dealership bank details, confirmed in writing by the accounts team.'}`,
     '',
