@@ -2638,7 +2638,7 @@ route('POST', '/api/payments', async ({ env, request, ip, ctx }) => {
   });
   let row;
   if (prior) {
-    await L.rest.update(env, 'orders', { id: `eq.${prior.id}` }, { notes, updated_at: new Date().toISOString() }, true);
+    await L.rest.update(env, 'orders', { id: `eq.${prior.id}` }, { notes }, true);
     row = { id: prior.id };
   } else {
     row = await L.rest.insert(env, 'orders', {
@@ -2907,7 +2907,7 @@ route('POST', '/api/payments/online', async ({ env, request, ctx }) => {
   });
   let row;
   if (prior) {
-    await L.rest.update(env, 'orders', { id: `eq.${prior.id}` }, { notes, updated_at: new Date().toISOString() }, true);
+    await L.rest.update(env, 'orders', { id: `eq.${prior.id}` }, { notes }, true);
     row = { id: prior.id };
   } else {
     row = await L.rest.insert(env, 'orders', {
@@ -2952,7 +2952,7 @@ route('POST', '/api/payments/flutterwave/verify', async ({ env, request, ctx }) 
   /* Flutterwave reports the charged amount in minor units; the order stores the major unit */
   const fwPaidMajor = Math.abs(Number(tx.amount) || 0) / 100;
   notes.payment.paidAmount = Math.max(fwPaidMajor, Number(notes.payment.paidAmount || 0), Number(pay.paidAmount || 0));
-  await L.rest.update(env, 'orders', { id: `eq.${row.id}` }, { notes: JSON.stringify(notes), status: 'completed', updated_at: new Date().toISOString() }, true);
+  await L.rest.update(env, 'orders', { id: `eq.${row.id}` }, { notes: JSON.stringify(notes), status: 'completed' }, true);
   if (ctx) ctx.waitUntil(L.logActivity(env, 'customer', 'flutterwave_payment_verified', `${reference} - ${notes.payment.flwRef}`));
   return L.json({ ok: true, status: 'confirmed', reference, id: row.id, amount: Number(notes.payment.paidAmount || 0), currency: row.currency || '' });
 });
@@ -3806,7 +3806,7 @@ route('POST', '/api/webhooks/flutterwave', async ({ env, request, ctx }) => {
   notes.payment.confirmedBy = 'flutterwave_webhook';
   notes.payment.flwRef = String(tx.flw_ref || notes.payment.flwRef || '');
   notes.payment.paidAmount = Math.max(paidMajor, Number(notes.payment.paidAmount || 0));
-  await L.rest.update(env, 'orders', { id: `eq.${row.id}` }, { notes: JSON.stringify(notes), status: 'completed', updated_at: new Date().toISOString() }, true);
+  await L.rest.update(env, 'orders', { id: `eq.${row.id}` }, { notes: JSON.stringify(notes), status: 'completed' }, true);
   if (ctx) ctx.waitUntil(L.logActivity(env, 'flutterwave_webhook', 'online_payment_confirmed', `${reference} - ${notes.payment.flwRef}`));
   return L.json({ ok: true, status: 'confirmed', id: row.id, reference });
 });
