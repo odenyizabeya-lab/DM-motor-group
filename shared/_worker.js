@@ -34,6 +34,7 @@ const SPA_TITLES = new Map([
   ['/support', 'Customer Support | DM Motor Group'],
   ['/verification', 'Business Verification — DM Motor Group'],
   ['/company', 'Company Information — DM Motor Group'],
+  ['/sourcing', 'International Vehicle Sourcing — DM Motor Group'],
 ]);
 
 const HTML = HTML_HEADERS;
@@ -46,7 +47,7 @@ const SPA_DESC = 'United States automobile dealership presenting exceptional lux
 function renderHtml(html, pathname, base, notFound = false) {
   const title = notFound
     ? 'Page not found — DM Motor Group'
-    : (SPA_TITLES.get(pathname) || 'DM Motor Group — United States Automobile Dealership');
+    : (SPA_TITLES.get(pathname) || (/^\/promotion\//.test(pathname) ? 'Featured Vehicle — DM Motor Group' : (/^\/sourcing-deposit\//.test(pathname) ? 'Vehicle Sourcing Deposit — DM Motor Group' : (/^\/checkout\//.test(pathname) ? 'Secure Checkout — DM Motor Group' : 'DM Motor Group — United States Automobile Dealership'))));
   return String(html).replace(/__(TITLE|DESC|URL|IMG|TYPE|LD)__/g, (m, k) => ({
     TITLE: esc(title),
     DESC: esc(SPA_DESC),
@@ -301,7 +302,7 @@ export default {
       if (asset.status !== 404) {
         const type = asset.headers.get('content-type') || '';
         if (type.includes('text/html')) {
-          const known = SPA_TITLES.has(p) || p === '/index.html' || /^\/checkout\//.test(p) || /\.[a-z0-9]+$/i.test(p);
+          const known = SPA_TITLES.has(p) || p === '/sourcing' || p === '/index.html' || /^\/(checkout|promotion|sourcing-deposit|bank-transfer)\//.test(p) || /\.[a-z0-9]+$/i.test(p);
           const html = await asset.text();
           return new Response(renderHtml(html, p, base, !known), { status: known ? 200 : 404, headers: HTML });
         }
