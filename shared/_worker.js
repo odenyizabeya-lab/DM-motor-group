@@ -114,10 +114,10 @@ function trustShell(title, desc, path, bodyHtml, base, ld) {
 ${bodyHtml}
 </main>
 <footer style="padding:26px 0 40px;border-top:1px solid var(--line);margin-top:30px"><div class="wrap" style="color:var(--ink-faint);font-size:13px;line-height:1.7">
-DM Motor Group LLC · 3005 Flameleaf St, Garland, TX 75044-6539, USA · Documentation office: 1325 Money St, Apt 23A, Augusta, KS 67010-1664, USA<br>
+DM Motor Group · 3005 Flameleaf St, Garland, TX 75044-6539, USA · Documentation office: 1325 Money St, Apt 23A, Augusta, KS 67010-1664, USA<br>
 <a href="/company">Company information</a> · <a href="/privacy">Privacy policy</a> · <a href="/terms">Terms</a> · <a href="/vehicles">Showroom</a>
 </div></footer>
-<script src="/app.js?v=110" defer></script>
+<script src="/app.js?v=112" defer></script>
 </body>
 </html>`;
 }
@@ -125,7 +125,7 @@ DM Motor Group LLC · 3005 Flameleaf St, Garland, TX 75044-6539, USA · Document
 function companyTrustHtml(base) {
   const ld = {
     '@context': 'https://schema.org', '@type': 'AutoDealer',
-    name: 'DM Motor Group', legalName: 'DM Motor Group LLC', url: base + '/',
+    name: 'DM Motor Group', legalName: 'DM Motor Group', url: base + '/',
     email: 'sales@dmmotorgroup.com', priceRange: '$$$',
     address: { '@type': 'PostalAddress', streetAddress: '3005 Flameleaf St', addressLocality: 'Garland', addressRegion: 'TX', postalCode: '75044-6539', addressCountry: 'US' },
     openingHours: 'Mo-Sa 09:00-19:00',
@@ -134,11 +134,11 @@ function companyTrustHtml(base) {
   const body = `
   <div class="crumb"><a href="/">Home</a> → Company Information</div>
   <h1 class="info-title">Company information</h1>
-  <p class="info-lede">Official business details published by DM Motor Group LLC, a United States motor vehicle dealer. Confidential identifiers and registration documents are never displayed publicly.</p>
+  <p class="info-lede">Official business details published by DM Motor Group, a United States motor vehicle dealer. Confidential identifiers and registration documents are never displayed publicly.</p>
   <div class="co-public-grid">
     <div class="co-public-card"><span class="co-ico">▣</span><h3>Registered company</h3>
       <div class="info-rows" style="margin-top:8px">
-        <div><span>Company name</span><b>DM Motor Group LLC</b></div>
+        <div><span>Company name</span><b>DM Motor Group</b></div>
         <div><span>Business type</span><b>LLC</b></div>
         <div><span>License verified</span><b>November 25, 2026</b></div>
       </div>
@@ -164,7 +164,7 @@ function companyTrustHtml(base) {
   </div>
   <section style="margin-top:26px">
     <h2 class="info-h2">Leadership &amp; operations</h2>
-    <p class="info-p">DM Motor Group LLC is a United States motor vehicle dealer. Our team handles every stage of a purchase, from acquisition and title work to export documentation.</p>
+    <p class="info-p">DM Motor Group is a United States motor vehicle dealer. Our team handles every stage of a purchase, from acquisition and title work to export documentation.</p>
     <div class="team-grid">
       <div class="team-card"><b>Michael R. Bennett</b><span>Managing Member / Dealer Principal</span><p>Oversees inventory acquisition, title release and compliance.</p></div>
       <div class="team-card"><b>Sarah E. Caldwell</b><span>Sales &amp; Export Coordinator</span><p>Handles vehicle walkarounds, quotations and buyer verification.</p></div>
@@ -177,17 +177,17 @@ function companyTrustHtml(base) {
     <h2 class="info-h2">Verification</h2>
     <p class="info-p">Dealer license P171725 was verified on November 25, 2026 and expires November 30, 2028. EIN, private registration identifiers and uploaded documents are kept secure and are not shown on any public page. See our <a href="/privacy">Privacy Policy</a> for how personal information is handled.</p>
   </section>`;
-  return trustShell('Company Information — DM Motor Group LLC', 'Official company information for DM Motor Group LLC: Texas dealer license P171725 (TxDMV), legal entity THANVI HOLDINGS LLC, offices in Garland, Texas and Augusta, Kansas, and our leadership team.', '/company', body, base, ld);
+  return trustShell('Company Information — DM Motor Group', 'Official company information for DM Motor Group: Texas dealer license P171725 (TxDMV), legal entity THANVI HOLDINGS LLC, offices in Garland, Texas and Augusta, Kansas, and our leadership team.', '/company', body, base, ld);
 }
 
 function privacyTrustHtml(base) {
-  const ld = { '@context': 'https://schema.org', '@type': 'WebPage', name: 'Privacy Policy — DM Motor Group LLC', url: base + '/privacy' };
+  const ld = { '@context': 'https://schema.org', '@type': 'WebPage', name: 'Privacy Policy — DM Motor Group', url: base + '/privacy' };
   const body = `
   <div class="crumb"><a href="/">Home</a> → Privacy Policy</div>
   <h1 class="info-title">Privacy policy</h1>
-  <p class="info-lede">How DM Motor Group LLC collects, uses, protects and shares personal information. Effective December 8, 2026 · Version 1.2.</p>
+  <p class="info-lede">How DM Motor Group collects, uses, protects and shares personal information. Effective December 8, 2026 · Version 1.2.</p>
   <h2 class="info-h2">1. Data controller</h2>
-  <p class="info-p">This website and our vehicle sales, sourcing and export services are operated by <b>DM Motor Group LLC</b> ("DM Motor Group", "we", "us"), a limited liability company registered in the United States and licensed as a motor vehicle dealer in Texas (Dealer License P171725). Our principal office is <b>3005 Flameleaf St, Garland, TX 75044-6539, USA</b>. Our documentation and title office is <b>1325 Money St, Apt 23A, Augusta, KS 67010-1664, USA</b>. Privacy contact: <a href="mailto:privacy@dmmotorgroup.com">privacy@dmmotorgroup.com</a>.</p>
+  <p class="info-p">This website and our vehicle sales, sourcing and export services are operated by <b>DM Motor Group</b> ("we", "us"), a United States motor vehicle dealer licensed in Texas (Dealer License P171725). Our principal office is <b>3005 Flameleaf St, Garland, TX 75044-6539, USA</b>. Our documentation and title office is <b>1325 Money St, Apt 23A, Augusta, KS 67010-1664, USA</b>. Privacy contact: <a href="mailto:privacy@dmmotorgroup.com">privacy@dmmotorgroup.com</a>.</p>
   <h2 class="info-h2">2. What we collect</h2>
   <ul class="info-ul">
     <li><b>Inquiry details</b> — your name, email address, telephone number, destination port or state, and the vehicles or sourcing preferences you ask about.</li>
@@ -196,7 +196,7 @@ function privacyTrustHtml(base) {
     <li><b>Website information</b> — the pages you view, the vehicle videos you play and basic device information used to keep the site secure and to show you relevant vehicles. We use cookies and local storage to keep you signed in; there is no third-party advertising tracking.</li>
   </ul>
   <h2 class="info-h2">3. Payment processing</h2>
-  <p class="info-p">Card and online payments are processed by <b>PayPal</b>. We never receive or store full card numbers, CVV codes or card passwords. Wire and bank transfers go only to a United States bank account held in the name of <b>DM Motor Group LLC</b>; we never ask you to send money to a personal account, and we never request deposits by text message or messaging apps.</p>
+  <p class="info-p">Card and online payments are processed by <b>PayPal</b>. We never receive or store full card numbers, CVV codes or card passwords. Wire and bank transfers go only to a United States bank account held in the name of <b>DM Motor Group</b>; we never ask you to send money to a personal account, and we never request deposits by text message or messaging apps.</p>
   <h2 class="info-h2">4. How documents are protected</h2>
   <p class="info-p">Uploaded files travel over encrypted connections (TLS) and are stored in access-restricted storage. Only our accounts, documentation and compliance staff can open them. Documents are shared through controlled links or secure channels, not as open email attachments where that can be avoided. Access is logged and reviewed.</p>
   <h2 class="info-h2">5. Why we share data</h2>
@@ -224,7 +224,7 @@ function privacyTrustHtml(base) {
   </ul>
   <h2 class="info-h2">12. Contact</h2>
   <p class="info-p">Privacy questions or requests: <a href="mailto:privacy@dmmotorgroup.com">privacy@dmmotorgroup.com</a> · General enquiries: <a href="mailto:sales@dmmotorgroup.com">sales@dmmotorgroup.com</a> · Monday–Saturday, 09:00–19:00 Central Time.</p>`;
-  return trustShell('Privacy Policy — DM Motor Group LLC', 'Privacy policy of DM Motor Group LLC, a Texas-licensed motor vehicle dealer: what we collect, payment processing by PayPal, document protection, retention and your privacy rights.', '/privacy', body, base, ld);
+  return trustShell('Privacy Policy — DM Motor Group', 'Privacy policy of DM Motor Group, a Texas-licensed motor vehicle dealer: what we collect, payment processing by PayPal, document protection, retention and your privacy rights.', '/privacy', body, base, ld);
 }
 
 const MAINTENANCE_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8">
