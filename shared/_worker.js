@@ -48,13 +48,14 @@ function renderHtml(html, pathname, base, notFound = false) {
   const title = notFound
     ? 'Page not found — DM Motor Group'
     : (SPA_TITLES.get(pathname) || (/^\/promotion\//.test(pathname) ? 'Featured Vehicle — DM Motor Group' : (/^\/sourcing-deposit\//.test(pathname) ? 'Vehicle Sourcing Deposit — DM Motor Group' : (/^\/checkout\//.test(pathname) ? 'Secure Checkout — DM Motor Group' : 'DM Motor Group — United States Automobile Dealership'))));
-  return String(html).replace(/__(TITLE|DESC|URL|IMG|TYPE|LD)__/g, (m, k) => ({
+  return String(html).replace(/__(TITLE|DESC|URL|IMG|TYPE|LD|OGVIDEO)__/g, (m, k) => ({
     TITLE: esc(title),
     DESC: esc(SPA_DESC),
     URL: esc(base + pathname),
     IMG: esc(`${base}/assets/hero.svg`),
     TYPE: esc('website'),
     LD: '',
+    OGVIDEO: '',
   }[k] || ''));
 }
 

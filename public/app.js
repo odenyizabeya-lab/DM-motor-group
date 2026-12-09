@@ -3935,18 +3935,11 @@ async function viewVehicle(m) {
               <p>This vehicle has been sold. Sold listings stay online for transparency of our sales history.</p>
             </div>
             <button type="button" class="btn btn-gold wide" id="btnSourceRequest">Request this vehicle</button>
-            <a class="btn btn-ghost wide" href="/contact">Contact the dealership</a>` : av.buyable ? `
+            <a class="btn btn-ghost wide" href="/contact">Contact the dealership</a>
+            <button type="button" class="btn btn-ghost wide" id="btnShare"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;flex:none"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg> Share Vehicle</button>` : av.buyable ? `
             <button type="button" class="btn btn-gold wide buy-now-btn" id="btnBuyNow" title="Open secure checkout">PURCHASE NOW${Number(v.price) > 0 ? ` · ${fmtMoney(Number(v.price), v.currency || 'USD')}` : ''}</button>
             <button type="button" class="btn btn-gold wide" id="btnChatVehicle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;flex:none"><path d="M4 5.5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 13h5"/></svg> Message DM Motor Group about this vehicle</button>
-            <div class="cta-2">
-              <button type="button" class="btn btn-ghost" id="btnDelivery">Request delivery information</button>
-              <button type="button" class="btn btn-ghost" id="btnReserve">Reserve this vehicle</button>
-            </div>
-            <div class="cta-2">
-              <button type="button" class="btn btn-ghost" id="btnFavD">${state.favourites.has(v.id) ? '♥ Saved to favourites' : '♡ Save to favourites'}</button>
-              <button type="button" class="btn btn-ghost" id="btnCmpD">${inCmp ? '✓ In comparison' : '⇄ Compare this vehicle'}</button>
-              <button type="button" class="btn btn-ghost" id="btnShare">↗ Share vehicle</button>
-            </div>
+            <button type="button" class="btn btn-ghost wide" id="btnShare"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;flex:none"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg> Share Vehicle</button>
             <p class="note" style="margin-top:10px;text-align:center">Available for purchase. The final drive-away figure is confirmed in writing before any payment.</p>` : `
             <div class="avail-panel ${av.tone}">
               <span class="avail ${av.tone}"><i></i>${esc(av.label)}</span>
@@ -3954,11 +3947,7 @@ async function viewVehicle(m) {
             </div>
             <button type="button" class="btn btn-gold wide" id="btnAsk">${av.action === 'price' ? 'Request the selling price' : 'Ask about this vehicle'}</button>
             <button type="button" class="btn btn-ghost wide" id="btnChatVehicle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;flex:none"><path d="M4 5.5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 13h5"/></svg> Message DM Motor Group about this vehicle</button>
-            <div class="cta-2">
-              <button type="button" class="btn btn-ghost" id="btnFavD">${state.favourites.has(v.id) ? '♥ Saved to favourites' : '♡ Save to favourites'}</button>
-              <button type="button" class="btn btn-ghost" id="btnCmpD">${inCmp ? '✓ In comparison' : '⇄ Compare this vehicle'}</button>
-              <button type="button" class="btn btn-ghost" id="btnShare">↗ Share vehicle</button>
-            </div>`}
+            <button type="button" class="btn btn-ghost wide" id="btnShare"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;flex:none"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg> Share Vehicle</button>`}
         </div>
         <div class="keyfacts">
           ${yearText(v) ? `<div><span><i class="kfi" aria-hidden="true">${KFI.year}</i>Year</span><b>${yearText(v)}</b></div>` : ''}${mileageText(v) ? `<div><span><i class="kfi" aria-hidden="true">${KFI.mileage}</i>Mileage</span><b>${mileageText(v)}</b></div>` : ''}
@@ -4085,7 +4074,7 @@ async function viewVehicle(m) {
       const box = $('#videoMain');
       if (!box) return;
       box.innerHTML = '';
-      box.appendChild(videoPlayer(vid.url, '', {
+      box.appendChild(videoPlayer(vid.url, vid.thumbUrl || v.coverFull || v.cover || '', {
         caption: vid.caption || '',
         autoPlay: true, muted: true, loop: videos.length === 1,
         onEnded: () => {
@@ -4111,16 +4100,25 @@ async function viewVehicle(m) {
     $('#btnChatVehicle') && ($('#btnChatVehicle').onclick = () => openVehicleChat(v));
     $('#btnStickyBuy') && ($('#btnStickyBuy').onclick = () => route(checkoutHref(v)));
     $('#btnStickyAsk') && ($('#btnStickyAsk').onclick = () => openVehicleChat(v));
-    $('#btnDelivery') && ($('#btnDelivery').onclick = () => enquiryModal({ vehicleId: v.id, vehicleTitle: `${v.brand} ${v.model} ${yearText(v)}`, type: 'delivery' }));
     $('#btnBuyNow') && ($('#btnBuyNow').onclick = () => route(checkoutHref(v)));
     $('#btnAsk') && ($('#btnAsk').onclick = () => enquiryModal({ vehicleId: v.id, vehicleTitle: `${v.brand} ${v.model} ${yearText(v)}`, type: av.action === 'price' ? 'price' : 'question' }));
     $('#btnSourceRequest') && ($('#btnSourceRequest').onclick = () => sourcingRequestModal(v));
-    $('#btnReserve') && ($('#btnReserve').onclick = () => reserveModal(v));
-    $('#btnFavD') && ($('#btnFavD').onclick = async () => { await toggleFav(v); const b = $('#btnFavD'); if (b) b.textContent = state.favourites.has(v.id) ? '♥ Saved to favourites' : '♡ Save to favourites'; });
-    $('#btnCmpD') && ($('#btnCmpD').onclick = (e) => { cmpToggle({ slug: v.slug, title: `${v.brand} ${v.model} ${yearText(v)}`, cover: v.cover }, e); const b = $('#btnCmpD'); if (b) b.textContent = cmpList().some((x) => x.slug === v.slug) ? '✓ In comparison' : '⇄ Compare this vehicle'; });
+    /* native share sheet (WhatsApp, Messenger, Telegram, Gmail, …) — never a
+     * fake app list. The shared link opens this exact vehicle with its video
+     * autoplaying muted (?shared=1). Browsers without Web Share get the link
+     * copied to the clipboard instead. */
     $('#btnShare') && ($('#btnShare').onclick = async () => {
-      const url = location.origin + '/vehicles/' + v.slug, text = `${v.brand} ${v.model} ${yearText(v)} — ${priceText(v.price, v.currency)} at DM Motor Group`;
-      try { if (navigator.share) await navigator.share({ title: text, text, url }); else { await navigator.clipboard.writeText(url); toast('Link copied — share it anywhere.'); } } catch {}
+      const url = location.origin + '/vehicles/' + v.slug + '?shared=1';
+      const title = `${v.brand} ${v.model} ${yearText(v)} — DM Motor Group`;
+      const text = `${v.brand} ${v.model} ${yearText(v)} · ${priceText(v.price, v.currency)} at DM Motor Group — watch the full video presentation:`;
+      try {
+        if (navigator.share) { await navigator.share({ title, text, url }); return; }
+        throw new Error('no-web-share');
+      } catch (e) {
+        if (e && e.name === 'AbortError') return; /* user dismissed the sheet */
+        try { await navigator.clipboard.writeText(url); toast('Vehicle link copied — paste it into WhatsApp, Telegram, email or any app.'); }
+        catch { toast('Copy this link to share: ' + url); }
+      }
     });
     $('#copyVin') && ($('#copyVin').onclick = async () => { await navigator.clipboard.writeText(v.vin); toast('VIN copied.'); });
     $$('.spec-2col').forEach((el) => {

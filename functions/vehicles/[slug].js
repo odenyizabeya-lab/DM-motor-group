@@ -10,7 +10,13 @@ const esc = (s) => String(s == null ? '' : s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 function inject(html, map) {
-  return html.replace(/__(TITLE|DESC|URL|IMG|TYPE|LD)__/g, (m, k) => map[k] || '');
+  return html.replace(/__(TITLE|DESC|URL|IMG|TYPE|LD|OGVIDEO)__/g, (m, k) => map[k] || '');
+}
+function absUrl(base, u) {
+  const s = String(u || '').trim();
+  if (!s) return '';
+  if (/^https?:\/\//i.test(s)) return s;
+  return base + (s.startsWith('/') ? s : '/' + s);
 }
 
 export async function onRequest({ request, env, params, siteurl }) {
@@ -42,18 +48,34 @@ export async function onRequest({ request, env, params, siteurl }) {
     return new Response(html, { status: 404, headers: HTML_HEADERS });
   }
 
-  /* media (og:image from the real cover photo) */
+  /* media: the preview image is a genuine frame from THIS vehicle's own
+   * video (its stored thumbnail), falling back to its first photo. The main
+   * video itself is exposed via og:video so WhatsApp/Facebook can preview
+   * and play it inline where supported. */
   let img = `${base}/assets/hero.svg`;
+  let videoUrl = '';
   try {
-    const md = await L.rest.get(env, 'media', { vehicle_id: `eq.${v.id}`, type: 'eq.image', select: 'url,thumb_url', order: 'position.asc,id.asc', limit: '1' });
-    if (md && md[0]) img = md[0].url;
+    const vids = await L.rest.get(env, 'media', { vehicle_id: `eq.${v.id}`, type: 'eq.video', select: 'url,thumb_url', order: 'position.asc,id.asc', limit: '1' }).catch(() => []);
+    const vid = vids && vids[0];
+    if (vid && vid.url) videoUrl = absUrl(base, vid.url);
+    if (vid && vid.thumb_url) img = absUrl(base, vid.thumb_url);
   } catch {}
+  if (img === `${base}/assets/hero.svg`) {
+    try {
+      const md = await L.rest.get(env, 'media', { vehicle_id: `eq.${v.id}`, type: 'eq.image', select: 'url,thumb_url', order: 'position.asc,id.asc', limit: '1' });
+      if (md && md[0]) img = absUrl(base, md[0].thumb_url || md[0].url);
+    } catch {}
+  }
 
   const clean = (x) => (x && !/^(not verified|not available|unknown|n\/a)$/i.test(String(x).trim()) ? String(x).trim() : '');
   const hasPrice = Number(v.price) > 0;
   const title = `${v.brand} ${v.model} ${v.year} — DM Motor Group`;
   const priceText = hasPrice ? `${v.currency || 'USD'} ${Number(v.price).toLocaleString('en-US')}` : 'Price on request';
-  const desc = String(v.description || `${v.year} ${v.brand} ${v.model} — ${priceText}`).replace(/\bnot verified\s*:?[^.]*/gi, '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  const rawDesc = String(v.description || `${v.year} ${v.brand} ${v.model} — ${priceText}`).replace(/\bnot verified\s*:?[^.]*/gi, '').replace(/\s+/g, ' ').trim();
+  const desc = (rawDesc.includes(priceText) ? rawDesc : `${v.brand} ${v.model} ${v.year} · ${priceText} — ${rawDesc}`).slice(0, 300);
+  const ogVideo = videoUrl && /\.mp4($|\?)/i.test(videoUrl)
+    ? `<meta property="og:video" content="${esc(videoUrl)}">\n<meta property="og:video:secure_url" content="${esc(videoUrl)}">\n<meta property="og:video:type" content="video/mp4">`
+    : '';
 
   const ld = {
     '@context': 'https://schema.org',
@@ -87,6 +109,7 @@ export async function onRequest({ request, env, params, siteurl }) {
     URL: esc(`${base}/vehicles/${v.slug}`),
     IMG: esc(img),
     TYPE: esc('product'),
+    OGVIDEO: ogVideo,
     LD: JSON.stringify(ld).replace(/</g, '\\u003c'),
   };
 
