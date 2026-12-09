@@ -328,6 +328,35 @@ function markNav() {
  * they scroll into view, which keeps the page fast and the layout stable. */
 const VIDEO_UNAVAILABLE = 'Vehicle video currently unavailable';
 let __vidObserver = null;
+/* "Learn more about this vehicle" — Google + Wikipedia shortcuts whose
+ * queries are built from THIS vehicle's own year/make/model (and trim only
+ * when a real trim value exists on the record — never invented). The
+ * search box is a link styled as a search field: tapping it opens Google
+ * in a new tab with the full query already entered, so the customer can
+ * return to the listing. Wikipedia opens its own search for the exact
+ * make/model, which lands on the matching article. */
+function learnMoreHtml(v) {
+  const trim = (v.trim && !isUnknownSpec(v.trim)) ? String(v.trim).trim() : '';
+  const parts = [yearText(v), v.brand, v.model, trim].filter(Boolean).join(' ');
+  const query = `${parts} specifications, features, reviews and history`;
+  const googleUrl = 'https://www.google.com/search?q=' + encodeURIComponent(query);
+  const wikiQuery = [v.brand, v.model].filter(Boolean).join(' ');
+  const wikiUrl = 'https://en.wikipedia.org/w/index.php?search=' + encodeURIComponent(wikiQuery);
+  return `<div class="learn-more">
+    <span class="lm-label">Learn more about this vehicle</span>
+    <div class="lm-row">
+      <a class="lm-box" href="${esc(googleUrl)}" target="_blank" rel="noopener noreferrer" title="Search Google for the ${esc(parts)}">
+        <img class="lm-glogo" src="https://www.google.com/images/branding/googleg/1x/googleg_standard_color_128dp.png" alt="Google" width="20" height="20" loading="lazy">
+        <span class="lm-q">Search for ${esc(query)}.</span>
+        <span class="lm-go" aria-hidden="true">↗</span>
+      </a>
+      <a class="lm-wiki" href="${esc(wikiUrl)}" target="_blank" rel="noopener noreferrer" title="Read about the ${esc(wikiQuery)} on Wikipedia">
+        <img class="lm-wlogo" src="https://upload.wikimedia.org/wikipedia/commons/8/80/Wikipedia-logo-v2.svg" alt="Wikipedia" width="20" height="20" loading="lazy">
+        <span>Wikipedia</span><span class="lm-go" aria-hidden="true">↗</span>
+      </a>
+    </div>
+  </div>`;
+}
 function vidPreview(url, { cls = '', label = '', autoplay = true, poster = '', frame = false } = {}) {
   if (!url) return `<div class="vid-none vid-poster"${poster ? ` style="background-image:url('${esc(poster)}')"` : ''}>${poster ? '<span class="vid-none-tag">Video unavailable · view photos</span>' : VIDEO_UNAVAILABLE}</div>`;
   /* A media fragment makes the browser show a real first frame immediately,
@@ -3916,6 +3945,7 @@ async function viewVehicle(m) {
       <div class="videoshow" id="videoshow">
         <div class="videoMain" id="videoMain">${videos.length ? '' : `<div class="vid-none vid-poster"${(v.coverFull || v.cover) ? ` style="background-image:url('${esc(v.coverFull || v.cover)}')"` : ''}>${(v.coverFull || v.cover) ? '<span class="vid-none-tag">Video unavailable · view photos below</span>' : VIDEO_UNAVAILABLE}</div>`}</div>
         ${videos.length > 1 ? `<div class="videoList" id="videoList">${videos.map((x, i) => `<button class="vchip${i === 0 ? ' on' : ''}" data-vi="${i}">▶ Video ${i + 1}${x.caption ? ' · ' + esc(x.caption) : ''}</button>`).join('')}</div>` : ''}
+        ${learnMoreHtml(v)}
       </div>
       <div class="detail-info">
         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">
@@ -3955,6 +3985,7 @@ async function viewVehicle(m) {
             .filter(([, , , val]) => realSpec(val))
             .map(([, icon, label, val]) => `<div><span><i class="kfi" aria-hidden="true">${icon}</i>${label}</span><b>${esc(realSpec(val))}</b></div>`).join('')}
         </div>
+        ${learnMoreHtml(v)}
       </div>
     </div>
 
@@ -3979,6 +4010,8 @@ async function viewVehicle(m) {
       </div>
     </section>
 
+    ${learnMoreHtml(v)}
+
     <section class="section sec-parts">${dBanner('search', 'Explore the components', 'Vehicle parts gallery', 'tap any component for details')}
       <p class="muted" style="margin:-4px 0 16px">Explore the components of this <b>${esc(v.brand)} ${esc(v.model)} ${esc(yearText(v))}</b>. Every image below is a screenshot extracted from this vehicle’s own walkaround video, and each one keeps its original video timestamp. Only components that are clearly visible in the video are shown — nothing is sourced from the internet or from any other vehicle. A component that is not visible in the video is simply not displayed.</p>
       <div id="partsGallery" class="parts-gallery"><div class="parts-loading">Extracting frames from this vehicle's video…</div></div>
@@ -3992,6 +4025,8 @@ async function viewVehicle(m) {
       <div class="desc-card"><p class="detail-desc">This ${esc(yearText(v) ? yearText(v) + ' ' : '')}${esc(v.brand)} ${esc(v.model)} is presented by DM Motor Group with a full-length walkaround video of this vehicle, so you can review its condition, equipment and paperwork before you commit. The confirmed selling price and availability are shown on this page.</p><p class="detail-desc">${esc(cleanText(v.description))}</p></div>
       <div class="note">Specifications and history shown here come from this vehicle's registration file and dealership record.</div>
     </section>
+
+    ${learnMoreHtml(v)}
 
     ${v.features?.length || v.safetyFeatures?.length ? `
     <section class="section sec-equip">${dBanner('shield', 'Comfort & protection', 'Equipment', 'features & safety')}
@@ -4027,6 +4062,8 @@ async function viewVehicle(m) {
       </div>
     </section>
 
+    ${learnMoreHtml(v)}
+
     <section class="section sec-delivery">${dBanner('truck', 'Nationwide & export', 'Delivery & collection')}
       <div class="spec-2col" style="display:grid;grid-template-columns:1fr 1fr;gap:34px">
         <div><h4 style="margin:0 0 8px">Collection</h4><p class="detail-desc" style="font-size:15px">3005 Flameleaf St, Garland, TX 75044-6539, USA. Please contact us before travelling so the vehicle and documents are ready for you.</p></div>
@@ -4056,8 +4093,12 @@ async function viewVehicle(m) {
       </div>
     </section>
 
+    ${learnMoreHtml(v)}
+
     <section class="section sec-similar">${dBanner('wheel', 'Continue exploring', 'Similar Cars You May Like', '', '/vehicles')}
       <div class="grid">${similarCars.map((x) => vCard(x)).join('') || '<div class="empty" style="grid-column:1/-1"><b>No close matches right now</b>Browse the full inventory below for more cars.</div>'}</div></section>
+    ${learnMoreHtml(v)}
+
     <section class="section">${dBanner('wheel', 'Keep discovering', 'More Cars You May Like', '', '/vehicles')}
       <div class="grid">${moreCars.map((x) => vCard(x)).join('') || '<div class="empty" style="grid-column:1/-1"><b>No other vehicles available</b>You have seen the whole inventory.</div>'}</div></section>
 

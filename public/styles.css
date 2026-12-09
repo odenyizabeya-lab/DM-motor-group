@@ -499,6 +499,18 @@ video.dm-intro-photo{height:108px;background:#000}
 .avail i{width:8px;height:8px;border-radius:50%;background:var(--green);font-style:normal}
 .avail.r i{background:var(--gold)} .avail.s i{background:var(--red)}
 .cta-stack{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:22px 0}
+/* Learn more about this vehicle — Google search box + Wikipedia */
+.learn-more{margin:16px 0 6px;display:flex;flex-direction:column;gap:8px}
+.lm-label{font-size:12px;letter-spacing:1.6px;text-transform:uppercase;color:var(--ink-faint);font-weight:600}
+.lm-row{display:flex;gap:10px;flex-wrap:wrap}
+.lm-box{flex:1 1 280px;display:flex;align-items:center;gap:10px;background:#fff;border:1.5px solid var(--line2);border-radius:99px;padding:10px 16px;text-decoration:none;color:var(--ink);box-shadow:0 2px 10px rgba(23,54,93,.08);transition:.2s;min-width:0}
+.lm-box:hover{border-color:var(--gold);box-shadow:0 4px 16px rgba(23,54,93,.14)}
+.lm-glogo{width:20px;height:20px;flex:none}
+.lm-q{flex:1;min-width:0;font-size:14px;color:var(--ink-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lm-go{color:var(--gold2);font-weight:700;flex:none}
+.lm-wiki{flex:0 1 auto;display:inline-flex;align-items:center;gap:8px;background:#fff;border:1.5px solid var(--line2);border-radius:99px;padding:10px 16px;color:var(--navy);font-weight:600;font-size:14px;text-decoration:none;transition:.2s}
+.lm-wiki:hover{border-color:var(--navy);box-shadow:0 4px 16px rgba(23,54,93,.14)}
+.lm-wlogo{width:20px;height:20px;flex:none}
 .cta-stack .btn{white-space:normal;text-align:center}
 .cta-2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .cta-2 .btn{white-space:normal;text-align:center;min-width:0}
