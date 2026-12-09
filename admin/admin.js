@@ -143,6 +143,7 @@ const NAV = [
     { r: 'vehicle_videos', label: 'Vehicle videos', i: 'video' },
     { r: 'specifications', label: 'Vehicle specifications', i: 'list' },
     { r: 'sourcing_catalogue', label: 'Sourcing catalogue', i: 'layers' },
+    { r: 'ai_discovery', label: 'AI Vehicle Discovery', i: 'bot' },
   ]},
   { label: 'CUSTOMER MANAGEMENT', items: [
     { r: 'customers', label: 'All customers', i: 'users' },
@@ -329,7 +330,7 @@ const PAGES = {
   dashboard, business_stats: businessStats, recent_activity: recentActivity, sales_performance: salesPerformance, notifications: notificationsPage,
   add_motor: addMotorPage, add_motor_review: addMotorReviewPage, ai_verification: aiVerificationPage,
   vehicles, vehicle_editor: vehicles, vehicle_categories: vehicleCategories, featured_vehicles: featuredVehicles,
-  vehicle_availability: vehicleAvailability, vehicle_verification: vehicleVerificationPage, vehicle_videos: vehicleVideos, specifications: specificationsPage, sourcing_catalogue: sourcingCataloguePage,
+  vehicle_availability: vehicleAvailability, vehicle_verification: vehicleVerificationPage, vehicle_videos: vehicleVideos, specifications: specificationsPage, sourcing_catalogue: sourcingCataloguePage, ai_discovery: videoCollectorPage,
   customers, enquiries, messages: customerMessages, ai_service: aiService, verification: verificationPage,
   ai_sessions: aiSessionsPage, ai_settings: aiSettingsPage,
   orders: ordersPage, reservations: reservationsPage, sales: salesPage, sourcing: sourcingRequestsPage,
@@ -3449,6 +3450,308 @@ async function sourcingRequestsPage() {
 }
 
 /* ---------------- sourcing catalogue management ---------------- */
+/* ---------------- AI Vehicle Discovery ----------------
+ * Natural-language command -> structured search -> licensed stock video
+ * candidates with quality scores -> staged download -> admin approval ->
+ * either attach as LABELLED reference footage, or generate a draft listing
+ * (draft only; publishing stays in the editor with the video-playability
+ * gate). Stock footage is never presented as a specific for-sale vehicle
+ * unless the admin explicitly confirms it shows that exact vehicle. */
+async function videoCollectorPage() {
+  const keys = await api('/api/admin/ai-discovery/keys').catch(() => ({}));
+  const lib = await api('/api/admin/ai-discovery').catch(() => ({ items: [], memory: {} }));
+  const vehicles = await api('/api/admin/vehicles').catch(() => []);
+  const MAKES = ['Toyota', 'Honda', 'Nissan', 'Ford', 'Chevrolet', 'Mercedes-Benz', 'BMW', 'Land Rover', 'Porsche', 'Ferrari', 'Lamborghini', 'Bugatti', 'Cadillac', 'Lexus', 'Audi', 'Harley-Davidson', 'Ducati', 'Yamaha', 'Kawasaki', 'Tesla', 'Jeep', 'Hyundai', 'Kia', 'Other'];
+  const CATS = ['Cars and Sedans', 'SUVs and Crossovers', 'Pickup Trucks', 'Commercial Trucks', 'Motorcycles', 'Electric Vehicles', 'Luxury Vehicles', 'Vans', 'Trailers', 'Boats and Marine Vehicles', 'RVs and Motorhomes', 'Automotive Engines and Parts'];
+  const st = { results: [], memory: lib.memory || {} };
+
+  pg.innerHTML = `
+  ${pgHead('VEHICLE MANAGEMENT', 'AI Vehicle Discovery', 'Tell the AI what you want in plain English. It finds licensed professional videos, scores their quality, stages downloads for your review, researches specifications and prepares a draft listing. Nothing publishes without your approval.')}
+  <div class="panel" style="border-color:rgba(201,164,92,.45)"><h3>${ico('bot')} Command the AI</h3>
+    <p class="muted">Examples: “Find Toyota Camry 2015 videos”, “Find clean Harley-Davidson motorcycle listings”, “Find used Ford F-150 trucks from 2018 to 2022”, “Find luxury SUVs under $25,000”, “Find electric vehicles available in the USA”.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
+      <input id="aiCmd" style="flex:1;min-width:260px" placeholder="Type your instruction…">
+      <button class="btn btn-gold" id="aiParseBtn">Understand &amp; prepare search</button>
+    </div>
+    <div id="aiCmdOut" style="margin-top:10px"></div>
+    <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+      ${['Find motorcycle videos and specifications', 'Find more Toyota Camry vehicles', 'Find luxury SUVs under $25,000', 'Find electric vehicles in the USA'].map((c) => `<button type="button" class="btn btn-ghost sm" data-ai-quick="${esc(c)}">${esc(c)}</button>`).join('')}
+    </div>
+    ${(st.memory.searches || []).length ? `<div style="margin-top:12px"><b style="font-size:12.5px">Recent commands</b><div class="muted" style="font-size:12.5px;margin-top:4px">${st.memory.searches.slice(0, 6).map((s) => `${esc(s.command)} <span style="color:var(--ink-faint)">(${esc(String(s.at || '').slice(0, 10))}${s.results != null ? ' · ' + s.results + ' results' : ''})</span>`).join('<br>')}</div></div>` : ''}
+  </div>
+
+  <div class="panel"><h3>${ico('key')} Stock video sources</h3>
+    <p class="muted">Free API keys, stored server-side only. Pexels: pexels.com/api · Pixabay: pixabay.com/api/docs. Mixkit has no public API — use Import by URL below and check its licence on the source page. Without keys, search explains exactly what is missing.</p>
+    <div class="fgrid" style="margin-top:10px">
+      <div><label>Pexels API key ${keys.pexelsConfigured ? `<span style="color:var(--gold2)">· saved ${esc(keys.pexelsMasked || '')}</span>` : '<span style="color:var(--faint)">· not set</span>'}</label><input type="password" id="vcPexels" autocomplete="off" placeholder="Paste key to save / replace"></div>
+      <div><label>Pixabay API key ${keys.pixabayConfigured ? `<span style="color:var(--gold2)">· saved ${esc(keys.pixabayMasked || '')}</span>` : '<span style="color:var(--faint)">· not set</span>'}</label><input type="password" id="vcPixabay" autocomplete="off" placeholder="Paste key to save / replace"></div>
+    </div>
+    <button class="btn btn-gold sm" id="vcSaveKeys" style="margin-top:10px">Save keys</button>
+  </div>
+
+  <div class="panel"><h3>${ico('search')} Search Videos</h3>
+    <div class="fgrid">
+      <div><label>Make</label><select id="vcMake">${MAKES.map((m) => `<option>${m}</option>`).join('')}</select></div>
+      <div><label>Model (optional)</label><input id="vcModel" placeholder="e.g. Camry, Accord, F-150"></div>
+      <div><label>Category</label><select id="vcCategory">${CATS.map((c) => `<option>${c}</option>`).join('')}</select></div>
+      <div><label>Year from</label><select id="vcYearFrom">${[0, 1990, 2000, 2010, 2015, 2018, 2020, 2022].map((y) => `<option value="${y}" ${y === 2010 ? 'selected' : ''}>${y || 'Any'}</option>`).join('')}</select></div>
+      <div><label>Year to</label><select id="vcYearTo">${[0, 2018, 2022, 2026].map((y) => `<option value="${y}" ${y === 2018 ? 'selected' : ''}>${y || 'Any'}</option>`).join('')}</select></div>
+      <div><label>Minimum quality</label><select id="vcMinH"><option value="0">Any</option><option value="720">HD 720p</option><option value="1080">Full HD 1080p</option></select></div>
+      <div><label>Sources</label><div style="display:flex;gap:12px;padding-top:8px"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="vcSrcPexels" checked> Pexels</label><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="vcSrcPixabay" checked> Pixabay</label><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="vcVisual"> AI visual check</label></div></div>
+      <div class="full"><label>Search query</label><input id="vcQuery"></div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn btn-gold" id="vcSearch">Search Videos</button><span class="muted" id="vcSearchStatus"></span></div>
+    <p class="muted" style="margin-top:8px">Already-collected videos are hidden automatically so you never download the same clip twice. Quality scores explain themselves under each preview.</p>
+    <div id="vcResults" style="margin-top:14px"></div>
+  </div>
+
+  <div class="panel"><h3>${ico('external')} Import by URL (Mixkit / direct source page)</h3>
+    <p class="muted">Paste a Pexels, Pixabay or Mixkit video page link. We only download when the page exposes a direct video file and record its licence. Always check the licence on the source page first.</p>
+    <div class="fgrid" style="margin-top:10px">
+      <div class="full"><label>Source page URL</label><input id="vcImportUrl" placeholder="https://mixkit.co/free-stock-video/... or a Pexels/Pixabay video page"></div>
+      <div><label>Make for filing</label><input id="vcImportMake" placeholder="e.g. Ford"></div>
+      <div><label>Model for filing</label><input id="vcImportModel" placeholder="e.g. Mustang"></div>
+      <div><label>Year for filing</label><input id="vcImportYear" type="number" placeholder="e.g. 2016"></div>
+    </div>
+    <button class="btn btn-gold sm" id="vcImportBtn" style="margin-top:10px">Import &amp; download</button>
+    <span class="muted" id="vcImportStatus"></span>
+  </div>
+
+  <div class="panel"><h3>${ico('edit')} Listing generator</h3>
+    <p class="muted">Research a model, edit every field, then create a **draft** listing. Publishing always stays in the vehicle editor (with the playable-video check). If you attach collected footage, you must tick the confirmation only when it truly shows that exact vehicle — otherwise it is labelled reference stock footage.</p>
+    <div class="fgrid" style="margin-top:10px">
+      <div><label>Make *</label><input id="lgMake"></div>
+      <div><label>Model *</label><input id="lgModel"></div>
+      <div><label>Year</label><input id="lgYear" type="number"></div>
+      <div><label>Category</label><select id="lgCategory">${CATS.map((c) => `<option>${c}</option>`).join('')}</select></div>
+      <div><label>Engine</label><input id="lgEngine" placeholder="e.g. 2.5L Turbocharged Inline-4"></div>
+      <div><label>Transmission</label><input id="lgTransmission"></div>
+      <div><label>Fuel</label><input id="lgFuel"></div>
+      <div><label>Body style</label><input id="lgBody"></div>
+      <div><label>Exterior colour</label><input id="lgExt"></div>
+      <div><label>Interior</label><input id="lgInt"></div>
+      <div><label>Asking price (USD)</label><input id="lgPrice" type="number" min="0"></div>
+      <div><label>Location</label><input id="lgLocation" placeholder="City, State"></div>
+      <div class="full"><label>Professional description</label><textarea id="lgDesc" rows="3"></textarea></div>
+      <div class="full"><label>Features (one per line)</label><textarea id="lgFeatures" rows="3"></textarea></div>
+      <div class="full"><label>Collected video to attach (optional)</label><select id="lgVideo"><option value="">None yet — upload in the editor later</option>${(lib.items || []).filter((x) => x.status === 'approved').map((x) => `<option value="${esc(x.id)}">${esc(x.make)} ${esc(x.model)} ${esc(x.year || '')} — ${esc(x.source)} (${esc(x.status)})</option>`).join('')}</select></div>
+      <div class="full"><label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="lgThisVehicle" style="margin-top:3px"> <span>I confirm this footage shows the exact vehicle being listed. Leave unticked and the video is labelled “Reference stock footage — not this vehicle”.</span></label></div>
+    </div>
+    <div id="lgResearchOut" style="margin-top:10px"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+      <button class="btn btn-ghost" id="lgResearch">Research specifications &amp; price</button>
+      <button class="btn btn-gold" id="lgCreate">Create draft listing</button>
+    </div>
+    <div id="lgOut" style="margin-top:10px"></div>
+  </div>
+
+  <div class="panel"><h3>${ico('folder')} Collector library</h3>
+    <p class="muted">Downloaded videos awaiting your review, organised by make / model / year. Approve, preview, then attach to a real vehicle as labelled reference footage — or use the generator above.</p>
+    <div id="vcLibrary">${vcLibraryHtml(lib.items || [])}</div>
+  </div>`;
+
+  const fmtDur = (s) => { s = Number(s) || 0; return s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : '—'; };
+  const fmtSize = (n) => { n = Number(n) || 0; return n ? (n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.round(n / 1024) + ' KB') : '—'; };
+  const vehicleOptions = (sel) => (vehicles || []).map((v) => `<option value="${v.id}" ${sel === v.id ? 'selected' : ''}>${esc(v.brand)} ${esc(v.model)} ${esc(v.year || '')} (#${v.id})</option>`).join('');
+
+  function vcLibraryHtml(items) {
+    if (!items.length) return '<p class="muted">Nothing downloaded yet. Search above, preview a video, then press Download.</p>';
+    const groups = {};
+    for (const x of items) { const k = `${x.make || 'Unknown'} / ${x.model || 'Unknown'} / ${x.year || '—'}`; (groups[k] = groups[k] || []).push(x); }
+    return Object.entries(groups).map(([g, list]) => `
+      <h4 style="margin:16px 0 8px">${esc(g)} <span class="muted">(${list.length})</span></h4>
+      <div class="media-grid">${list.map((x) => `
+        <div class="mitem" style="min-width:0">
+          <div class="th" style="aspect-ratio:16/9;background:#000">
+            ${x.previewUrl ? `<img src="${esc(x.previewUrl)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover" onerror="this.remove()">` : ''}
+            <video data-vc-lib-preview="${esc(x.id)}" muted playsinline loop preload="none" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" poster="${esc(x.previewUrl || '')}"></video>
+            <span class="vtag">${esc(x.source)} · ${esc(x.status)}${x.qualityScore ? ' · Q' + x.qualityScore : ''}</span>
+          </div>
+          <div class="mctrl">
+            <div style="font-size:12.5px;color:var(--ink-dim)">${esc(x.width)}×${esc(x.height)} · ${esc(fmtDur(x.duration))} · ${fmtSize(x.fileSize)}${x.author ? ' · by ' + esc(x.author) : ''}</div>
+            ${x.qualityWhy ? `<div style="font-size:11.5px;color:var(--gold2);margin-top:2px">${esc(x.qualityWhy)}</div>` : ''}
+            <div style="font-size:11.5px;color:var(--ink-faint);margin-top:3px">${esc(x.license || '')}${x.sourceUrl ? ` · <a href="${esc(x.sourceUrl)}" target="_blank" rel="noopener" style="color:var(--gold2)">source</a>` : ''}</div>
+            <div class="rowbtns" style="margin-top:6px;flex-wrap:wrap">
+              <button class="btn btn-ghost sm" data-vc-lib-play="${esc(x.id)}" data-file="${esc(x.fileUrl)}">Preview</button>
+              ${x.status === 'downloaded' ? `<button class="btn btn-gold sm" data-vc-approve="${esc(x.id)}">Approve</button>` : ''}
+              ${x.status === 'approved' ? `<select data-vc-vehicle="${esc(x.id)}" style="max-width:170px"><option value="">Attach to vehicle…</option>${vehicleOptions(x.vehicleId)}</select><button class="btn btn-gold sm" data-vc-add="${esc(x.id)}">Add as reference</button>` : ''}
+              ${x.status === 'added' ? '<span class="muted">Added as labelled reference footage</span>' : ''}
+            </div>
+          </div>
+        </div>`).join('')}</div>`).join('');
+  }
+
+  const buildQuery = () => {
+    const make = $('#vcMake').value === 'Other' ? '' : $('#vcMake').value;
+    const model = $('#vcModel').value.trim();
+    const parts = [make, model].filter(Boolean);
+    return parts.join(' ') + ' car walkaround';
+  };
+  const syncQuery = () => { $('#vcQuery').value = buildQuery(); };
+  $('#vcMake').onchange = syncQuery; $('#vcModel').oninput = syncQuery; syncQuery();
+
+  $('#vcSaveKeys').onclick = async () => {
+    try {
+      await api('/api/admin/ai-discovery/keys', { method: 'PUT', body: { pexels: $('#vcPexels').value.trim(), pixabay: $('#vcPixabay').value.trim() } });
+      toast('Source keys saved on the server.');
+      videoCollectorPage();
+    } catch (e) { toast(e.message, true); }
+  };
+
+  const applyParsed = (p) => {
+    if (!p) return;
+    if (p.make) { const opt = [...$('#vcMake').options].find((o) => o.text.toLowerCase() === String(p.make).toLowerCase()); if (opt) $('#vcMake').value = opt.value || opt.text; }
+    if (p.model != null) $('#vcModel').value = p.model;
+    if (p.category) { const opt = [...$('#vcCategory').options].find((o) => o.text === p.category); if (opt) $('#vcCategory').value = opt.value || opt.text; }
+    if (p.yearFrom) $('#vcYearFrom').value = String(p.yearFrom);
+    if (p.yearTo) $('#vcYearTo').value = String(p.yearTo);
+    if (p.query) $('#vcQuery').value = p.query;
+    const out = $('#aiCmdOut');
+    if (out) out.innerHTML = `<div class="verdict ok">Understood (${p.aiParsed ? 'AI' : 'basic'} parsing): <b>${esc([p.make, p.model, p.category, p.yearFrom && p.yearTo && p.yearFrom !== p.yearTo ? p.yearFrom + '–' + p.yearTo : p.yearFrom || ''].filter(Boolean).join(' · '))}</b>${p.budgetMax ? ' · budget up to ' + Number(p.budgetMax).toLocaleString() : ''} — search is ready below.</div>`;
+  };
+  const runCommand = async (cmd) => {
+    const out = $('#aiCmdOut');
+    out.innerHTML = '<div class="verdict">Understanding your command…</div>';
+    try {
+      const r = await api('/api/admin/ai-discovery/parse', { method: 'POST', body: { command: cmd } });
+      applyParsed(r.parsed);
+      toast('Search prepared — press Search Videos.');
+    } catch (e) { out.innerHTML = `<div class="verdict bad">${esc(e.message)}</div>`; }
+  };
+  $('#aiParseBtn').onclick = () => runCommand($('#aiCmd').value.trim());
+  $$('#pg [data-ai-quick]').forEach((b) => b.onclick = () => { $('#aiCmd').value = b.dataset.aiQuick; runCommand(b.dataset.aiQuick); });
+
+  const renderResults = () => {
+    const box = $('#vcResults');
+    if (!st.results.length) { box.innerHTML = '<p class="muted">No results yet. Run a search above.</p>'; return; }
+    box.innerHTML = `<div class="media-grid">${st.results.map((x, i) => `
+      <div class="mitem" style="min-width:0">
+        <div class="th" style="aspect-ratio:16/9;background:#000">
+          ${x.previewUrl ? `<img src="${esc(x.previewUrl)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover" onerror="this.remove()">` : ''}
+          <video data-vc-preview="${i}" muted playsinline loop preload="none" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" poster="${esc(x.previewUrl || '')}"></video>
+          <span class="vtag">${esc(x.source)} · Q${x.qualityScore}</span>
+        </div>
+        <div class="mctrl">
+          <div style="font-size:12.5px;color:var(--gold2)">${esc(x.qualityWhy || '')}</div>
+          <div style="font-size:12.5px;color:var(--ink-dim)">${esc(x.width)}×${esc(x.height)} · ${esc(fmtDur(x.duration))} · ${esc(x.fileType || '')}${x.author ? ' · by ' + esc(x.author) : ''}</div>
+          <div style="font-size:11.5px;color:var(--ink-faint);margin-top:2px">${esc(x.license || '')}</div>
+          <div class="rowbtns" style="margin-top:6px">
+            <button class="btn btn-ghost sm" data-vc-play="${i}">Preview</button>
+            <button class="btn btn-gold sm" data-vc-dl="${i}">Download</button>
+            ${x.pageUrl ? `<a class="btn btn-ghost sm" href="${esc(x.pageUrl)}" target="_blank" rel="noopener">Source</a>` : ''}
+          </div>
+        </div>
+      </div>`).join('')}</div>`;
+    $$('#vcResults [data-vc-play]').forEach((b) => b.onclick = () => {
+      const x = st.results[+b.dataset.vcPlay];
+      const vid = document.querySelector(`#vcResults video[data-vc-preview="${b.dataset.vcPlay}"]`);
+      if (!vid) return;
+      if (!vid.getAttribute('src')) vid.src = x.fileUrl;
+      vid.muted = false; vid.controls = true;
+      vid.play().catch(() => { vid.muted = true; vid.play().catch(() => {}); });
+      b.textContent = 'Playing…';
+    });
+    $$('#vcResults [data-vc-dl]').forEach((b) => b.onclick = async () => {
+      const x = st.results[+b.dataset.vcDl];
+      b.disabled = true; b.textContent = 'Downloading…';
+      try {
+        const make = $('#vcMake').value === 'Other' ? ($('#vcModel').value.trim() || 'Unknown') : $('#vcMake').value;
+        const yearFrom = Number($('#vcYearFrom').value) || 0, yearTo = Number($('#vcYearTo').value) || 0;
+        const year = yearFrom && yearTo ? Math.round((yearFrom + yearTo) / 2) : yearFrom;
+        await api('/api/admin/ai-discovery/download', { method: 'POST', body: { ...x, make, model: $('#vcModel').value.trim() || x.title, year } });
+        toast('Downloaded to secure storage — review it in the library below.');
+        st.results.splice(+b.dataset.vcDl, 1);
+        renderResults();
+        videoCollectorPage();
+      } catch (e) { toast(e.message, true); b.disabled = false; b.textContent = 'Download'; }
+    });
+  };
+
+  $('#vcSearch').onclick = async () => {
+    const sources = [];
+    if ($('#vcSrcPexels').checked) sources.push('Pexels');
+    if ($('#vcSrcPixabay').checked) sources.push('Pixabay');
+    const status = $('#vcSearchStatus');
+    status.textContent = 'Searching licensed sources…';
+    $('#vcResults').innerHTML = '<p class="muted">Searching…</p>';
+    try {
+      const r = await api('/api/admin/ai-discovery/search', { method: 'POST', body: { query: $('#vcQuery').value.trim(), sources, perPage: 12, minHeight: Number($('#vcMinH').value) || 0, visualCheck: $('#vcVisual').checked } });
+      st.results = r.items || [];
+      renderResults();
+      status.textContent = `${st.results.length} result(s)${r.errors && r.errors.length ? ' · ' + r.errors.join(' ') : ''}`;
+    } catch (e) { status.textContent = ''; toast(e.message, true); $('#vcResults').innerHTML = `<div class="verdict bad">${esc(e.message)}</div>`; }
+  };
+
+  $('#vcImportBtn').onclick = async () => {
+    const status = $('#vcImportStatus');
+    status.textContent = 'Reading source page…';
+    try {
+      await api('/api/admin/ai-discovery/import-url', { method: 'POST', body: { url: $('#vcImportUrl').value.trim(), make: $('#vcImportMake').value.trim(), model: $('#vcImportModel').value.trim(), year: Number($('#vcImportYear').value) || 0 } });
+      toast('Imported into the collector library for review.');
+      status.textContent = '';
+      videoCollectorPage();
+    } catch (e) { status.textContent = ''; toast(e.message, true); }
+  };
+
+  /* listing generator */
+  $('#lgResearch').onclick = async () => {
+    const out = $('#lgResearchOut');
+    out.innerHTML = '<div class="verdict">Researching specifications and price range…</div>';
+    try {
+      const r = await api('/api/admin/ai-discovery/research', { method: 'POST', body: { make: $('#lgMake').value.trim(), model: $('#lgModel').value.trim(), year: Number($('#lgYear').value) || 0 } });
+      const f = r.fields || {};
+      const set = (id, v) => { const el = $(id); if (el && v !== '' && v != null) el.value = v; };
+      set('#lgCategory', f.category); set('#lgEngine', f.engine); set('#lgTransmission', f.transmission); set('#lgFuel', f.fuel);
+      set('#lgBody', f.bodyType); set('#lgExt', f.exteriorColor); set('#lgInt', f.interiorColor);
+      if (f.priceLow) $('#lgPrice').value = f.priceLow;
+      if (f.description) $('#lgDesc').value = f.description;
+      if (Array.isArray(f.features) && f.features.length) $('#lgFeatures').value = f.features.join('\n');
+      out.innerHTML = `<div class="verdict ${f.confidence === 'high' ? 'ok' : 'bad'}">Research applied (confidence ${esc(f.confidence || 'low')}). Estimated range ${f.priceLow ? money(f.priceLow, f.currency || 'USD') : '—'} – ${f.priceHigh ? money(f.priceHigh, f.currency || 'USD') : '—'}. ${esc(f.basis || '')}\n${esc(r.note || '')}</div>`;
+    } catch (e) { out.innerHTML = `<div class="verdict bad">${esc(e.message)}</div>`; }
+  };
+  $('#lgCreate').onclick = async () => {
+    const out = $('#lgOut');
+    const body = {
+      make: $('#lgMake').value.trim(), model: $('#lgModel').value.trim(), year: Number($('#lgYear').value) || 0,
+      category: $('#lgCategory').value, engine: $('#lgEngine').value, transmission: $('#lgTransmission').value, fuel: $('#lgFuel').value,
+      bodyType: $('#lgBody').value, exteriorColor: $('#lgExt').value, interiorColor: $('#lgInt').value,
+      price: Number($('#lgPrice').value) || 0, currency: 'USD', location: $('#lgLocation').value.trim(),
+      description: $('#lgDesc').value, features: $('#lgFeatures').value.split('\n').map((x) => x.trim()).filter(Boolean),
+      collectedId: $('#lgVideo').value || null, footageIsThisVehicle: $('#lgThisVehicle').checked,
+    };
+    if (!body.make || !body.model) { toast('Make and model are required.', true); return; }
+    out.innerHTML = '<div class="verdict">Creating draft listing…</div>';
+    try {
+      const r = await api('/api/admin/ai-discovery/create-draft', { method: 'POST', body });
+      out.innerHTML = `<div class="verdict ok">Draft created: <b>#${r.vehicleId}</b> — open it in the editor to review, add documents/photos, then Publish when ready. <a href="#/vehicles/${r.vehicleId}" style="color:var(--gold2);text-decoration:underline">Open editor</a></div>`;
+      toast('Draft listing created.');
+    } catch (e) { out.innerHTML = `<div class="verdict bad">${esc(e.message)}</div>`; }
+  };
+
+  const wireLibrary = () => {
+    $$('#vcLibrary [data-vc-lib-play]').forEach((b) => b.onclick = () => {
+      const vid = document.querySelector(`#vcLibrary video[data-vc-lib-preview="${b.dataset.vcLibPlay}"]`);
+      if (!vid) return;
+      if (!vid.getAttribute('src')) vid.src = b.dataset.file;
+      vid.muted = false; vid.controls = true;
+      vid.play().catch(() => { vid.muted = true; vid.play().catch(() => {}); });
+    });
+    $$('#vcLibrary [data-vc-approve]').forEach((b) => b.onclick = async () => {
+      try { await api(`/api/admin/ai-discovery/${encodeURIComponent(b.dataset.vcApprove)}/approve`, { method: 'POST', body: {} }); toast('Approved. You can now attach it or use it in the generator.'); videoCollectorPage(); }
+      catch (e) { toast(e.message, true); }
+    });
+    $$('#vcLibrary [data-vc-add]').forEach((b) => b.onclick = async () => {
+      const sel = document.querySelector(`#vcLibrary select[data-vc-vehicle="${b.dataset.vcAdd}"]`);
+      const vehicleId = sel && sel.value;
+      if (!vehicleId) { toast('Choose the vehicle listing first.', true); return; }
+      try { await api(`/api/admin/ai-discovery/${encodeURIComponent(b.dataset.vcAdd)}/add`, { method: 'POST', body: { vehicleId } }); toast('Added as labelled reference footage to that vehicle.'); videoCollectorPage(); }
+      catch (e) { toast(e.message, true); }
+    });
+  };
+  wireLibrary();
+}
+
+
 async function sourcingCataloguePage() {
   const data = await api('/api/admin/sourcing-catalog');
   const items = data.items || [];

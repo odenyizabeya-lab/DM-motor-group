@@ -3328,6 +3328,405 @@ route('POST', '/api/admin/sourcing-requests/:reference/photos', async ({ env, re
   return L.json({ ok: true, url: outUrl, photos: r.foundVehicle.photos });
 });
 
+
+/* =====================================================================
+   AI VEHICLE DISCOVERY — licensed stock video search, quality scoring,
+   spec/price research, draft generation. Stock footage is never
+   presented as a specific for-sale vehicle (mandatory reference
+   captions unless the admin confirms the footage shows that vehicle).
+   ===================================================================== */
+const DISCOVERY_PREFIX = 'ai_discovery_video:';
+const DISCOVERY_KEYS_KEY = 'ai_discovery_keys';
+const DISCOVERY_MEMORY_KEY = 'ai_discovery_memory';
+const DISCOVERY_HOSTS = /(^|\.)(pexels\.com|pixabay\.com)$/;
+const DISCOVERY_MAKES = ['Toyota','Honda','Nissan','Ford','Chevrolet','Mercedes-Benz','BMW','Volkswagen','Hyundai','Kia','Tesla','Jeep','Land Rover','Porsche','Ferrari','Lamborghini','Bugatti','Cadillac','Lexus','Audi','Harley-Davidson','Ducati','Yamaha','Kawasaki','BMW Motorrad'];
+const DISCOVERY_CATEGORIES = ['Cars and Sedans','SUVs and Crossovers','Pickup Trucks','Commercial Trucks','Motorcycles','Electric Vehicles','Luxury Vehicles','Vans','Trailers','Boats and Marine Vehicles','RVs and Motorhomes','Automotive Engines and Parts'];
+async function discoveryGeminiKey(env) {
+  try { const c = await aiCustomer.loadConfig(env); if (c && c.secrets && c.secrets.gemini_api_key) return c.secrets.gemini_api_key; } catch {}
+  return env.GEMINI_API_KEY || '';
+}
+async function discoveryGemini(env, prompt) {
+  const key = await discoveryGeminiKey(env);
+  if (!key) throw Object.assign(L.err(503, 'AI service is not configured on this server.'), { expose: true });
+  const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent', {
+    method: 'POST', headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
+    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.1 } }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(L.err(502, `AI request failed: ${String((j.error && j.error.message) || 'HTTP ' + r.status).slice(0, 160)}`), { expose: true });
+  const txt = ((j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).map((p) => p.text || '').join('');
+  try { return JSON.parse(txt.replace(/^```json\s*|```$/g, '').trim()); } catch { throw Object.assign(L.err(502, 'AI returned an unreadable answer. Please rephrase the command.'), { expose: true }); }
+}
+async function discoverySettingsGet(env, key, fallback) {
+  const rows = await L.rest.get(env, 'settings', { key: `eq.${key}`, select: 'value' }).catch(() => []);
+  try { return rows && rows[0] ? JSON.parse(rows[0].value || '') : fallback; } catch { return fallback; }
+}
+async function discoverySettingsSet(env, key, obj) {
+  await L.rest.rpc(env, 'set_settings', { p: { [key]: JSON.stringify(obj).slice(0, 400000) } });
+}
+function discoveryHeuristicParseProd(text) {
+  const t = String(text || ''); const lt = t.toLowerCase();
+  const make = DISCOVERY_MAKES.find((m) => lt.includes(m.toLowerCase())) || '';
+  const categoryByKeyword = [
+    [/motorcycle|harley|ducati|yamaha|kawasaki|bike\b/, 'Motorcycles'],
+    [/commercial truck|semi|box truck|fleet truck/, 'Commercial Trucks'],
+    [/trailer/, 'Trailers'], [/boat|marine|yacht/, 'Boats and Marine Vehicles'],
+    [/rv|motorhome|camper/, 'RVs and Motorhomes'], [/engine|parts|transmission/, 'Automotive Engines and Parts'],
+    [/electric|ev\b|tesla/, 'Electric Vehicles'], [/luxury|premium|exotic|supercar/, 'Luxury Vehicles'],
+    [/pickup|truck(?!sitter)/, 'Pickup Trucks'], [/suv|crossover/, 'SUVs and Crossovers'], [/van|minivan/, 'Vans'],
+  ];
+  let category = 'Cars and Sedans';
+  for (const [re, c] of categoryByKeyword) { if (re.test(lt)) { category = c; break; } }
+  const years = (t.match(/\b(19\d\d|20[0-2]\d)\b/g) || []).map(Number);
+  const budget = (t.match(/\$\s?([\d,]+)\s*(k|m)?/i) || []);
+  let budgetMax = 0;
+  if (budget[1]) { budgetMax = Number(budget[1].replace(/,/g, '')); if (/k/i.test(budget[2] || '')) budgetMax *= 1000; if (/m/i.test(budget[2] || '')) budgetMax *= 1000000; }
+  const under = /under|below|less than|max/i.test(lt);
+  const modelPart = make ? t.slice(lt.indexOf(make.toLowerCase()) + make.length).trim() : '';
+  const model = (modelPart.match(/^[A-Za-z][A-Za-z0-9\- ]{0,30}/) || [''])[0].trim().replace(/\b(from|to|under|videos?|footage|listings?|vehicles?)\b.*$/i, '').trim();
+  const query = [make, model, years.length ? years[0] : '', /motorcycle/i.test(lt) ? 'motorcycle' : /truck/i.test(lt) ? 'truck' : 'car', 'walkaround'].filter(Boolean).join(' ');
+  return { make, model, category, yearFrom: years.length ? Math.min(...years) : 0, yearTo: years.length > 1 ? Math.max(...years) : (years.length ? years[0] : 0), budgetMax: under ? budgetMax : 0, budgetMin: under ? 0 : budgetMax, query: query || t.slice(0, 120), vehicleType: /motorcycle/i.test(lt) ? 'motorcycle' : /truck|pickup/i.test(lt) ? 'truck' : 'car', aiParsed: false };
+}
+function discoveryScoreProd(x) {
+  let score = 0; const why = [];
+  const h = Number(x.height) || 0;
+  if (h >= 2160) { score += 45; why.push('4K resolution'); } else if (h >= 1080) { score += 40; why.push('Full HD 1080p'); } else if (h >= 720) { score += 30; why.push('HD 720p'); } else if (h >= 480) { score += 18; why.push('Standard definition'); } else { score += 8; why.push('low resolution'); }
+  const d = Number(x.duration) || 0;
+  if (d >= 25 && d <= 240) { score += 20; why.push('ideal clip length'); } else if (d >= 10) { score += 11; why.push('usable length'); } else if (d > 0) { score += 5; why.push('very short clip'); }
+  if (x.previewUrl) { score += 10; why.push('preview available'); }
+  if ((x.width || 0) > (x.height || 0)) { score += 5; why.push('landscape'); }
+  if (x.fps && Number(x.fps) >= 24) { score += 5; why.push(`${x.fps}fps`); }
+  if (x.license) { score += 10; why.push('clear free licence'); }
+  if (x.aiVision) {
+    const v = x.aiVision;
+    if (v.singleVehicle) { score += 8; why.push('one vehicle in frame'); } else if (v.singleVehicle === false) { score -= 12; why.push('multiple vehicles visible'); }
+    if (v.exteriorVisible) { score += 6; why.push('exterior visible'); }
+    if (v.interiorVisible) { score += 5; why.push('interior visible'); }
+    if (v.watermark) { score -= 25; why.push('watermark detected'); }
+    if (v.blurry) { score -= 15; why.push('blurry footage'); }
+  }
+  return { score: Math.max(0, Math.min(100, Math.round(score))), explanation: why.join(' · ') || 'Basic metadata only' };
+}
+async function discoveryVisionCheckProd(env, item) {
+  if (!item.previewUrl) return null;
+  let hostOk = false;
+  try { const h = new URL(item.previewUrl).hostname; hostOk = /(^|\.)(pexels\.com|pixabay\.com|vimeocdn\.com)$/.test(h); } catch {}
+  if (!hostOk) return null;
+  const key = await discoveryGeminiKey(env);
+  if (!key) return null;
+  const imgRes = await fetch(item.previewUrl).catch(() => null);
+  if (!imgRes || !imgRes.ok) return null;
+  const buf = Buffer.from(await imgRes.arrayBuffer());
+  if (!buf.length || buf.length > 2 * 1024 * 1024) return null;
+  const prompt = `This is a still frame from a stock vehicle video. Answer ONLY JSON: {"singleVehicle":boolean,"exteriorVisible":boolean,"interiorVisible":boolean,"dashboardVisible":boolean,"engineVisible":boolean,"watermark":boolean,"blurry":boolean,"notes":"short"}. Judge only what is visible.`;
+  const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent', {
+    method: 'POST', headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
+    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inlineData: { mimeType: 'image/jpeg', data: buf.toString('base64') } }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0 } }),
+  });
+  if (!r.ok) return null;
+  const j = await r.json().catch(() => ({}));
+  const txt = ((j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).map((p) => p.text || '').join('');
+  try { return JSON.parse(txt.replace(/^```json\s*|```$/g, '').trim()); } catch { return null; }
+}
+async function searchPexelsDiscoveryProd(query, key, perPage) {
+  const r = await fetch(`https://api.pexels.com/videos/search?query=${encodeURIComponent(query)}&per_page=${perPage}&orientation=landscape`, { headers: { Authorization: key } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(L.err(502, `Pexels search failed (HTTP ${r.status}). Check the API key.`), { expose: true });
+  return (j.videos || []).map((v) => {
+    const files = (v.video_files || []).filter((f) => f.file_type === 'video/mp4' || /\.mp4($|\?)/i.test(f.link || ''));
+    const best = [...files].sort((a, b) => (b.height || 0) - (a.height || 0))[0] || (v.video_files || [])[0] || {};
+    return { source: 'Pexels', sourceId: String(v.id), title: `${query} — Pexels video`, pageUrl: v.url || '', author: (v.user && (v.user.name || v.user.url)) || '', license: 'Pexels License (free to use)', duration: v.duration || 0, width: best.width || v.width || 0, height: best.height || v.height || 0, fileUrl: best.link || '', fileType: best.file_type || 'video/mp4', previewUrl: v.image || '', fps: best.fps || null };
+  }).filter((x) => x.fileUrl);
+}
+async function searchPixabayDiscoveryProd(query, key, perPage) {
+  const r = await fetch(`https://pixabay.com/api/videos/?key=${encodeURIComponent(key)}&q=${encodeURIComponent(query)}&per_page=${Math.min(perPage, 200)}&video_type=all&safesearch=true`);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(L.err(502, `Pixabay search failed (HTTP ${r.status}). Check the API key.`), { expose: true });
+  return (j.hits || []).map((v) => {
+    const vs = v.videos || {};
+    const best = vs.large && vs.large.url ? vs.large : vs.medium && vs.medium.url ? vs.medium : vs.small || vs.tiny || {};
+    return { source: 'Pixabay', sourceId: String(v.id), title: `${query} — Pixabay video`, pageUrl: v.pageURL || '', author: v.user || '', license: 'Pixabay Content License (free to use)', duration: v.duration || 0, width: best.width || 0, height: best.height || 0, fileUrl: best.url || '', fileType: 'video/mp4', previewUrl: v.picture_id ? `https://i.vimeocdn.com/video/${v.picture_id}_640x360.jpg` : '', fps: null };
+  }).filter((x) => x.fileUrl);
+}
+const discoveryAllProd = async (env) => {
+  const rows = await L.rest.get(env, 'settings', { key: `like.${DISCOVERY_PREFIX}%`, select: 'key,value', limit: '2000' }).catch(() => []);
+  return (rows || []).map((r) => { try { return JSON.parse(r.value); } catch { return null; } }).filter(Boolean).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+};
+const discoveryGetProd = async (env, id) => {
+  const rows = await L.rest.get(env, 'settings', { key: `eq.${DISCOVERY_PREFIX}${String(id || '').toLowerCase()}`, select: 'value' }).catch(() => []);
+  try { return rows && rows[0] ? JSON.parse(rows[0].value) : null; } catch { return null; }
+};
+async function discoverySaveProd(env, r) {
+  r.updatedAt = new Date().toISOString();
+  await L.rest.rpc(env, 'set_settings', { p: { [DISCOVERY_PREFIX + String(r.id).toLowerCase()]: JSON.stringify(r).slice(0, 100000) } });
+}
+async function discoveryStoreFile(env, buf, objectPath) {
+  await L.storageEnsureBucket(env, 'vehicle-media', true, 300);
+  return L.storageUpload(env, 'vehicle-media', objectPath, buf, 'video/mp4', false);
+}
+route('GET', '/api/admin/ai-discovery/keys', async ({ env, request }) => {
+  await L.staff(env, request);
+  const k = await discoverySettingsGet(env, DISCOVERY_KEYS_KEY, {});
+  const mask = (x) => x ? String(x).slice(0, 4) + '…' + String(x).slice(-2) : '';
+  return L.json({ pexelsConfigured: !!k.pexels, pixabayConfigured: !!k.pixabay, pexelsMasked: mask(k.pexels || ''), pixabayMasked: mask(k.pixabay || '') });
+});
+route('PUT', '/api/admin/ai-discovery/keys', async ({ env, request }) => {
+  await L.writeStaff(env, request);
+  const b = await readJson(request);
+  const cur = await discoverySettingsGet(env, DISCOVERY_KEYS_KEY, {});
+  if (typeof b.pexels === 'string' && b.pexels.trim()) cur.pexels = b.pexels.trim();
+  if (typeof b.pixabay === 'string' && b.pixabay.trim()) cur.pixabay = b.pixabay.trim();
+  if (b.clearPexels) delete cur.pexels;
+  if (b.clearPixabay) delete cur.pixabay;
+  await discoverySettingsSet(env, DISCOVERY_KEYS_KEY, cur);
+  return L.json({ ok: true });
+});
+route('POST', '/api/admin/ai-discovery/parse', async ({ env, request, ctx }) => {
+  const u = await L.writeStaff(env, request);
+  const b = await readJson(request);
+  const command = String(b.command || '').trim().slice(0, 500);
+  if (command.length < 3) throw L.err(400, 'Type a command, for example: Find Toyota Camry 2015 videos.');
+  let parsed = null;
+  try {
+    parsed = await discoveryGemini(env, `Parse this vehicle-sourcing command into JSON only: {"make":"","model":"","category":"one of ${DISCOVERY_CATEGORIES.join(', ')}","yearFrom":0,"yearTo":0,"budgetMax":0,"budgetMin":0,"query":"short video search query","vehicleType":"car|motorcycle|truck|ev|other"}. Command: "${command}"`);
+    if (parsed && typeof parsed === 'object') parsed.aiParsed = true;
+  } catch { parsed = null; }
+  if (!parsed || typeof parsed !== 'object') parsed = discoveryHeuristicParseProd(command);
+  const out = {
+    make: String(parsed.make || '').slice(0, 60), model: String(parsed.model || '').slice(0, 80),
+    category: DISCOVERY_CATEGORIES.includes(parsed.category) ? parsed.category : 'Cars and Sedans',
+    yearFrom: Number(parsed.yearFrom) || 0, yearTo: Number(parsed.yearTo) || 0,
+    budgetMax: Number(parsed.budgetMax) || 0, budgetMin: Number(parsed.budgetMin) || 0,
+    query: String(parsed.query || command).slice(0, 160),
+    vehicleType: String(parsed.vehicleType || 'car').slice(0, 30), aiParsed: !!parsed.aiParsed,
+  };
+  const memory = await discoverySettingsGet(env, DISCOVERY_MEMORY_KEY, {});
+  memory.searches = Array.isArray(memory.searches) ? memory.searches : [];
+  memory.searches.unshift({ command: command.slice(0, 300), parsed: out, at: new Date().toISOString(), by: u.email });
+  memory.searches = memory.searches.slice(0, 50);
+  if (out.make) memory.lastMake = out.make;
+  if (out.model) memory.lastModel = out.model;
+  await discoverySettingsSet(env, DISCOVERY_MEMORY_KEY, memory);
+  if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'ai_discovery_command', command.slice(0, 160)));
+  return L.json({ ok: true, parsed: out });
+});
+route('POST', '/api/admin/ai-discovery/search', async ({ env, request }) => {
+  const u = await L.writeStaff(env, request);
+  const b = await readJson(request);
+  const query = String(b.query || '').trim().slice(0, 160);
+  if (query.length < 2) throw L.err(400, 'Enter a search query.');
+  const keys = await discoverySettingsGet(env, DISCOVERY_KEYS_KEY, {});
+  const sources = Array.isArray(b.sources) && b.sources.length ? b.sources : ['Pexels', 'Pixabay'];
+  const perPage = Math.min(Math.max(Number(b.perPage) || 12, 1), 30);
+  const minHeight = Number(b.minHeight) || 0;
+  const errors = []; const found = [];
+  if (sources.includes('Pexels')) {
+    if (!keys.pexels) errors.push('Pexels API key not configured — add it in the keys panel.');
+    else { try { found.push(...await searchPexelsDiscoveryProd(query, keys.pexels, perPage)); } catch (e) { errors.push(e.message); } }
+  }
+  if (sources.includes('Pixabay')) {
+    if (!keys.pixabay) errors.push('Pixabay API key not configured — add it in the keys panel.');
+    else { try { found.push(...await searchPixabayDiscoveryProd(query, keys.pixabay, perPage)); } catch (e) { errors.push(e.message); } }
+  }
+  const collected = await discoveryAllProd(env);
+  const collectedKeys = new Set(collected.map((r) => `${r.source}:${r.sourceId}`));
+  let items = found
+    .filter((x) => !minHeight || (x.height || 0) >= minHeight)
+    .map((x) => ({ ...x, alreadyCollected: collectedKeys.has(`${x.source}:${x.sourceId}`) }))
+    .filter((x) => b.includeCollected || !x.alreadyCollected);
+  items = items.map((x) => { const s = discoveryScoreProd(x); return { ...x, qualityScore: s.score, qualityWhy: s.explanation }; }).sort((a, b2) => b2.qualityScore - a.qualityScore);
+  if (b.visualCheck) {
+    for (const item of items.slice(0, 6)) {
+      const vision = await discoveryVisionCheckProd(env, item).catch(() => null);
+      if (vision) { item.aiVision = vision; const s = discoveryScoreProd(item); item.qualityScore = s.score; item.qualityWhy = s.explanation; }
+    }
+  }
+  const memory = await discoverySettingsGet(env, DISCOVERY_MEMORY_KEY, {});
+  memory.searches = Array.isArray(memory.searches) ? memory.searches : [];
+  memory.searches.unshift({ command: `Search: ${query}`, parsed: { query }, at: new Date().toISOString(), by: u.email, results: items.length });
+  memory.searches = memory.searches.slice(0, 50);
+  await discoverySettingsSet(env, DISCOVERY_MEMORY_KEY, memory);
+  return L.json({ ok: true, items, errors });
+});
+route('POST', '/api/admin/ai-discovery/download', async ({ env, request, ctx }) => {
+  const u = await L.writeStaff(env, request);
+  const b = await readJson(request);
+  const fileUrl = String(b.fileUrl || '').trim();
+  let hostOk = false;
+  try { const h = new URL(fileUrl).hostname; hostOk = /(^|\.)pexels\.com$/.test(h) || /(^|\.)pixabay\.com$/.test(h); } catch {}
+  if (!fileUrl || !hostOk) throw L.err(400, 'Only videos hosted on Pexels or Pixabay download servers can be collected. For other sources, use Import by URL after checking the licence.');
+  const make = String(b.make || 'Unknown').trim().slice(0, 60) || 'Unknown';
+  const model = String(b.model || 'Unknown').trim().slice(0, 80) || 'Unknown';
+  const year = Number(b.year) > 1900 && Number(b.year) < 2100 ? Math.floor(Number(b.year)) : 0;
+  const r = await fetch(fileUrl, { redirect: 'follow' });
+  if (!r.ok) throw Object.assign(L.err(502, `Source returned HTTP ${r.status}.`), { expose: true });
+  const buf = Buffer.from(await r.arrayBuffer());
+  if (buf.length > 300 * 1024 * 1024) throw L.err(413, 'The video file is larger than 300 MB.');
+  const safe = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'vehicle';
+  const objectPath = `collector/${safe(make)}/${safe(model)}/${year || 'unknown'}/${safe(b.source || 'video')}-${safe(b.sourceId || 'clip')}-${Date.now().toString(36)}.mp4`;
+  const url = await discoveryStoreFile(env, buf, objectPath);
+  const rec = {
+    id: `vid-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, status: 'downloaded',
+    source: String(b.source || '').slice(0, 40), sourceId: String(b.sourceId || '').slice(0, 60),
+    sourceUrl: String(b.pageUrl || fileUrl).slice(0, 500), license: String(b.license || '').slice(0, 160),
+    author: String(b.author || '').slice(0, 120), title: String(b.title || 'Video').slice(0, 200),
+    make, model, year, duration: Number(b.duration) || 0, width: Number(b.width) || 0, height: Number(b.height) || 0,
+    fileType: String(b.fileType || 'video/mp4').slice(0, 40), fileSize: buf.length, fileUrl: url,
+    previewUrl: String(b.previewUrl || '').slice(0, 500), qualityScore: Number(b.qualityScore) || 0, qualityWhy: String(b.qualityWhy || '').slice(0, 300),
+    vehicleId: null, mediaId: null, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+  };
+  await discoverySaveProd(env, rec);
+  if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'ai_discovery_downloaded', `${rec.source} ${rec.sourceId} -> ${make} ${model} ${year || ''}`.trim()));
+  return L.json({ ok: true, item: rec });
+});
+route('POST', '/api/admin/ai-discovery/import-url', async ({ env, request, ctx }) => {
+  const u = await L.writeStaff(env, request);
+  const b = await readJson(request);
+  const pageUrl = String(b.url || '').trim();
+  let host = '';
+  try { host = new URL(pageUrl).hostname; } catch {}
+  if (!/(^|\.)(pexels\.com|pixabay\.com)$/.test(host) && !/(^|\.)mixkit\.co$/.test(host)) throw L.err(400, 'Import by URL only supports Pexels, Pixabay and Mixkit pages. Paste the source video page link.');
+  let source = '', license = '';
+  if (/pexels\.com$/.test(host)) { source = 'Pexels'; license = 'Pexels License (free to use)'; }
+  else if (/pixabay\.com$/.test(host)) { source = 'Pixabay'; license = 'Pixabay Content License (free to use)'; }
+  else { source = 'Mixkit'; license = 'Mixkit Free License — verify attribution on the source page'; }
+  let fileUrl = null;
+  try {
+    const r = await fetch(pageUrl, { headers: { 'User-Agent': 'Mozilla/5.0 DM-Motor-Group-Video-Collector' } });
+    if (!r.ok) throw new Error('Source page returned HTTP ' + r.status);
+    const html = await r.text();
+    const m = html.match(/https?:\/\/[^"'\s]+?\.mp4[^"'\s]*/i);
+    if (m) fileUrl = m[0].replace(/\\u0026/g, '&');
+  } catch (e) { throw Object.assign(L.err(502, `Could not read that source page: ${String(e.message || e).slice(0, 140)}`), { expose: true }); }
+  let hostOk = false;
+  try { const h = new URL(fileUrl || '').hostname; hostOk = /(^|\.)pexels\.com$/.test(h) || /(^|\.)pixabay\.com$/.test(h) || /(^|\.)mixkit\.co$/.test(h); } catch {}
+  if (!fileUrl || !hostOk) throw L.err(400, 'No downloadable video file was found on that page. Open the source page, check its licence, and paste a direct video link if the licence permits download.');
+  const make = String(b.make || 'Unknown').trim().slice(0, 60) || 'Unknown';
+  const model = String(b.model || 'Unknown').trim().slice(0, 80) || 'Unknown';
+  const year = Number(b.year) > 1900 && Number(b.year) < 2100 ? Math.floor(Number(b.year)) : 0;
+  const r2 = await fetch(fileUrl, { redirect: 'follow' });
+  if (!r2.ok) throw Object.assign(L.err(502, `Source file returned HTTP ${r2.status}.`), { expose: true });
+  const buf = Buffer.from(await r2.arrayBuffer());
+  if (buf.length > 300 * 1024 * 1024) throw L.err(413, 'The video file is larger than 300 MB.');
+  const safe = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'vehicle';
+  const objectPath = `collector/${safe(make)}/${safe(model)}/${year || 'unknown'}/${safe(source)}-import-${Date.now().toString(36)}.mp4`;
+  const url = await discoveryStoreFile(env, buf, objectPath);
+  const rec = {
+    id: `vid-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, status: 'downloaded', source, sourceId: 'url-import',
+    sourceUrl: pageUrl.slice(0, 500), license, author: '', title: `${make} ${model} ${year || ''}`.trim() || 'Imported video',
+    make, model, year, duration: 0, width: 0, height: 0, fileType: 'video/mp4', fileSize: buf.length, fileUrl: url,
+    previewUrl: '', qualityScore: 0, qualityWhy: 'Imported by URL — check quality on preview', vehicleId: null, mediaId: null,
+    createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+  };
+  await discoverySaveProd(env, rec);
+  if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'ai_discovery_imported', `${source} URL -> ${make} ${model}`));
+  return L.json({ ok: true, item: rec });
+});
+route('GET', '/api/admin/ai-discovery', async ({ env, request }) => {
+  await L.staff(env, request);
+  return L.json({ items: await discoveryAllProd(env), memory: await discoverySettingsGet(env, DISCOVERY_MEMORY_KEY, {}), categories: DISCOVERY_CATEGORIES });
+});
+route('POST', '/api/admin/ai-discovery/:id/approve', async ({ env, request, g, ctx }) => {
+  const u = await L.writeStaff(env, request);
+  const r = await discoveryGetProd(env, g.id);
+  if (!r) throw L.err(404, 'Collected video not found.');
+  r.status = r.status === 'added' ? 'added' : 'approved';
+  await discoverySaveProd(env, r);
+  if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'ai_discovery_approved', `${r.id} ${r.make} ${r.model}`));
+  return L.json({ ok: true, item: r });
+});
+route('POST', '/api/admin/ai-discovery/research', async ({ env, request }) => {
+  const u = await L.writeStaff(env, request);
+  const b = await readJson(request);
+  const make = String(b.make || '').trim().slice(0, 60), model = String(b.model || '').trim().slice(0, 80);
+  const year = Number(b.year) || 0;
+  if (!make || !model) throw L.err(400, 'Enter a make and model to research.');
+  const research = await discoveryGemini(env, `You are an automotive researcher for a United States dealership. Research the ${year || 'model-year range'} ${make} ${model}. Return ONLY JSON: {"category":"${DISCOVERY_CATEGORIES.join('|')}","bodyType":"","engineType":"plain English e.g. 2.5L Turbocharged Inline-4","engineCapacity":"","transmission":"","fuelType":"Petrol|Diesel|Hybrid|Plug-in Hybrid|Electric","drivetrain":"","exteriorColor":"","interiorColor":"","features":["..."],"priceLow":0,"priceHigh":0,"currency":"USD","description":"2-3 professional sentences, honest and factual","confidence":"high|medium|low","basis":"short note on where these figures come from"}. Rules: standard factory specification for that model year; if unsure use "" - never invent VIN, mileage, history or exact options. Price fields are an ESTIMATE range, not a confirmed asking price.`);
+  const clean = (x, n = 300) => (x == null || x === '' ? '' : String(x).slice(0, n));
+  const fields = {
+    brand: make, model, year: year && year > 1900 ? year : 0,
+    category: DISCOVERY_CATEGORIES.includes(research.category) ? research.category : 'Cars and Sedans',
+    bodyType: clean(research.bodyType, 60), engine: clean(research.engineType, 160), engineCapacity: clean(research.engineCapacity, 40),
+    transmission: clean(research.transmission, 80), fuel: clean(research.fuelType, 40), drivetrain: clean(research.drivetrain, 60),
+    exteriorColor: clean(research.exteriorColor, 80), interiorColor: clean(research.interiorColor, 80),
+    features: Array.isArray(research.features) ? research.features.slice(0, 20).map((x) => clean(x, 120)) : [],
+    priceLow: Math.round(Number(research.priceLow) || 0), priceHigh: Math.round(Number(research.priceHigh) || 0),
+    currency: clean(research.currency, 4) || 'USD', description: clean(research.description, 1200),
+    confidence: ['high', 'medium', 'low'].includes(String(research.confidence)) ? String(research.confidence) : 'low',
+    basis: clean(research.basis, 300),
+  };
+  return L.json({ ok: true, fields, note: 'AI research estimate — verify every field before publishing. Price is an estimate range, not a confirmed asking price.' });
+});
+route('POST', '/api/admin/ai-discovery/create-draft', async ({ env, request, ctx }) => {
+  const u = await L.writeStaff(env, request);
+  const b = await readJson(request);
+  const make = String(b.make || '').trim(), model = String(b.model || '').trim();
+  if (!make || !model) throw L.err(400, 'Make and model are required to create the draft.');
+  // validate the collected video BEFORE inserting anything, so a refused
+  // attach can never leave an orphan draft behind
+  let collected = null;
+  if (b.collectedId) {
+    collected = await discoveryGetProd(env, b.collectedId);
+    if (!collected) throw L.err(404, 'Collected video not found.');
+    if (collected.status !== 'approved') throw L.err(409, 'Approve the collected video before attaching it.');
+  }
+  const slugifyProd = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const baseSlug = slugifyProd(`${make} ${model} ${Number(b.year) || ''}`) || 'vehicle';
+  let slug = baseSlug, n = 1;
+  for (;;) {
+    const ex = await L.rest.get(env, 'vehicles', { slug: `eq.${slug}`, select: 'id' }).catch(() => []);
+    if (!ex || !ex.length) break;
+    slug = `${baseSlug}-${++n}`;
+  }
+  const catMap = { 'Cars and Sedans': 'sedan', 'SUVs and Crossovers': 'suv', 'Pickup Trucks': 'truck', 'Commercial Trucks': 'truck', 'Motorcycles': 'motorcycle', 'Electric Vehicles': 'electric', 'Luxury Vehicles': 'luxury', 'Vans': 'family' };
+  const row = await L.rest.insert(env, 'vehicles', {
+    slug, status: 'draft', brand: make, model, year: Number(b.year) || 0,
+    price: Number(b.price) || 0, currency: String(b.currency || 'USD').slice(0, 4), mileage: Number(b.mileage) || 0,
+    engine: String(b.engine || '').slice(0, 160), transmission: String(b.transmission || '').slice(0, 80), fuel: String(b.fuel || '').slice(0, 40),
+    body_type: String(b.bodyType || '').slice(0, 60), exterior_color: String(b.exteriorColor || '').slice(0, 80), interior_color: String(b.interiorColor || '').slice(0, 80),
+    vin: '', condition: 'Used', registration: '', location: String(b.location || '').slice(0, 120),
+    description: String(b.description || '').slice(0, 4000),
+    features: Array.isArray(b.features) ? b.features.slice(0, 40).map((x) => String(x).slice(0, 200)) : [],
+    safety_features: [], ownership_info: '', inspection_status: 'none', inspection_report: '',
+    category: catMap[b.category] || 'sedan', is_featured: false,
+  });
+  const vehicleId = row && row.id;
+  let mediaId = null;
+  if (collected) {
+    const r = collected;
+    const footageIsThisVehicle = !!b.footageIsThisVehicle;
+    const caption = footageIsThisVehicle
+      ? String(b.mediaCaption || 'Walkaround video of this vehicle').slice(0, 300)
+      : `Reference stock footage (${r.source} — ${r.license}${r.sourceUrl ? '; source: ' + r.sourceUrl : ''}). This is not footage of the listed vehicle.`;
+    const existing = await L.rest.get(env, 'media', { vehicle_id: `eq.${vehicleId}`, type: 'eq.video', select: 'position', order: 'position.desc', limit: '1' }).catch(() => []);
+    const pos = ((existing && existing[0] && existing[0].position) || 0) + 1;
+    const media = await L.rest.insert(env, 'media', { vehicle_id: vehicleId, type: 'video', url: r.fileUrl, thumb_url: r.previewUrl || '', caption: caption.slice(0, 500), category: 'video', position: pos });
+    mediaId = media && media.id ? media.id : null;
+    r.status = 'added'; r.vehicleId = vehicleId; r.mediaId = mediaId;
+    await discoverySaveProd(env, r);
+  }
+  if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'ai_discovery_draft_created', `#${vehicleId} ${make} ${model} (draft)${mediaId ? ' + video #' + mediaId : ''}`));
+  return L.json({ ok: true, vehicleId, slug, mediaId });
+});
+route('POST', '/api/admin/ai-discovery/:id/add', async ({ env, request, g, ctx }) => {
+  const u = await L.writeStaff(env, request);
+  const r = await discoveryGetProd(env, g.id);
+  if (!r) throw L.err(404, 'Collected video not found.');
+  if (r.status !== 'approved') throw L.err(409, 'Approve this video before adding it to a vehicle.');
+  const b = await readJson(request);
+  const rows = await L.rest.get(env, 'vehicles', { id: `eq.${+b.vehicleId || 0}`, select: 'id,brand,model,slug' });
+  const v = rows && rows[0];
+  if (!v) throw L.err(400, 'Choose a real vehicle listing to attach this reference video to.');
+  const caption = `Reference stock footage (${r.source} — ${r.license}${r.sourceUrl ? '; source: ' + r.sourceUrl : ''}). This is not footage of the listed vehicle.`;
+  const existing = await L.rest.get(env, 'media', { vehicle_id: `eq.${v.id}`, type: 'eq.video', select: 'position', order: 'position.desc', limit: '1' }).catch(() => []);
+  const pos = ((existing && existing[0] && existing[0].position) || 0) + 1;
+  const media = await L.rest.insert(env, 'media', { vehicle_id: v.id, type: 'video', url: r.fileUrl, thumb_url: r.previewUrl || '', caption: caption.slice(0, 500), category: 'video', position: pos });
+  r.status = 'added'; r.vehicleId = v.id; r.mediaId = media && media.id ? media.id : null;
+  await discoverySaveProd(env, r);
+  if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'ai_discovery_added', `${r.id} attached to #${v.id} as labelled reference footage`));
+  return L.json({ ok: true, item: r });
+});
+
 /* =====================================================================
    INTERNATIONAL VEHICLE SOURCING CATALOGUE
    ===================================================================== */
