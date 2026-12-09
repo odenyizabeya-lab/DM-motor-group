@@ -501,6 +501,9 @@ video.dm-intro-photo{height:108px;background:#000}
 .vcard .foot .avail i{width:7px;height:7px;flex:none}
 .vcard .foot .btn-ghost{border-color:rgba(201,164,92,.32);color:var(--gold2);background:rgba(201,164,92,.03)}
 .vcard .foot .btn-ghost:hover{background:rgba(201,164,92,.12);border-color:var(--gold)}
+.vcard .card-share{margin-top:9px;width:100%;justify-content:center;color:var(--navy);border-color:var(--line2);background:#fff}
+.vcard .card-share:hover{border-color:var(--gold);color:var(--gold2);background:rgba(201,164,92,.07)}
+.sp-card-foot{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .vcard .foot .buy-now-btn{background:linear-gradient(135deg,var(--navy),var(--navy2));border-color:transparent;color:#fff;box-shadow:0 8px 20px -10px rgba(23,54,93,.55)}
 .vcard .foot .buy-now-btn:hover{filter:brightness(1.18);box-shadow:0 12px 26px -10px rgba(23,54,93,.6)}
 .vcard .foot .buy-now-btn[disabled]{background:#eef2f7;color:var(--ink-faint);border-color:var(--line);box-shadow:none;opacity:.85}

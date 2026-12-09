@@ -473,6 +473,7 @@ function vCard(v, opts = {}) {
         <span class="avail card-avail ${av.tone}"><i></i>${esc(av.buyable ? 'AVAILABLE' : av.key === 'reserved' ? 'RESERVED' : av.key === 'sold' ? 'SOLD OUT' : av.label.toUpperCase())}</span>
         <a class="btn btn-gold sm" href="/vehicles/${esc(v.slug)}">VIEW DETAILS</a>
       </div>
+      <button type="button" class="btn btn-ghost sm card-share" data-act="share" data-slug="${esc(v.slug)}" data-brand="${esc(v.brand)}" data-model="${esc(v.model)}" data-year="${esc(v.year || '')}" data-price="${esc(Number(v.price) || 0)}" data-currency="${esc(v.currency || 'USD')}" aria-label="Share ${esc(`${v.brand} ${v.model} ${yearText(v)}`)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;flex:none"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg> SHARE VEHICLE</button>
     </div>
   </article>`;
 }
@@ -480,6 +481,14 @@ function bindCards(root) {
   root.querySelectorAll('.vcard').forEach((card) => card.addEventListener('click', (e) => {
     const act = e.target.closest('[data-act]');
     if (act) {
+      if (act.dataset.act === 'share') {
+        /* built from the button's own data attributes, so it shares exactly
+         * this card's vehicle even if the page cache missed it */
+        const id0 = +card.dataset.vid;
+        const cached = (document.__vidCache || {})[id0];
+        const sv = cached && cached.slug === act.dataset.slug ? cached : { slug: act.dataset.slug, brand: act.dataset.brand, model: act.dataset.model, year: +act.dataset.year || 0, price: +act.dataset.price || 0, currency: act.dataset.currency || 'USD' };
+        return shareVehicle(sv);
+      }
       const id = +card.dataset.vid;
       const v = document.__vidCache[id];
       if (!v) return;
@@ -2006,7 +2015,7 @@ function buildSearchPanel(host) {
           <span class="sp-price">${fmtPrice(v)}</span></div>
           <div class="sp-card-meta">${esc(v.bodyType || '—')} · ${esc(v.fuel || '—')} · ${v.mileage ? Number(v.mileage).toLocaleString() + ' mi' : 'mileage on request'}</div>
           ${v.matchReason ? `<p class="sp-why">${esc(v.matchReason)}</p>` : ''}
-          <div class="sp-card-foot"><a class="btn btn-gold sm" href="/vehicles/${esc(v.slug)}">View details</a></div>
+          <div class="sp-card-foot"><a class="btn btn-gold sm" href="/vehicles/${esc(v.slug)}">View details</a><button type="button" class="btn btn-ghost sm" data-sp-share="${esc(v.slug)}" data-brand="${esc(v.brand)}" data-model="${esc(v.model)}" data-year="${esc(v.year || '')}" data-price="${esc(Number(v.price) || 0)}" data-currency="${esc(v.currency || 'USD')}">Share Vehicle</button></div>
         </div>`).join('')}</div>`;
       if (d.identified && (d.identified.brand || d.identified.model)) {
         html += `<div class="sp-note">Every result comes from the dealership's current collection. Availability is confirmed by our team.</div>`;
@@ -2022,6 +2031,7 @@ function buildSearchPanel(host) {
         <button class="btn btn-ghost sm" id="spAsk">${'Ask us to source this vehicle'}</button></div>`;
     }
     results.innerHTML = html;
+    results.querySelectorAll('[data-sp-share]').forEach((b) => b.onclick = () => shareVehicle({ slug: b.dataset.spShare, brand: b.dataset.brand, model: b.dataset.model, year: +b.dataset.year || 0, price: +b.dataset.price || 0, currency: b.dataset.currency || 'USD' }));
     const ask = $('#spAsk');
     if (ask) ask.onclick = () => enquiryModal({ vehicleTitle: 'Vehicle search assistance', type: 'question' });
   };
