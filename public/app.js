@@ -760,7 +760,7 @@ const INFO_PAGES = {
         '<b>v1.1 (December 8, 2026)</b> — Updated to the United States operating entity and offices, document security and access rules, and retention periods.',
         '<b>v1.0</b> — Initial policy.',
       ]),
-      h2('12. Contact') + p('Privacy questions or requests: <a href="mailto:privacy@dmmotorgroup.com">privacy@dmmotorgroup.com</a> · General enquiries: <a href="mailto:sales@dmmotorgroup.com">sales@dmmotorgroup.com</a> · Telephone: (316) 555-0142 · Monday–Saturday, 09:00–19:00 Central Time.'),
+      h2('12. Contact') + p('Privacy questions or requests: <a href="mailto:privacy@dmmotorgroup.com">privacy@dmmotorgroup.com</a> · General enquiries: <a href="mailto:sales@dmmotorgroup.com">sales@dmmotorgroup.com</a> · Monday–Saturday, 09:00–19:00 Central Time.'),
     ],
   },
   refund: {
@@ -3751,7 +3751,7 @@ async function viewVehicle(m) {
         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">
           <span class="avail ${avail[1]}"><i></i>${avail[0]}</span>
           ${v.isFeatured ? '<span class="flag gold">★ Featured</span>' : ''}
-          ${v.inspectionStatus !== 'none' ? `<span class="badge-verified">${esc(v.inspectionStatus === 'third_party_inspected' ? 'Third-party inspected' : 'Dealership inspected')}</span>` : ''}
+
         </div>
         <h1>${esc(v.brand)} ${esc(v.model)} <span style="color:var(--ink-faint)">${yearText(v)}</span></h1>
         ${Number(v.price) > 0 ? `<div class="price-line">
@@ -4089,7 +4089,7 @@ async function viewAccount(_m, sp) {
         currency: o.currency, balance: confirmed ? 0 : o.amount, fullyPaid: confirmed,
         paymentPercent: confirmed ? 100 : 0, purchase_reference: pay.reference || '',
         payments: [{
-          payment_type: pay.method === 'flutterwave' ? 'ATM Card Payment' : 'Bank transfer',
+          payment_type: pay.method === 'flutterwave' ? 'Card payment' : 'Bank transfer',
           created_at: o.createdAt, amount: o.amount, status: confirmed ? 'verified' : (pay.status || 'pending'),
         }],
       };
@@ -4333,7 +4333,7 @@ async function viewVerification() {
         <div class="team-card"><b>Sarah E. Caldwell</b><span>Sales &amp; Export Coordinator</span><p>Handles vehicle walkarounds, quotations and buyer verification.</p></div>
         <div class="team-card"><b>Daniel J. Whitaker</b><span>Accounts &amp; Documentation Lead</span><p>Confirms incoming wires, bills of sale and title/export packets.</p></div>
       </div>
-      <p class="detail-desc" style="margin-top:12px"><b>Offices:</b> 3005 Flameleaf St, Garland, TX 75044-6539 (principal) · 1325 Money St, Apt 23A, Augusta, KS 67010-1664 (documentation) · (316) 555-0142 · Monday–Saturday 09:00–19:00 Central Time.</p>
+      <p class="detail-desc" style="margin-top:12px"><b>Offices:</b> 3005 Flameleaf St, Garland, TX 75044-6539 (principal) · 1325 Money St, Apt 23A, Augusta, KS 67010-1664 (documentation) · Monday–Saturday 09:00–19:00 Central Time.</p>
       <p class="detail-desc">Check our dealer licence with the state dealer licensing authority and our entity status with the state Secretary of State registry before any transfer. We provide both in writing with every purchase.</p>
     </div>
     <div class="panel" style="margin-top:16px"><h3>Verification status</h3>
@@ -4373,7 +4373,7 @@ async function viewContact() {
         <div class="info-rows">
           ${s.email_sales ? `<div><span>Email</span><a href="mailto:${esc(s.email_sales)}">${esc(s.email_sales)}</a></div>` : ''}
           ${s.address_primary ? `<div><span>Showroom</span><span>${esc(s.address_primary)}</span></div>` : ''}
-          ${s.address_secondary ? `<div><span>Doha office</span><span>${esc(s.address_secondary)}</span></div>` : ''}
+          ${s.address_secondary ? `<div><span>Additional office</span><span>${esc(s.address_secondary)}</span></div>` : ''}
           ${s.hours ? `<div><span>Hours</span><span>${esc(s.hours)}</span></div>` : ''}
           ${s.trade_license ? `<div><span>Licence</span><span>${esc(s.trade_license)}</span></div>` : ''}
         </div>

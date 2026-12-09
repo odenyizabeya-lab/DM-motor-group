@@ -25,6 +25,11 @@ export async function onRequest({ request, env }) {
   <url><loc>${base}/vehicles</loc><changefreq>daily</changefreq><priority>0.9</priority></url>
   <url><loc>${base}/videos</loc><changefreq>daily</changefreq><priority>0.8</priority></url>
   <url><loc>${base}/contact</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
+  <url><loc>${base}/company</loc><lastmod>${today}</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>${base}/privacy</loc><lastmod>${today}</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>${base}/terms</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
+  <url><loc>${base}/about</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>${base}/sourcing</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
   <url><loc>${base}/account</loc><changefreq>weekly</changefreq><priority>0.5</priority></url>
 ${out.map((v) => `  <url><loc>${base}/vehicles/${v.slug}</loc><lastmod>${(v.updated_at || today).slice(0, 10)}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>`).join('\n')}
 </urlset>`;

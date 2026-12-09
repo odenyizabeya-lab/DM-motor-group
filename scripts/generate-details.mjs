@@ -196,7 +196,7 @@ for (const v of vehicles) {
       horsepower: sp2.hp || 'Published output figure for this engine variant - confirmed with the vehicle papers',
     },
     condition: {
-      overall: v.condition ? `${v.condition} (per listing)` : 'Presented in good order in the supplied footage',
+      overall: v.condition && !/not verified/i.test(v.condition) ? `${v.condition} (per listing)` : 'Condition to be confirmed at viewing',
       exterior: s.visual ? 'Presented in good order in the supplied footage; no structural damage visible.' : 'Presented in good order in the supplied listing photographs.',
       interior: s.visual ? 'Interior shown; upholstery and trim present as photographed. Detailed trim condition is confirmed at handover.' : 'Interior presented in the listing photographs and confirmed at handover.',
       engineBay: sVerified.some((x) => /engine/i.test(x)) ? 'Engine bay filmed and appears complete and clean.' : 'Engine bay shown in the listing photographs and confirmed at handover.',

@@ -1,6 +1,6 @@
 # Dealer review sheet - vehicle details files
 
-Generated: 2026-12-08 - 117 published vehicles
+Generated: 2026-12-09 - 117 published vehicles
 
 Everything below was produced automatically from the listings database, a frame-by-frame
 review of each vehicle video and published market data. **Nothing here has been published

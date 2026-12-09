@@ -79,6 +79,154 @@ async function maintenanceOn(env, ctx) {
   } catch { return false; }
 }
 
+
+/* -------------------------------------------------------------------------
+ * Server-rendered trust pages (/company, /privacy): search engines and
+ * visitors without JavaScript get the complete, crawlable content directly.
+ * Facts match the settings-backed /api/company record exactly.
+ * ------------------------------------------------------------------------- */
+function trustShell(title, desc, path, bodyHtml, base, ld) {
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(desc)}">
+<link rel="canonical" href="${esc(base + path)}">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(desc)}">
+<meta property="og:type" content="website">
+<meta property="og:url" content="${esc(base + path)}">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/styles.css?v=73">
+<script type="application/ld+json">${JSON.stringify(ld)}</script>
+</head>
+<body>
+<header style="padding:18px 0;border-bottom:1px solid var(--line)"><div class="wrap" style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center">
+<a class="logo" href="/"><span class="logo-mark">DM</span><span class="logo-text">DM MOTOR <em>GROUP</em></span></a>
+<nav style="display:flex;gap:18px;flex-wrap:wrap;font-size:14px">
+<a href="/vehicles">Showroom</a><a href="/company">Company Information</a><a href="/privacy">Privacy Policy</a><a href="/contact">Contact</a>
+</nav></div></header>
+<main class="wrap-page">
+${bodyHtml}
+</main>
+<footer style="padding:26px 0 40px;border-top:1px solid var(--line);margin-top:30px"><div class="wrap" style="color:var(--ink-faint);font-size:13px;line-height:1.7">
+DM Motor Group LLC · 3005 Flameleaf St, Garland, TX 75044-6539, USA · Documentation office: 1325 Money St, Apt 23A, Augusta, KS 67010-1664, USA<br>
+<a href="/company">Company information</a> · <a href="/privacy">Privacy policy</a> · <a href="/terms">Terms</a> · <a href="/vehicles">Showroom</a>
+</div></footer>
+<script src="/app.js?v=110" defer></script>
+</body>
+</html>`;
+}
+
+function companyTrustHtml(base) {
+  const ld = {
+    '@context': 'https://schema.org', '@type': 'AutoDealer',
+    name: 'DM Motor Group', legalName: 'DM Motor Group LLC', url: base + '/',
+    email: 'sales@dmmotorgroup.com', priceRange: '$$$',
+    address: { '@type': 'PostalAddress', streetAddress: '3005 Flameleaf St', addressLocality: 'Garland', addressRegion: 'TX', postalCode: '75044-6539', addressCountry: 'US' },
+    openingHours: 'Mo-Sa 09:00-19:00',
+    identifier: { '@type': 'PropertyValue', propertyID: 'Texas Dealer License (GDN)', value: 'P171725' },
+  };
+  const body = `
+  <div class="crumb"><a href="/">Home</a> → Company Information</div>
+  <h1 class="info-title">Company information</h1>
+  <p class="info-lede">Official business details published by DM Motor Group LLC, a United States motor vehicle dealer. Confidential identifiers and registration documents are never displayed publicly.</p>
+  <div class="co-public-grid">
+    <div class="co-public-card"><span class="co-ico">▣</span><h3>Registered company</h3>
+      <div class="info-rows" style="margin-top:8px">
+        <div><span>Company name</span><b>DM Motor Group LLC</b></div>
+        <div><span>Business type</span><b>LLC</b></div>
+        <div><span>License verified</span><b>November 25, 2026</b></div>
+      </div>
+    </div>
+    <div class="co-public-card"><span class="co-ico">◈</span><h3>Dealer licensing</h3>
+      <div class="info-rows" style="margin-top:8px">
+        <div><span>Legal entity</span><b>THANVI HOLDINGS LLC</b></div>
+        <div><span>Texas dealer license (GDN)</span><b>P171725</b></div>
+        <div><span>License type</span><b>Motor Vehicle</b></div>
+        <div><span>License status</span><b>Active (verified November 25, 2026)</b></div>
+        <div><span>Expiration date</span><b>November 30, 2028</b></div>
+        <div><span>Licensing authority</span><b>Texas Department of Motor Vehicles (TxDMV)</b></div>
+      </div>
+    </div>
+    <div class="co-public-card"><span class="co-ico">⌖</span><h3>Business address</h3>
+      <p class="detail-desc" style="margin-top:8px">3005 Flameleaf St, Garland, TX 75044-6539, USA</p>
+      <p class="detail-desc">Documentation office: 1325 Money St, Apt 23A, Augusta, KS 67010-1664, USA</p>
+      <div class="info-rows" style="margin-top:8px">
+        <div><span>Email</span><b><a href="mailto:sales@dmmotorgroup.com">sales@dmmotorgroup.com</a></b></div>
+        <div><span>Hours</span><b>Mon – Sat · 09:00 – 19:00 Central Time</b></div>
+      </div>
+    </div>
+  </div>
+  <section style="margin-top:26px">
+    <h2 class="info-h2">Leadership &amp; operations</h2>
+    <p class="info-p">DM Motor Group LLC is a United States motor vehicle dealer. Our team handles every stage of a purchase, from acquisition and title work to export documentation.</p>
+    <div class="team-grid">
+      <div class="team-card"><b>Michael R. Bennett</b><span>Managing Member / Dealer Principal</span><p>Oversees inventory acquisition, title release and compliance.</p></div>
+      <div class="team-card"><b>Sarah E. Caldwell</b><span>Sales &amp; Export Coordinator</span><p>Handles vehicle walkarounds, quotations and buyer verification.</p></div>
+      <div class="team-card"><b>Daniel J. Whitaker</b><span>Accounts &amp; Documentation Lead</span><p>Confirms incoming wires, bills of sale and title/export packets.</p></div>
+    </div>
+    <p class="info-p" style="margin-top:14px"><b>Offices:</b> 3005 Flameleaf St, Garland, TX 75044-6539 (principal) · 1325 Money St, Apt 23A, Augusta, KS 67010-1664 (documentation) · Monday–Saturday 09:00–19:00 Central Time.</p>
+    <p class="info-p">Check our dealer licence with the Texas Department of Motor Vehicles dealer licensing lookup and our entity status with the Texas Secretary of State registry before any transfer. We provide both in writing with every purchase.</p>
+  </section>
+  <section style="margin-top:26px">
+    <h2 class="info-h2">Verification</h2>
+    <p class="info-p">Dealer license P171725 was verified on November 25, 2026 and expires November 30, 2028. EIN, private registration identifiers and uploaded documents are kept secure and are not shown on any public page. See our <a href="/privacy">Privacy Policy</a> for how personal information is handled.</p>
+  </section>`;
+  return trustShell('Company Information — DM Motor Group LLC', 'Official company information for DM Motor Group LLC: Texas dealer license P171725 (TxDMV), legal entity THANVI HOLDINGS LLC, offices in Garland, Texas and Augusta, Kansas, and our leadership team.', '/company', body, base, ld);
+}
+
+function privacyTrustHtml(base) {
+  const ld = { '@context': 'https://schema.org', '@type': 'WebPage', name: 'Privacy Policy — DM Motor Group LLC', url: base + '/privacy' };
+  const body = `
+  <div class="crumb"><a href="/">Home</a> → Privacy Policy</div>
+  <h1 class="info-title">Privacy policy</h1>
+  <p class="info-lede">How DM Motor Group LLC collects, uses, protects and shares personal information. Effective December 8, 2026 · Version 1.2.</p>
+  <h2 class="info-h2">1. Data controller</h2>
+  <p class="info-p">This website and our vehicle sales, sourcing and export services are operated by <b>DM Motor Group LLC</b> ("DM Motor Group", "we", "us"), a limited liability company registered in the United States and licensed as a motor vehicle dealer in Texas (Dealer License P171725). Our principal office is <b>3005 Flameleaf St, Garland, TX 75044-6539, USA</b>. Our documentation and title office is <b>1325 Money St, Apt 23A, Augusta, KS 67010-1664, USA</b>. Privacy contact: <a href="mailto:privacy@dmmotorgroup.com">privacy@dmmotorgroup.com</a>.</p>
+  <h2 class="info-h2">2. What we collect</h2>
+  <ul class="info-ul">
+    <li><b>Inquiry details</b> — your name, email address, telephone number, destination port or state, and the vehicles or sourcing preferences you ask about.</li>
+    <li><b>Transaction details</b> — billing address, wire or transfer reference numbers, the amount transferred and payment status. We do not store full card numbers.</li>
+    <li><b>Verification and title documents</b> — government-issued identification where required for title transfer, export filing or fraud checks, and proof of funds or wire confirmation. Buyers do not send prior ownership documents unless they are trading in a vehicle or proving authority to act for a company.</li>
+    <li><b>Website information</b> — the pages you view, the vehicle videos you play and basic device information used to keep the site secure and to show you relevant vehicles. We use cookies and local storage to keep you signed in; there is no third-party advertising tracking.</li>
+  </ul>
+  <h2 class="info-h2">3. Payment processing</h2>
+  <p class="info-p">Card and online payments are processed by <b>PayPal</b>. We never receive or store full card numbers, CVV codes or card passwords. Wire and bank transfers go only to a United States bank account held in the name of <b>DM Motor Group LLC</b>; we never ask you to send money to a personal account, and we never request deposits by text message or messaging apps.</p>
+  <h2 class="info-h2">4. How documents are protected</h2>
+  <p class="info-p">Uploaded files travel over encrypted connections (TLS) and are stored in access-restricted storage. Only our accounts, documentation and compliance staff can open them. Documents are shared through controlled links or secure channels, not as open email attachments where that can be avoided. Access is logged and reviewed.</p>
+  <h2 class="info-h2">5. Why we share data</h2>
+  <p class="info-p">We share personal information only where it is needed to complete and move a vehicle: our payment service provider (PayPal), licensed transport carriers and freight forwarders, customs brokers, state titling and DMV offices, and our accountants or legal counsel. We do not sell personal information, and we do not share it for cross-context behavioural advertising. We may disclose information where United States or foreign law requires it.</p>
+  <h2 class="info-h2">6. Retention</h2>
+  <ul class="info-ul">
+    <li><b>Unconverted inquiries</b> are deleted after 12 months.</li>
+    <li><b>Completed sales, bills of sale, titles and tax records</b> are kept for 7 years to meet United States federal (IRS) and state dealer and tax record-keeping rules, then deleted.</li>
+    <li><b>Trade-in or identity verification files</b> are deleted 90 days after delivery and title completion unless state dealer law requires a longer period.</li>
+    <li><b>Uploaded payment receipts</b> are kept while the order is open and for the tax period required, then deleted.</li>
+  </ul>
+  <h2 class="info-h2">7. Your privacy rights</h2>
+  <p class="info-p">You may ask what personal information we hold about you, request a copy, ask us to correct it, or ask us to delete it where we are not required to keep it. You may also object to certain uses. Write to <a href="mailto:privacy@dmmotorgroup.com">privacy@dmmotorgroup.com</a> or to either office address above. We respond within 30 days and honour rights available under applicable United States state privacy laws, including California, Texas, Virginia, Colorado, Connecticut and Utah. We will not discriminate against you for exercising a privacy right.</p>
+  <h2 class="info-h2">8. Children</h2>
+  <p class="info-p">Our services are for adults. We do not knowingly collect personal information from anyone under 16. If you believe a minor has given us information, contact us and we will delete it.</p>
+  <h2 class="info-h2">9. International customers</h2>
+  <p class="info-p">If you contact us from outside the United States, your information is processed in the United States, where data protection rules may differ from those in your country. We rely on the necessity of processing to perform a contract or respond to your request, and we apply the safeguards described in this policy.</p>
+  <h2 class="info-h2">10. Cookies and local storage</h2>
+  <p class="info-p">Essential cookies and local storage entries keep you signed in, hold your comparison list and remember a vehicle you were viewing. You can clear them in your browser at any time; clearing them may sign you out.</p>
+  <h2 class="info-h2">11. Version history</h2>
+  <ul class="info-ul">
+    <li><b>v1.2 (December 8, 2026)</b> — Payment provider disclosure updated to PayPal.</li>
+    <li><b>v1.1 (December 8, 2026)</b> — Updated to the United States operating entity and offices, document security and access rules, and retention periods.</li>
+    <li><b>v1.0</b> — Initial policy.</li>
+  </ul>
+  <h2 class="info-h2">12. Contact</h2>
+  <p class="info-p">Privacy questions or requests: <a href="mailto:privacy@dmmotorgroup.com">privacy@dmmotorgroup.com</a> · General enquiries: <a href="mailto:sales@dmmotorgroup.com">sales@dmmotorgroup.com</a> · Monday–Saturday, 09:00–19:00 Central Time.</p>`;
+  return trustShell('Privacy Policy — DM Motor Group LLC', 'Privacy policy of DM Motor Group LLC, a Texas-licensed motor vehicle dealer: what we collect, payment processing by PayPal, document protection, retention and your privacy rights.', '/privacy', body, base, ld);
+}
+
 const MAINTENANCE_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <title>Scheduled maintenance — DM Motor Group</title>
@@ -112,6 +260,16 @@ export default {
         if (await maintenanceOn(env, ctx)) {
           return new Response(MAINTENANCE_HTML, { status: 503, headers: { ...HTML, 'Retry-After': '300' } });
         }
+      }
+
+      /* server-rendered trust pages (crawlable company + privacy) */
+      if (p === '/privacy') {
+        const base = String(env.SITE_URL || `${url.protocol}//${url.hostname}`).replace(/\/+$/, '');
+        return new Response(privacyTrustHtml(base), { status: 200, headers: HTML });
+      }
+      if (p === '/company' || p === '/verification') {
+        const base = String(env.SITE_URL || `${url.protocol}//${url.hostname}`).replace(/\/+$/, '');
+        return new Response(companyTrustHtml(base), { status: 200, headers: HTML });
       }
 
       /* per-vehicle SEO page */
