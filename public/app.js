@@ -307,11 +307,29 @@ window.addEventListener('resize', renderTray);
 
 /* ---------------- header state ---------------- */
 function hdrCount() {
-  const f = $('#favCount'); const c = $('#cmpCount'); const n = $('#notifCount');
+  const f = $('#favCount'); const c = $('#cmpCount'); const n = $('#notifCount'); const b = $('#bellCount');
   if (f) { f.hidden = !state.favourites.size; f.textContent = state.favourites.size; }
   if (c) { c.hidden = !cmpList().length; c.textContent = cmpList().length; }
   if (n) { n.hidden = !state.unread; n.textContent = state.unread; }
-  const ai = $('#accIcon'); if (ai) ai.textContent = state.user ? '●' : '○';
+  if (b) { b.hidden = !state.unread; b.textContent = state.unread; }
+  const ai = $('#accIcon'); if (ai) ai.classList.toggle('is-in', !!state.user);
+}
+/* Native share sheet (WhatsApp, Messenger, Telegram, Gmail, …) with a
+ * clipboard fallback. The link is the vehicle's permanent public URL with
+ * ?shared=1, which lands on the vehicle with its video autoplaying muted. */
+async function shareVehicle(v) {
+  if (!v || !v.slug) return;
+  const url = location.origin + '/vehicles/' + v.slug + '?shared=1';
+  const title = `${v.brand} ${v.model} ${yearText(v)} — DM Motor Group`;
+  const text = `${v.brand} ${v.model} ${yearText(v)} · ${priceText(v.price, v.currency)} at DM Motor Group — watch the full video presentation:`;
+  try {
+    if (navigator.share) { await navigator.share({ title, text, url }); return; }
+    throw new Error('no-web-share');
+  } catch (e) {
+    if (e && e.name === 'AbortError') return; /* user dismissed the sheet */
+    try { await navigator.clipboard.writeText(url); toast('Vehicle link copied — paste it into WhatsApp, Telegram, email or any app.'); }
+    catch { toast('Copy this link to share: ' + url); }
+  }
 }
 function markNav() {
   const path = location.pathname.replace(/\/+$/, '') || '/';
@@ -1632,6 +1650,14 @@ async function viewHome() {
   const home = data || {};
   const banners = arr(home.banners), testimonials = arr(home.testimonials), homeVideos = arr(home.videos);
   const vehicles = arr(allVehicles);
+  /* featured promotion pool: dealer-featured first, then the strongest real
+   * listings (priced, with video or cover) — never placeholder vehicles */
+  const featuredPool = vehicles.filter((v) => v.status === 'published' && Number(v.price) > 0);
+  let featured = featuredPool.filter((v) => v.isFeatured);
+  if (featured.length < 3) {
+    const rest = featuredPool.filter((v) => !featured.includes(v) && (v.mainVideo || v.cover)).sort((a, b) => Number(b.price) - Number(a.price));
+    featured = [...featured, ...rest].slice(0, 6);
+  }
   state.settings = home.settings || {}; applySettings(home);
 
   app.innerHTML = `
@@ -1647,6 +1673,11 @@ async function viewHome() {
         <a class="btn btn-gold" href="/vehicles">Explore the collection</a>
         <a class="btn btn-ghost" href="/videos">Watch the presentations</a>
       </div>
+      <div class="hero-stats">
+        ${vehicles.length ? `<span><b>${vehicles.length}</b> vehicles in the collection</span>` : ''}
+        <span>Full-length video presentations</span>
+        <span>Texas Dealer License P171725</span>
+      </div>
     </div></div>
   </section>
   <div class="wrap">
@@ -1661,6 +1692,21 @@ async function viewHome() {
     </div>
     <button class="btn btn-gold" id="btnConciergeChat">Message our team</button>
   </section></div>
+
+  ${featured.length ? `<div class="wrap"><section class="section promo-showcase" id="promoShowcase">
+    <div class="showroom-intro">
+      <span class="si-eyebrow">FEATURED COLLECTION</span>
+      <h2>Featured Vehicles</h2>
+      <p>Hand-selected automobiles from the current collection — each presented with its own full-length video.</p>
+      <span class="si-rule" aria-hidden="true"></span>
+    </div>
+    <div class="promo-stage" id="promoStage"></div>
+    <div class="promo-nav">
+      <button type="button" class="promo-arrow" id="promoPrev" aria-label="Previous featured vehicle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+      <div class="promo-dots" id="promoDots"></div>
+      <button type="button" class="promo-arrow" id="promoNext" aria-label="Next featured vehicle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+    </div>
+  </section></div>` : ''}
 
   <div class="wrap"><section class="section" id="allInventory">
     <div class="showroom-intro">
@@ -1701,6 +1747,49 @@ async function viewHome() {
   </section></div>`;
 
   buildSearchPanel($('#searchPanel'));
+  /* featured vehicles carousel: auto-rotates through real listings */
+  const promoHost = $('#promoStage');
+  if (promoHost && featured.length) {
+    if (window.__promoTimer) { clearInterval(window.__promoTimer); window.__promoTimer = null; }
+    let pi = 0;
+    const slideHtml = (v) => `
+      <div class="promo-slide promo-fade">
+        <div class="promo-media">${v.mainVideo ? vidPreview(v.mainVideo, { label: `${esc(v.brand)} ${esc(v.model)} video`, poster: v.coverFull || v.cover || '' }) : (v.coverFull || v.cover ? `<img src="${esc(v.coverFull || v.cover)}" alt="${esc(v.brand)} ${esc(v.model)}">` : '<div class="vid-none">Video presentation</div>')}</div>
+        <div class="promo-info">
+          <span class="promo-kicker">Featured Vehicle</span>
+          <h3 class="promo-name">${esc(v.brand)} ${esc(v.model)} ${esc(yearText(v))}</h3>
+          <div class="promo-price"><span class="cur">${esc(v.currency || 'USD')}</span>${Number(v.price).toLocaleString()}</div>
+          <p class="promo-meta">${esc([v.bodyType, v.fuel, v.engine].filter(Boolean).join(' · ') || 'Full-length video presentation')}</p>
+          <span class="avail"><i></i>Available now</span>
+          <div class="promo-actions">
+            <a class="btn btn-gold" href="/vehicles/${esc(v.slug)}">View Details</a>
+            <button type="button" class="btn btn-ghost" data-promo-share>Share Vehicle</button>
+          </div>
+        </div>
+      </div>`;
+    const dotsHost = $('#promoDots');
+    const restart = () => {
+      if (window.__promoTimer) clearInterval(window.__promoTimer);
+      if (featured.length > 1) window.__promoTimer = setInterval(() => show(pi + 1), 5500);
+    };
+    const show = (i) => {
+      pi = (i + featured.length) % featured.length;
+      const v = featured[pi];
+      promoHost.innerHTML = slideHtml(v);
+      watchPreviews(promoHost);
+      if (dotsHost) {
+        dotsHost.innerHTML = featured.map((_, j) => `<button type="button" class="promo-dot${j === pi ? ' on' : ''}" data-pi="${j}" aria-label="Featured vehicle ${j + 1}"></button>`).join('');
+        dotsHost.querySelectorAll('[data-pi]').forEach((d) => d.onclick = () => { show(+d.dataset.pi); restart(); });
+      }
+      const sb = promoHost.querySelector('[data-promo-share]');
+      if (sb) sb.onclick = () => shareVehicle(v);
+    };
+    show(0);
+    restart();
+    const prevB = $('#promoPrev'), nextB = $('#promoNext');
+    if (prevB) prevB.onclick = () => { show(pi - 1); restart(); };
+    if (nextB) nextB.onclick = () => { show(pi + 1); restart(); };
+  }
   cacheVehicles(vehicles);
   bindCards(app);
   bindSectionVideos(app, homeVideos);
@@ -1829,6 +1918,10 @@ function buildSearchPanel(host) {
           <button class="btn btn-gold" id="spGo">Search</button>
         </div>
         <div class="sp-hint">Manufacturer &middot; model &middot; year &middot; body type &middot; keywords</div>
+        <a id="spGoogle" class="qs-google" style="margin-top:12px;max-width:440px" href="https://www.google.com/search?q=" target="_blank" rel="noopener noreferrer" hidden>
+          <img src="https://www.google.com/images/branding/googleg/1x/googleg_standard_color_128dp.png" alt="Google" width="18" height="18" loading="lazy">
+          <span>Search Google for “<span id="spGoogleQ"></span>”</span><span aria-hidden="true">↗</span>
+        </a>
         <div class="sp-suggest" id="spSuggest" hidden></div>
       </div>
       <div class="sp-pane" data-p="photo">
@@ -1880,6 +1973,12 @@ function buildSearchPanel(host) {
     const q = input.value.trim();
     if (q.length < 2) { suggest.hidden = true; return; }
     spT = setTimeout(async () => renderSuggest(spMatch(await spInventory(), q)), 180);
+  });
+  const spGoogle = $('#spGoogle'), spGoogleQ = $('#spGoogleQ');
+  if (spGoogle) input.addEventListener('input', () => {
+    const q = input.value.trim();
+    spGoogle.hidden = q.length < 2;
+    if (q.length >= 2) { spGoogle.href = 'https://www.google.com/search?q=' + encodeURIComponent(q); if (spGoogleQ) spGoogleQ.textContent = q; }
   });
   const goText = () => { const q = input.value.trim(); if (q) route('/vehicles?q=' + encodeURIComponent(q)); };
   $('#spGo').onclick = goText;
@@ -4144,23 +4243,7 @@ async function viewVehicle(m) {
     $('#btnBuyNow') && ($('#btnBuyNow').onclick = () => route(checkoutHref(v)));
     $('#btnAsk') && ($('#btnAsk').onclick = () => enquiryModal({ vehicleId: v.id, vehicleTitle: `${v.brand} ${v.model} ${yearText(v)}`, type: av.action === 'price' ? 'price' : 'question' }));
     $('#btnSourceRequest') && ($('#btnSourceRequest').onclick = () => sourcingRequestModal(v));
-    /* native share sheet (WhatsApp, Messenger, Telegram, Gmail, …) — never a
-     * fake app list. The shared link opens this exact vehicle with its video
-     * autoplaying muted (?shared=1). Browsers without Web Share get the link
-     * copied to the clipboard instead. */
-    $('#btnShare') && ($('#btnShare').onclick = async () => {
-      const url = location.origin + '/vehicles/' + v.slug + '?shared=1';
-      const title = `${v.brand} ${v.model} ${yearText(v)} — DM Motor Group`;
-      const text = `${v.brand} ${v.model} ${yearText(v)} · ${priceText(v.price, v.currency)} at DM Motor Group — watch the full video presentation:`;
-      try {
-        if (navigator.share) { await navigator.share({ title, text, url }); return; }
-        throw new Error('no-web-share');
-      } catch (e) {
-        if (e && e.name === 'AbortError') return; /* user dismissed the sheet */
-        try { await navigator.clipboard.writeText(url); toast('Vehicle link copied — paste it into WhatsApp, Telegram, email or any app.'); }
-        catch { toast('Copy this link to share: ' + url); }
-      }
-    });
+    $('#btnShare') && ($('#btnShare').onclick = () => shareVehicle(v));
     $('#copyVin') && ($('#copyVin').onclick = async () => { await navigator.clipboard.writeText(v.vin); toast('VIN copied.'); });
     $$('.spec-2col').forEach((el) => {
       if (window.innerWidth < 760) { el.style.gridTemplateColumns = '1fr'; el.style.gap = '18px'; }
@@ -4822,6 +4905,46 @@ $('#btnSearch').onclick = async () => {
   const o = $('#searchOverlay'); o.hidden = false; $('input[name=q]', o).focus();
   await buildQuickSearchFields();
 };
+/* header search pills (desktop + mobile row): submit goes to the showroom search */
+const hdrGo = (q) => { const s = String(q || '').trim(); if (s) route('/vehicles?q=' + encodeURIComponent(s)); };
+['hdrSearchForm', 'hdrSearchFormM'].forEach((id) => {
+  const f = document.getElementById(id);
+  if (f) f.onsubmit = (e) => { e.preventDefault(); const inp = f.querySelector('input'); hdrGo(inp && inp.value); };
+});
+/* camera buttons: open the homepage photo search and trigger the picker */
+function openPhotoSearch() {
+  const go = () => {
+    const panel = document.getElementById('searchPanel');
+    const tabBtn = panel && panel.querySelector('.sp-tab[data-t="photo"]');
+    const file = document.getElementById('spPhoto');
+    if (panel && tabBtn && file) {
+      tabBtn.click();
+      panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(() => file.click(), 450);
+      return true;
+    }
+    return false;
+  };
+  if (go()) return;
+  route('/');
+  let tries = 0;
+  const iv = setInterval(() => { if (go() || ++tries > 24) clearInterval(iv); }, 300);
+}
+['hdrCam', 'hdrCamM'].forEach((id) => { const b = document.getElementById(id); if (b) b.onclick = (e) => { e.preventDefault(); openPhotoSearch(); }; });
+/* legitimate Google web search alongside the showroom search (new tab) */
+(() => {
+  const input = document.querySelector('#quickSearchForm input[name=q]');
+  const link = document.getElementById('qsGoogle');
+  const label = document.getElementById('qsGoogleQ');
+  if (!input || !link) return;
+  input.addEventListener('input', () => {
+    const q = input.value.trim();
+    if (q.length < 2) { link.hidden = true; return; }
+    link.hidden = false;
+    link.href = 'https://www.google.com/search?q=' + encodeURIComponent(q);
+    if (label) label.textContent = q;
+  });
+})();
 $$('#searchOverlay [data-close]').forEach((b) => b.onclick = () => { $('#searchOverlay').hidden = true; document.body.style.overflow = ''; });
 $('#quickSearchForm').onsubmit = (e) => { e.preventDefault(); $('#quickSearchForm').submit && (location.href = '/vehicles?' + new URLSearchParams(Object.fromEntries(new FormData(e.target))).toString()); };
 $$('#searchOverlay [data-close]').forEach((b) => b.onclick = () => $('#searchOverlay').setAttribute('hidden', ''));
@@ -4869,8 +4992,9 @@ window.addEventListener('pageshow', () => {});
   api('/api/home').then((h) => { state.settings = (h && h.settings) || {}; applySettings(h); }).catch(() => {});
   await route(location.pathname + location.search, true);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=102').catch(() => {});
-  /* the intro promotion appears after the page is up, never delaying it */
-  if (location.pathname === '/') showIntroPromo();
+  /* featured promotions now live in the homepage carousel section — the
+   * old auto-popup was retired so it never covers the collection */
+  void showIntroPromo;
 })();
 /* Android app installation (Chrome "Add to Home screen" flow).
  * The prompt is a slim bar above the bottom navigation, it never covers the

@@ -202,6 +202,65 @@ body.ai-open .ai-backdrop{display:block}
   #nav a{padding:13px;font-size:16px}
   .burger{display:grid}
 }
+/* ---- premium app header: prominent search pill, bell, camera ---- */
+.h-icon svg{width:20px;height:20px}
+.h-icon i{display:inline-flex;font-style:normal}
+#accIcon.is-in{color:var(--gold2)}
+.hdr-search{display:flex;align-items:center;gap:6px;flex:1 1 auto;max-width:520px;min-width:170px;background:#fff;border:1.5px solid var(--line2);border-radius:99px;padding:5px 6px 5px 14px;transition:.2s}
+.hdr-search:focus-within{border-color:var(--gold);box-shadow:0 0 0 3px rgba(201,164,92,.18)}
+.hdr-sico{width:18px;height:18px;color:var(--ink-faint);flex:none}
+.hdr-search input{flex:1;min-width:0;border:0;background:transparent;padding:6px 2px;font-size:15px;color:var(--ink)}
+.hdr-search input:focus{outline:none}
+.hdr-cam{width:36px;height:36px;flex:none;border-radius:50%;display:grid;place-items:center;color:var(--navy);transition:.2s;background:transparent;border:0;cursor:pointer}
+.hdr-cam:hover{background:var(--panel2)}
+.hdr-cam svg{width:19px;height:19px}
+.hdr-go{flex:none;background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;font-weight:600;font-size:14px;border-radius:99px;padding:9px 18px;transition:.2s;border:0;cursor:pointer}
+.hdr-go:hover{filter:brightness(1.15)}
+.hdr-search-row{display:none}
+@media(max-width:1280px){#btnSearch{display:none}#nav a{padding:9px 8px;font-size:14px}}
+@media(max-width:1020px){
+  .hdr-search{display:none}
+  .hdr-search-row{display:block;padding:0 16px 12px}
+  .hdr-search-m{display:flex;max-width:none}
+  #nav{top:122px}
+}
+.qs-google{display:flex;align-items:center;gap:10px;justify-content:center;margin-top:14px;padding:11px 16px;border:1.5px solid var(--line2);border-radius:99px;color:var(--ink-dim);font-size:14px;text-decoration:none;transition:.2s;background:#fff}
+.qs-google:hover{border-color:var(--gold);color:var(--ink)}
+.qs-google img{width:18px;height:18px}
+/* ---- homepage hero stats ---- */
+.hero-stats{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:26px;font-size:13.5px;color:var(--gold-lt);letter-spacing:.4px}
+.hero-stats span{display:inline-flex;align-items:center;gap:8px}
+.hero-stats span+span::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--gold);flex:none}
+.hero-stats b{color:#fff;font-family:var(--serif);font-size:16px}
+/* ---- featured vehicles promotional carousel ---- */
+.promo-stage{position:relative;border-radius:22px;overflow:hidden;border:1px solid var(--line);box-shadow:var(--shadow);background:var(--navy2)}
+.promo-slide{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);min-height:330px}
+.promo-media{position:relative;background:#000;min-height:230px}
+.promo-media video,.promo-media img{width:100%;height:100%;object-fit:cover;display:block;position:absolute;inset:0}
+.promo-info{background:linear-gradient(160deg,#ffffff,#f4f6f9);padding:30px;display:flex;flex-direction:column;justify-content:center;gap:10px}
+.promo-kicker{font-size:12px;letter-spacing:2.4px;text-transform:uppercase;color:var(--gold2);font-weight:700;display:flex;align-items:center;gap:10px}
+.promo-kicker::before{content:"";width:26px;height:1px;background:var(--gold)}
+.promo-name{font-family:var(--serif);font-size:30px;line-height:1.12;margin:0;color:var(--ink)}
+.promo-meta{color:var(--ink-dim);font-size:14.5px}
+.promo-price{font-family:var(--serif);font-size:27px;font-weight:700;color:#a9822f}
+.promo-price .cur{font-size:14px;color:var(--ink-faint);margin-right:5px;font-family:var(--sans)}
+.promo-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+.promo-nav{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:16px}
+.promo-arrow{width:42px;height:42px;border-radius:50%;border:1px solid var(--line2);background:#fff;display:grid;place-items:center;color:var(--navy);cursor:pointer;transition:.2s}
+.promo-arrow:hover{border-color:var(--gold);color:var(--gold2)}
+.promo-arrow svg{width:18px;height:18px}
+.promo-dots{display:flex;gap:7px}
+.promo-dot{width:9px;height:9px;border-radius:99px;background:var(--line2);transition:.25s;border:0;cursor:pointer;padding:0}
+.promo-dot.on{width:28px;background:var(--gold)}
+.promo-fade{animation:promoFade .45s ease}
+@keyframes promoFade{from{opacity:.25;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media(max-width:760px){.promo-slide{grid-template-columns:1fr}.promo-info{padding:20px}.promo-name{font-size:24px}}
+/* ---- Find Your Vehicle: stronger premium tabs ---- */
+.sp-head h2{font-size:32px}
+.sp-tabs{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:99px;padding:5px;width:fit-content;margin:0 auto 20px}
+.sp-tab{border-color:transparent}
+.sp-tab.on{background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;border-color:transparent}
+.sp-tab.on .sp-ico{color:var(--gold-lt)}
 @media(max-width:520px){.logo-text{display:none}}
 /* very small phones (320-380px): keep every header button on screen */
 @media(max-width:380px){
@@ -1057,7 +1116,7 @@ ol.track li.now b{color:var(--gold2)}
 .hero-lux{height:min(94vh,820px);border-radius:0 0 26px 26px}
 @media(max-width:720px){.hero-lux{height:auto;min-height:600px;padding:96px 0 64px}}
 .hero-backdrop{position:absolute;inset:0;z-index:1}
-.hero-backdrop img{width:100%;height:100%;object-fit:cover;opacity:.16}
+.hero-backdrop img{width:100%;height:100%;object-fit:cover;opacity:.34}
 .hero-texture{position:absolute;inset:0;z-index:2;pointer-events:none;
   background:
     repeating-linear-gradient(115deg,rgba(201,164,92,.05) 0 1px,transparent 1px 26px),

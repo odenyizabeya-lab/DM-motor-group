@@ -41,7 +41,7 @@ __OGVIDEO__
 "potentialAction":{"@type":"SearchAction","target":"https://dmmotorgroup.com/vehicles?q={search_term_string}","query-input":"required name=search_term_string"}}
 </script>
 </script>
-<link rel="stylesheet" href="/styles.css?v=91">
+<link rel="stylesheet" href="/styles.css?v=92">
 </head>
 <body>
 <div id="topbar">
@@ -66,14 +66,29 @@ __OGVIDEO__
       <a href="/compare" data-nav="/compare">Vehicle Comparison</a>
       <a href="/contact" data-nav="/contact">Contact Us</a>
     </nav>
+    <form class="hdr-search" id="hdrSearchForm" role="search">
+      <svg class="hdr-sico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4-4"/></svg>
+      <input id="hdrQ" type="search" placeholder="Search make, model, year or keyword…" aria-label="Search vehicles">
+      <button type="button" class="hdr-cam" id="hdrCam" aria-label="Search by photograph" title="Search by photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></button>
+      <button type="submit" class="hdr-go" aria-label="Search the showroom">Search</button>
+    </form>
     <div class="header-actions">
-      <button class="h-icon" id="btnBack" hidden aria-label="Go back" title="Back">←</button>
-      <button class="h-icon" id="btnSearch" aria-label="Search vehicles" title="Search">⌕</button>
-      <a class="h-icon" href="/account?tab=favourites" id="btnFav" aria-label="Favourites" title="Favourites">♥<span class="badge" id="favCount" hidden>0</span></a>
-      <a class="h-icon" href="/compare" id="btnCmp" aria-label="Comparison" title="Comparison">⇄<span class="badge" id="cmpCount" hidden>0</span></a>
-      <a class="h-icon" href="/account" id="btnAcc" aria-label="Account" title="Account"><i id="accIcon">○</i><span class="badge" id="notifCount" hidden>0</span></a>
-      <button class="h-icon burger" id="btnMenu" aria-label="Menu">☰</button>
+      <button class="h-icon" id="btnBack" hidden aria-label="Go back" title="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg></button>
+      <a class="h-icon" href="/account?tab=notifications" id="btnBell" aria-label="Notifications" title="Notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="badge" id="bellCount" hidden>0</span></a>
+      <button class="h-icon" id="btnSearch" aria-label="Advanced search" title="Advanced search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4-4"/></svg></button>
+      <a class="h-icon" href="/account?tab=favourites" id="btnFav" aria-label="Favourites" title="Favourites"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21.2l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg><span class="badge" id="favCount" hidden>0</span></a>
+      <a class="h-icon" href="/compare" id="btnCmp" aria-label="Comparison" title="Comparison"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m17 3 4 4-4 4"/><path d="M21 7H9"/><path d="m7 21-4-4 4-4"/><path d="M3 17h12"/></svg><span class="badge" id="cmpCount" hidden>0</span></a>
+      <a class="h-icon" href="/account" id="btnAcc" aria-label="Account" title="Account"><i id="accIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></i><span class="badge" id="notifCount" hidden>0</span></a>
+      <button class="h-icon burger" id="btnMenu" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     </div>
+  </div>
+  <div class="hdr-search-row">
+    <form class="hdr-search hdr-search-m" id="hdrSearchFormM" role="search">
+      <svg class="hdr-sico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4-4"/></svg>
+      <input id="hdrQm" type="search" placeholder="Search make, model, year or keyword…" aria-label="Search vehicles">
+      <button type="button" class="hdr-cam" id="hdrCamM" aria-label="Search by photograph" title="Search by photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></button>
+      <button type="submit" class="hdr-go" aria-label="Search the showroom">Search</button>
+    </form>
   </div>
 </header>
 
@@ -92,6 +107,10 @@ __OGVIDEO__
         <button type="submit" class="btn btn-gold wide">Search the showroom</button>
         <a class="btn btn-ghost wide" href="/vehicles">Browse all vehicles</a>
       </div>
+      <a id="qsGoogle" class="qs-google" href="https://www.google.com/search?q=" target="_blank" rel="noopener noreferrer" hidden>
+        <img src="https://www.google.com/images/branding/googleg/1x/googleg_standard_color_128dp.png" alt="Google" width="18" height="18" loading="lazy">
+        <span>Search Google for “<span id="qsGoogleQ"></span>”</span><span aria-hidden="true">↗</span>
+      </a>
     </form>
   </div>
 </div>
@@ -233,6 +252,6 @@ __OGVIDEO__
   <a href="/account" data-bn="/account"><i>○</i><span>Account</span></a>
 </nav>
 
-<script src="/app.js?v=129" defer></script>
+<script src="/app.js?v=132" defer></script>
 </body>
 </html>
