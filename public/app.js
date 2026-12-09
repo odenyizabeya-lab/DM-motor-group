@@ -1325,10 +1325,13 @@ const DB_ICONS = {
   file: `<svg viewBox="0 0 24 24" ${stroke}><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M10 13h6M10 16.5h6"/></svg>`,
   quote: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M10.5 7.2c-2.6.6-4 2.4-4 5v4.6h5V11H8.6c.2-1.4 1-2.3 2.4-2.8zM20 7.2c-2.6.6-4 2.4-4 5v4.6h5V11h-2.9c.2-1.4 1-2.3 2.4-2.8z"/></svg>`,
   shield: `<svg viewBox="0 0 24 24" ${stroke}><path d="M12 3l7 2.8V11c0 4.8-2.9 7.8-7 9.9C7.9 18.8 5 15.8 5 11V5.8z"/><path d="M9.2 11.8l2 2 3.8-4"/></svg>`,
+  search: `<svg viewBox="0 0 24 24" ${stroke}><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg>`,
+  key: `<svg viewBox="0 0 24 24" ${stroke}><circle cx="8" cy="15" r="4.5"/><path d="M11.2 11.8L20 3M16.5 6.5l3 3M13.8 9.2l2.2 2.2"/></svg>`,
+  truck: `<svg viewBox="0 0 24 24" ${stroke}><path d="M2.5 6h12v10h-12zM14.5 10h4l3 3v3h-7z"/><circle cx="6.5" cy="18" r="1.8"/><circle cx="17.5" cy="18" r="1.8"/></svg>`,
   wheel: `<svg viewBox="0 0 24 24" ${stroke}><circle cx="12" cy="12" r="8.2"/><circle cx="12" cy="12" r="2.4"/><path d="M3.9 10.8h16.2M12 14.4v5.8"/></svg>`,
 };
 const dBanner = (icon, kicker, t, small, href, label = 'View all') =>
-  `<div class="dbanner db-${icon}"><span class="db-glyph" aria-hidden="true">${DB_ICONS[icon]}</span>
+  `<div class="dbanner db-${icon}"><span class="db-glyph" aria-hidden="true">${DB_ICONS[icon] || DB_ICONS.spec}</span>
     <div class="db-text"><span class="db-kicker">${kicker}</span><h2>${t}</h2>${small ? `<p class="db-sub">${small}</p>` : ''}</div>
     ${href ? `<a class="db-link" href="${href}">${label} →</a>` : ''}</div>`;
 
@@ -1517,7 +1520,7 @@ function decorateDetailBanners(v) {
   const dt = document.querySelector('.detail-top');
   if (dt && cover) {
     dt.classList.add('has-photo-bg');
-    dt.style.backgroundImage = `linear-gradient(100deg, rgba(9,11,14,.93) 0%, rgba(9,11,14,.78) 52%, rgba(9,11,14,.45) 100%), url("${cover.replace(/"/g, '')}")`;
+    dt.style.backgroundImage = `linear-gradient(100deg, rgba(9,11,14,.82) 0%, rgba(9,11,14,.55) 52%, rgba(9,11,14,.26) 100%), url("${cover.replace(/"/g, '')}")`;
   }
   $$('#app .dbanner').forEach((b, i) => {
     if (!cover || b.querySelector('.db-frame')) return;
@@ -1530,7 +1533,7 @@ function decorateDetailBanners(v) {
   const desc = document.querySelector('.desc-card');
   if (desc && cover) {
     desc.classList.add('has-photo-bg');
-    desc.style.backgroundImage = `linear-gradient(100deg, rgba(10,12,15,.94) 0%, rgba(10,12,15,.82) 60%, rgba(10,12,15,.55) 100%), url("${cover.replace(/"/g, '')}")`;
+    desc.style.backgroundImage = `linear-gradient(100deg, rgba(10,12,15,.86) 0%, rgba(10,12,15,.62) 60%, rgba(10,12,15,.34) 100%), url("${cover.replace(/"/g, '')}")`;
   }
 }
 
@@ -1570,12 +1573,12 @@ async function decorateVehicleWithFrames(vehicleId, url, serverFrames) {
       const hero = document.querySelector('.detail-top');
       if (hero && urls.length) {
         hero.classList.add('has-photo-bg');
-        hero.style.backgroundImage = `linear-gradient(100deg, rgba(9,11,14,.93) 0%, rgba(9,11,14,.78) 52%, rgba(9,11,14,.45) 100%), url("${urls[0]}")`;
+        hero.style.backgroundImage = `linear-gradient(100deg, rgba(9,11,14,.82) 0%, rgba(9,11,14,.55) 52%, rgba(9,11,14,.26) 100%), url("${urls[0]}")`;
       }
       const descCard = document.querySelector('.desc-card');
       if (descCard && urls.length) {
         descCard.classList.add('has-photo-bg');
-        descCard.style.backgroundImage = `linear-gradient(100deg, rgba(10,12,15,.94) 0%, rgba(10,12,15,.82) 60%, rgba(10,12,15,.55) 100%), url("${urls[1 % urls.length]}")`;
+        descCard.style.backgroundImage = `linear-gradient(100deg, rgba(10,12,15,.86) 0%, rgba(10,12,15,.62) 60%, rgba(10,12,15,.34) 100%), url("${urls[1 % urls.length]}")`;
       }
     } catch {}
     /* information cards: a faint frame behind the prose panels (never behind

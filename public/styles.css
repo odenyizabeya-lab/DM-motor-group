@@ -1674,10 +1674,10 @@ body.chat-open{overflow:hidden}
 .desc-card.has-photo-bg .detail-desc{color:#ece8db}
 .desc-card.has-photo-bg .detail-desc b{color:var(--gold2)}
 /* richer section banners over the vehicle's own imagery */
-.dbanner{padding:30px 30px;border:1px solid rgba(201,164,92,.32);border-radius:16px;
+.dbanner{padding:34px 30px;min-height:124px;border:1px solid rgba(201,164,92,.32);border-radius:16px;
   background:linear-gradient(120deg,#14171c,#0e1115 60%,#12151b);box-shadow:0 18px 38px -22px rgba(0,0,0,.85)}
 .dbanner::after{height:3px;background:linear-gradient(90deg,transparent,var(--gold),var(--gold2),transparent)}
-.dbanner.db-hasframe .db-frame::after{background:linear-gradient(100deg,rgba(8,9,11,.92) 0%,rgba(8,9,11,.72) 48%,rgba(8,9,11,.38) 100%)}
+.dbanner.db-hasframe .db-frame::after{background:linear-gradient(100deg,rgba(8,9,11,.84) 0%,rgba(8,9,11,.52) 48%,rgba(8,9,11,.24) 100%)}
 .dbanner .db-glyph{width:128px;height:128px;color:rgba(201,164,92,.20)}
 .dbanner h2{font-size:clamp(24px,3.2vw,34px)}
 .db-sub{max-width:62ch}
