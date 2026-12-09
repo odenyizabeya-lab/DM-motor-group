@@ -522,7 +522,7 @@ function videoPlayer(url, poster, { caption = '', autoPlay = false, loop = false
         <button class="vbtn fs" aria-label="Fullscreen">⛶</button>
       </div>
     </div>
-    ${caption ? `<div style="position:absolute;top:10px;left:12px;z-index:4;color:#dfe3ea;font-size:12px;padding:5px 10px;background:rgba(8,9,11,.7);border-radius:8px">${esc(caption)}</div>` : ''}`;
+    ${caption ? `<div style="position:absolute;top:10px;left:12px;z-index:4;color:#dfe3ea;font-size:13.5px;padding:5px 10px;background:rgba(8,9,11,.7);border-radius:8px">${esc(caption)}</div>` : ''}`;
   const v = el.querySelector('video');
   const [big, pv, seek, prog, knob, buf, tEl, mu, vol, fs] = ['.vbig', '.pv', '.seek', '.prog', '.knob', '.buf', '.vtime', '.mu', '.vol', '.fs'].map((s) => el.querySelector(s));
   const fmt = (t) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
@@ -584,7 +584,7 @@ function playVideoModal(video) {
   <p class="sub">Full-length presentation — play with sound. ${video.slug ? `<a href="/vehicles/${esc(video.slug)}" style="color:var(--gold2)">View vehicle →</a>` : ''}</p>
   <div style="margin:0 0 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
     <span class="avail ${av.tone}"><i></i>${esc(av.label)}</span>
-    ${av.buyable ? `<button type="button" class="btn btn-gold sm" id="vidBuy">BUY NOW${Number(video.price) > 0 ? ` · ${fmtMoney(Number(video.price), video.currency || 'USD')}` : ''}</button>` : `<span class="muted" style="font-size:12.5px">${esc(av.note)}</span>`}
+    ${av.buyable ? `<button type="button" class="btn btn-gold sm" id="vidBuy">BUY NOW${Number(video.price) > 0 ? ` · ${fmtMoney(Number(video.price), video.currency || 'USD')}` : ''}</button>` : `<span class="muted" style="font-size:14px">${esc(av.note)}</span>`}
   </div>
   <div id="modalPlayer"></div>`);
   $('#vidBuy') && ($('#vidBuy').onclick = () => { closeModal(); route(checkoutHref(video)); });
@@ -1128,7 +1128,7 @@ async function viewPromotion(m) {
             ? `<button type="button" class="btn btn-gold wide buy-now-btn" id="btnPromoBuyNow">Buy Now${hasPrice ? ` · ${fmtMoney(Number(v.price), cur)}` : ''}</button>`
             : `<button type="button" class="btn btn-ghost wide" disabled title="${esc(av.key === 'reserved' ? 'This vehicle is reserved' : av.key === 'sold' ? 'This vehicle has been sold' : 'This vehicle has not been verified for purchase')}">Buy Now — ${esc(statusText === 'UNDER VERIFICATION' ? 'NOT VERIFIED' : statusText)}</button>`}
         </div>
-        ${!verified ? `<p class="note" style="margin-top:14px;text-align:center">${esc(av.note || 'Purchasing is not available for this vehicle.')}</p>` : `<p class="muted" style="margin-top:14px;font-size:12.5px">The price shown is the confirmed selling price. Final delivery or registration costs are confirmed in writing before you commit.</p>`}
+        ${!verified ? `<p class="note" style="margin-top:14px;text-align:center">${esc(av.note || 'Purchasing is not available for this vehicle.')}</p>` : `<p class="muted" style="margin-top:14px;font-size:14px">The price shown is the confirmed selling price. Final delivery or registration costs are confirmed in writing before you commit.</p>`}
       </aside>
     </div>
   </div>`;
@@ -1654,7 +1654,7 @@ async function viewHome() {
     ${secHead('About DM Motor Group', 'who we are')}
     <div class="about-grid">
       <div>
-        <p class="detail-desc" style="font-size:16px">DM Motor Group is an independently owned United States automobile company built on a simple principle: <b style="color:var(--gold2)">the vehicle is presented exactly as it is.</b> Every listing carries full-length video presentations, complete specification information and clear pricing. We supply inspection documentation where it exists and label every figure as dealership-supplied so you can judge for yourself.</p>
+        <p class="detail-desc" style="font-size:17px">DM Motor Group is an independently owned United States automobile company built on a simple principle: <b style="color:var(--gold2)">the vehicle is presented exactly as it is.</b> Every listing carries full-length video presentations, complete specification information and clear pricing. We supply inspection documentation where it exists and label every figure as dealership-supplied so you can judge for yourself.</p>
         <p class="detail-desc" style="margin-top:14px">Our dealership serves private buyers, families and trade customers across the United States and abroad, with export logistics for worldwide delivery and a purchasing desk that answers every enquiry within one business day.</p>
         <div class="note" style="margin-top:18px"><b>Buying with confidence.</b> Every listing is supported by its own video and the details we hold. Availability is confirmed by our team — not by enquiry volume.</div>
       </div>
@@ -1996,7 +1996,7 @@ async function viewShowroom(_, sp) {
   app.innerHTML = `
   <div class="page-head"><div>
     <span class="crumb"><a href="/">Home</a> → Showroom</span>
-    <h1>${esc(cat ? ((state.meta.categories.find((c) => c.key === cat) || {}).label || cat) : 'Vehicle showroom')}<small style="font-family:var(--sans);font-size:14px;color:var(--ink-faint);margin-left:12px">every vehicle in current inventory</small></h1>
+    <h1>${esc(cat ? ((state.meta.categories.find((c) => c.key === cat) || {}).label || cat) : 'Vehicle showroom')}<small style="font-family:var(--sans);font-size:15px;color:var(--ink-faint);margin-left:12px">every vehicle in current inventory</small></h1>
   </div></div>
   <div class="chips" id="catChips">${chips.map((c) => `<button class="chip ${cat === c.key ? 'on' : ''}" data-cat="${esc(c.key)}">${esc(c.label)}</button>`).join('')}</div>
   <div class="show-layout">
@@ -2270,9 +2270,9 @@ async function bankTransferModal(vehicle) {
   modal(`<h2>Payment details</h2>
     <p style="color:var(--ink-dim)">Continue with <b>${esc(v.brand)} ${esc(v.model)} ${yearText(v)}</b>. Follow the instructions shown after you generate your reference.</p>
     <div id="btLookup" style="margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:12px 14px">
-      <label style="font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:var(--ink-faint);display:block;margin-bottom:6px">Already sent a transfer? Check its status</label>
+      <label style="font-size:12.5px;letter-spacing:.8px;text-transform:uppercase;color:var(--ink-faint);display:block;margin-bottom:6px">Already sent a transfer? Check its status</label>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <input id="btLookupRef" type="text" placeholder="e.g. DMG-20261115-447D53B9" style="flex:1;min-width:200px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px 12px;color:var(--ink);font-size:16px">
+        <input id="btLookupRef" type="text" placeholder="e.g. DMG-20261115-447D53B9" style="flex:1;min-width:200px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px 12px;color:var(--ink);font-size:17px">
         <button class="btn btn-ghost" id="btLookupBtn">Check status</button>
       </div>
       <div id="btLookupOut" style="margin-top:10px"></div>
@@ -2308,11 +2308,11 @@ async function bankTransferModal(vehicle) {
       if (!r.ok) { out.innerHTML = `<span class="muted">${esc(j.error || 'We could not find that reference.')}</span>`; return; }
       const tone = j.status === 'confirmed' ? 'var(--green)' : j.status === 'rejected' || j.status === 'failed' ? 'var(--red)' : 'var(--gold2)';
       out.innerHTML = `<div style="border:1px solid var(--line2);border-radius:10px;padding:12px">
-        <div style="font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:var(--ink-faint)">Reference ${esc(j.reference)}</div>
-        <div style="font-size:16px;font-weight:700;color:${tone};margin-top:4px">${esc(j.statusLabel)}</div>
-        <div style="font-size:13px;color:var(--ink-dim);margin-top:6px">Amount: ${esc(j.currency)} ${Number(j.amount).toLocaleString()}</div>
-        ${j.submittedAt ? `<div style="font-size:13px;color:var(--ink-faint)">Receipt submitted ${esc(String(j.submittedAt).slice(0, 10))}</div>` : ''}
-        ${j.reviewNote ? `<div style="font-size:13px;color:var(--ink-dim);margin-top:6px">${esc(j.reviewNote)}</div>` : ''}
+        <div style="font-size:12.5px;letter-spacing:.8px;text-transform:uppercase;color:var(--ink-faint)">Reference ${esc(j.reference)}</div>
+        <div style="font-size:17px;font-weight:700;color:${tone};margin-top:4px">${esc(j.statusLabel)}</div>
+        <div style="font-size:14.5px;color:var(--ink-dim);margin-top:6px">Amount: ${esc(j.currency)} ${Number(j.amount).toLocaleString()}</div>
+        ${j.submittedAt ? `<div style="font-size:14.5px;color:var(--ink-faint)">Receipt submitted ${esc(String(j.submittedAt).slice(0, 10))}</div>` : ''}
+        ${j.reviewNote ? `<div style="font-size:14.5px;color:var(--ink-dim);margin-top:6px">${esc(j.reviewNote)}</div>` : ''}
       </div>`;
     } catch (e) {
       out.innerHTML = '<span class="muted">We could not reach the server just now. Please try again in a moment, or contact the dealership with your reference.</span>';
@@ -2339,11 +2339,11 @@ async function bankTransferModal(vehicle) {
       $('#btAccounts').innerHTML = `<div class="note">We have no active ${esc(currency)} account at the moment. Please contact the dealership.</div>`;
       return;
     }
-    $('#btAccounts').innerHTML = `<h4 style="font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--gold2);margin-bottom:8px">Our ${esc(currency)} account(s)</h4>
+    $('#btAccounts').innerHTML = `<h4 style="font-size:13.5px;letter-spacing:1px;text-transform:uppercase;color:var(--gold2);margin-bottom:8px">Our ${esc(currency)} account(s)</h4>
       ${list.map((a, i) => `<label class="bt-acct" style="display:block;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:10px;cursor:pointer">
         <input type="radio" name="btAccount" value="${esc(a.id)}" ${i === 0 ? 'checked' : ''} style="margin-right:8px">
         <b>${esc(a.bankName)}</b> ${a.branch ? `<span style="color:var(--ink-faint)">· ${esc(a.branch)}</span>` : ''}
-        <div style="margin-top:8px;font-size:14px;line-height:1.7">
+        <div style="margin-top:8px;font-size:15px;line-height:1.7">
           <div>Account name: <b>${esc(a.accountName)}</b></div>
           <div>Account number: <b>${esc(a.accountNumber)}</b> <button type="button" class="btn btn-ghost sm bt-copy" data-copy="${esc(a.accountNumber)}">Copy</button></div>
           ${a.iban ? `<div>IBAN: <b>${esc(a.iban)}</b> <button type="button" class="btn btn-ghost sm bt-copy" data-copy="${esc(a.iban)}">Copy</button></div>` : ''}
@@ -2377,17 +2377,17 @@ async function bankTransferModal(vehicle) {
       step2.innerHTML = `
         <div class="note" style="margin-top:0"><b>Transfer exactly ${esc(r.currency)} ${Number(r.amount).toLocaleString()}</b> to the account below and quote the reference.</div>
         <div style="border:1px solid var(--gold);border-radius:12px;padding:16px;margin-top:14px">
-          <div style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-faint)">Your transaction reference</div>
-          <div style="font-size:21px;font-weight:700;color:var(--gold2);letter-spacing:1px">${esc(r.reference)}</div>
+          <div style="font-size:12.5px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-faint)">Your transaction reference</div>
+          <div style="font-size:23px;font-weight:700;color:var(--gold2);letter-spacing:1px">${esc(r.reference)}</div>
           <button type="button" class="btn btn-ghost sm" id="btCopyRef" style="margin-top:8px">Copy reference</button>
         </div>
         <div style="border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:14px;background:var(--panel2)">
-          <div style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-faint);margin-bottom:4px">Status</div>
-          <div style="font-size:14px;font-weight:700;color:var(--gold2)">Awaiting Bank Transfer Verification</div>
-          <div style="font-size:12px;color:var(--ink-dim);margin-top:2px">Our accounts team checks the money in our bank account and confirms your order by hand. We never confirm payments automatically.</div>
+          <div style="font-size:12.5px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-faint);margin-bottom:4px">Status</div>
+          <div style="font-size:15px;font-weight:700;color:var(--gold2)">Awaiting Bank Transfer Verification</div>
+          <div style="font-size:13.5px;color:var(--ink-dim);margin-top:2px">Our accounts team checks the money in our bank account and confirms your order by hand. We never confirm payments automatically.</div>
         </div>
-        <h4 style="margin-top:18px;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--gold2)">Bank account</h4>
-        <div style="font-size:14px;line-height:1.8">
+        <h4 style="margin-top:18px;font-size:13.5px;letter-spacing:1px;text-transform:uppercase;color:var(--gold2)">Bank account</h4>
+        <div style="font-size:15px;line-height:1.8">
           <div>Bank: <b>${esc(r.account.bankName)}</b>${r.account.branch ? ` · ${esc(r.account.branch)}` : ''}</div>
           <div>Account name: <b>${esc(r.account.accountName)}</b></div>
           <div>Account number: <b>${esc(r.account.accountNumber)}</b> <button type="button" class="btn btn-ghost sm" id="btCopyAcc" data-copy="${esc(r.account.accountNumber)}">Copy</button></div>
@@ -2396,7 +2396,7 @@ async function bankTransferModal(vehicle) {
           <div>Currency: <b>${esc(r.currency)}</b> · Amount to send: <b>${esc(r.currency)} ${Number(r.amount).toLocaleString()}</b></div>
         </div>
         ${r.instructions ? `<div class="note" style="margin-top:14px">${esc(r.instructions)}</div>` : ''}
-        <h4 style="margin-top:20px;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--gold2)">Upload your transfer receipt</h4>
+        <h4 style="margin-top:20px;font-size:13.5px;letter-spacing:1px;text-transform:uppercase;color:var(--gold2)">Upload your transfer receipt</h4>
         <input type="file" id="btFile" accept="image/*,application/pdf" style="margin-top:8px">
         <button class="btn btn-gold wide" id="btUpload" style="margin-top:12px">Submit my receipt</button>
         <p class="muted" style="margin-top:10px">JPG, PNG, WEBP or PDF up to 8 MB. Your receipt is reviewed by our accounts team — payments are never confirmed automatically.</p>`;
@@ -2416,10 +2416,10 @@ async function bankTransferModal(vehicle) {
           const out = await res.json().catch(() => ({}));
           if (!res.ok) throw new Error(out.error || 'The receipt could not be uploaded.');
           step2.innerHTML = `<div style="text-align:center;padding:18px 6px">
-            <div style="font-size:40px">✅</div>
+            <div style="font-size:43px">✅</div>
             <h3 style="margin:8px 0">Receipt received</h3>
             <p style="color:var(--ink-dim)">Your reference <b>${esc(r.reference)}</b> is now <b>${esc(out.statusLabel || 'Awaiting Bank Transfer Verification')}</b>. Our accounts team will verify the transfer in our bank account and confirm your order by email.</p>
-            <p style="color:var(--ink-faint);font-size:13px">Amount to transfer: ${esc(r.currency)} ${Number(r.amount).toLocaleString()} · ${esc(r.account.bankName)}</p>
+            <p style="color:var(--ink-faint);font-size:14.5px">Amount to transfer: ${esc(r.currency)} ${Number(r.amount).toLocaleString()} · ${esc(r.account.bankName)}</p>
           </div>`;
         } catch (err) {
           toast(err.message, true);
@@ -2506,25 +2506,25 @@ async function checkoutModal(v) {
   modal(`<h2>Buy ${esc(v.brand)} ${esc(v.model)} ${yearText(v)}</h2>
     <div class="bn-vehicle" style="display:flex;gap:14px;align-items:center;margin-bottom:16px">
       <div style="width:88px;height:66px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;overflow:hidden;flex:none">
-        ${v.cover ? `<img src="${esc(v.cover)}" style="width:100%;height:100%;object-fit:cover">` : `<div style="width:100%;height:100%;display:grid;place-items:center;color:var(--ink-faint);font-size:11px">No photo</div>`}
+        ${v.cover ? `<img src="${esc(v.cover)}" style="width:100%;height:100%;object-fit:cover">` : `<div style="width:100%;height:100%;display:grid;place-items:center;color:var(--ink-faint);font-size:12.5px">No photo</div>`}
       </div>
       <div>
-        <div style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-faint)">Vehicle</div>
-        <div style="font-size:16px;font-weight:700">${esc(v.brand)} ${esc(v.model)} ${yearText(v)}</div>
-        <div style="font-size:13px;color:var(--ink-dim)">VIN: ${esc(v.vin || '—')}</div>
+        <div style="font-size:12.5px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-faint)">Vehicle</div>
+        <div style="font-size:17px;font-weight:700">${esc(v.brand)} ${esc(v.model)} ${yearText(v)}</div>
+        <div style="font-size:14.5px;color:var(--ink-dim)">VIN: ${esc(v.vin || '—')}</div>
       </div>
     </div>
 
     <div style="border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px;background:var(--panel2)">
-      <div style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-faint);margin-bottom:8px">Vehicle price</div>
-      <div style="font-size:24px;font-weight:800;letter-spacing:1px">${fmtMoney(price, cur)}</div>
+      <div style="font-size:12.5px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-faint);margin-bottom:8px">Vehicle price</div>
+      <div style="font-size:26px;font-weight:800;letter-spacing:1px">${fmtMoney(price, cur)}</div>
     </div>
 
     <div class="pay-methods">
       <label class="pay-method" id="pmPaypal" style="opacity:.75">
         <span class="pm-dot"></span>
         <div class="pm-body">
-          <b>PayPal</b> <span style="color:var(--ink-faint);font-size:12px">· Coming soon</span>
+          <b>PayPal</b> <span style="color:var(--ink-faint);font-size:13.5px">· Coming soon</span>
         </div>
         <button class="btn btn-ghost" type="button" disabled>Coming soon</button>
       </label>
@@ -2663,7 +2663,7 @@ async function viewCheckout(m) {
           <div class="co-methods">
             ${bankAccounts.length ? `<label class="co-method"><input type="radio" name="payMethod" value="bank" checked><div><b>Full payment by bank transfer</b><p>Pay the full price to our dealership account and upload your receipt.</p></div></label>` : ''}
             <label class="co-method"><input type="radio" name="payMethod" value="financing"><div><b>Finance application</b><p>Apply for lender financing. A lender reviews every application — nothing is approved automatically, and you review the exact terms before accepting.</p></div></label>
-            <label class="co-method" style="opacity:.7;cursor:not-allowed"><input type="radio" name="payMethod" value="paypal" disabled><div><b>PayPal <span style="color:var(--ink-faint);font-size:12px">· Coming soon</span></b><p>Online payments will be available soon.</p></div></label>
+            <label class="co-method" style="opacity:.7;cursor:not-allowed"><input type="radio" name="payMethod" value="paypal" disabled><div><b>PayPal <span style="color:var(--ink-faint);font-size:13.5px">· Coming soon</span></b><p>Online payments will be available soon.</p></div></label>
           </div>
           <div class="co-pay-panel" id="coFinPanel" hidden>
             <div class="fgrid co-form">
@@ -2680,7 +2680,7 @@ async function viewCheckout(m) {
             ${bankAccounts.map(acctBlock).join('')}
           </div>` : ''}
           ${!canPay ? '<div class="note">Bank-transfer checkout needs an active receiving account for this currency. You can still submit a <b>finance application</b> below, or <a href="/contact">contact the dealership</a>.</div>' : ''}
-          <label style="display:flex;gap:10px;align-items:flex-start;margin:16px 0;font-size:13.5px;color:var(--ink-dim)"><input type="checkbox" id="coTerms" required style="margin-top:3px"> <span>I have read and accept the <a href="/terms" target="_blank" rel="noopener" style="color:var(--gold2)">Terms &amp; Conditions</a>, <a href="/refund" target="_blank" rel="noopener" style="color:var(--gold2)">Refund &amp; Payment Policy</a> and <a href="/delivery" target="_blank" rel="noopener" style="color:var(--gold2)">Delivery Information</a>.</span></label>
+          <label style="display:flex;gap:10px;align-items:flex-start;margin:16px 0;font-size:14.5px;color:var(--ink-dim)"><input type="checkbox" id="coTerms" required style="margin-top:3px"> <span>I have read and accept the <a href="/terms" target="_blank" rel="noopener" style="color:var(--gold2)">Terms &amp; Conditions</a>, <a href="/refund" target="_blank" rel="noopener" style="color:var(--gold2)">Refund &amp; Payment Policy</a> and <a href="/delivery" target="_blank" rel="noopener" style="color:var(--gold2)">Delivery Information</a>.</span></label>
           <button class="btn btn-gold wide checkout-submit" id="coSubmit">${bankAccounts.length ? 'Place order &amp; continue to payment' : 'Submit finance application'}</button>
         </section>
       </div>
@@ -3099,15 +3099,15 @@ async function viewBankTransfer(m, sp) {
   
   <style>
     .bank-transfer-page { padding-top: 20px; }
-    .bt-back { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-dim); font-size: 13px; margin-bottom: 14px; text-decoration: none; }
+    .bt-back { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-dim); font-size:14.5px; margin-bottom: 14px; text-decoration: none; }
     .bt-back:hover { color: var(--gold2); }
     .bt-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
     .bt-brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
-    .bt-mark { width: 40px; height: 40px; border-radius: 10px; background: linear-gradient(135deg, #20242a, #0c0e11); border: 1px solid var(--line2); display: grid; place-items: center; font-family: var(--serif); font-weight: 700; color: var(--gold); font-size: 15px; letter-spacing: 1px; flex: 0 0 auto; }
-    .bt-name { font-size: 17px; font-weight: 700; letter-spacing: 2px; color: var(--ink); white-space: nowrap; }
-    .bt-small { font-size: 11px; letter-spacing: 1.4px; color: var(--ink-faint); text-transform: uppercase; display: block; margin-top: 2px; }
-    .bt-notice { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border: 1px solid var(--line2); border-radius: var(--r-sm); background: rgba(255, 255, 255, .02); font-size: 13px; color: var(--ink-dim); flex: 1; min-width: 200px; }
-    .bt-notice-icon { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; font-size: 13px; flex: 0 0 auto; color: var(--gold2); }
+    .bt-mark { width: 40px; height: 40px; border-radius: 10px; background: linear-gradient(135deg, #20242a, #0c0e11); border: 1px solid var(--line2); display: grid; place-items: center; font-family: var(--serif); font-weight: 700; color: var(--gold); font-size:16px; letter-spacing: 1px; flex: 0 0 auto; }
+    .bt-name { font-size:18px; font-weight: 700; letter-spacing: 2px; color: var(--ink); white-space: nowrap; }
+    .bt-small { font-size:12.5px; letter-spacing: 1.4px; color: var(--ink-faint); text-transform: uppercase; display: block; margin-top: 2px; }
+    .bt-notice { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border: 1px solid var(--line2); border-radius: var(--r-sm); background: rgba(255, 255, 255, .02); font-size:14.5px; color: var(--ink-dim); flex: 1; min-width: 200px; }
+    .bt-notice-icon { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; font-size:14.5px; flex: 0 0 auto; color: var(--gold2); }
     .bt-grid { display: grid; grid-template-columns: 1fr 340px; gap: 18px; align-items: start; }
     @media (max-width: 900px) { .bt-grid { grid-template-columns: 1fr; } }
 
@@ -3117,106 +3117,106 @@ async function viewBankTransfer(m, sp) {
     .bt-card-summary { border-top: 3px solid var(--gold); position: sticky; top: 90px; }
     @media (max-width: 900px) { .bt-card-summary { position: static; } }
     .bt-section-title { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
-    .bt-ico-bank, .bt-ico-summary, .bt-ico-info { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; font-size: 16px; flex: 0 0 auto; }
+    .bt-ico-bank, .bt-ico-summary, .bt-ico-info { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; font-size:17px; flex: 0 0 auto; }
     .bt-ico-bank { background: rgba(111, 179, 216, .1); color: var(--blue); border: 1px solid rgba(111, 179, 216, .3); }
     .bt-ico-summary { background: rgba(201, 164, 92, .1); color: var(--gold2); border: 1px solid rgba(201, 164, 92, .3); }
     .bt-ico-info { background: rgba(111, 179, 216, .1); color: var(--blue); border: 1px solid rgba(111, 179, 216, .3); }
-    .bt-section-title h2 { font-size: 18px; margin: 0; color: var(--ink); font-family: var(--sans); font-weight: 600; letter-spacing: .2px; }
-    .bt-sub { font-size: 13.5px; color: var(--ink-dim); margin-bottom: 18px; line-height: 1.6; }
+    .bt-section-title h2 { font-size:19px; margin: 0; color: var(--ink); font-family: var(--sans); font-weight: 600; letter-spacing: .2px; }
+    .bt-sub { font-size:14.5px; color: var(--ink-dim); margin-bottom: 18px; line-height: 1.6; }
 
     /* Account fields */
     .bt-account-panel { display: flex; flex-direction: column; gap: 12px; }
     .bt-field { display: flex; flex-direction: column; gap: 6px; }
     .bt-field.bt-full { grid-column: 1 / -1; }
-    .bt-field-label { font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ink-faint); font-weight: 600; }
-    .bt-field-value { font-size: 17px; font-weight: 600; color: var(--ink); word-break: break-all; line-height: 1.5; }
-    .bt-field-value.bt-large { font-size: 21px; font-weight: 700; letter-spacing: .5px; font-family: var(--sans); }
-    .bt-copy { font-size: 11.5px; padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); color: var(--ink-dim); background: var(--panel2); align-self: flex-start; margin-top: 4px; transition: .2s; }
+    .bt-field-label { font-size:12px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ink-faint); font-weight: 600; }
+    .bt-field-value { font-size:18px; font-weight: 600; color: var(--ink); word-break: break-all; line-height: 1.5; }
+    .bt-field-value.bt-large { font-size:23px; font-weight: 700; letter-spacing: .5px; font-family: var(--sans); }
+    .bt-copy { font-size:13px; padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); color: var(--ink-dim); background: var(--panel2); align-self: flex-start; margin-top: 4px; transition: .2s; }
     .bt-copy:hover { border-color: var(--gold); color: var(--gold2); background: rgba(201, 164, 92, .08); }
-    .bt-copy-wide { width: 100%; margin-top: 10px; padding: 10px 14px; font-size: 13px; font-weight: 600; }
+    .bt-copy-wide { width: 100%; margin-top: 10px; padding: 10px 14px; font-size:14.5px; font-weight: 600; }
 
     /* Summary */
-    .bt-summary-row { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; flex-wrap: wrap; }
+    .bt-summary-row { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size:14.5px; flex-wrap: wrap; }
     .bt-summary-row.bt-divider { border-bottom: 0; border-top: 1px solid var(--line2); margin-top: 8px; padding-top: 12px; }
-    .bt-summary-row.bt-total { border-bottom: 0; border-top: 2px solid var(--line2); margin-top: 10px; padding-top: 14px; font-size: 16px; }
-    .bt-summary-row.bt-total span:first-child { color: var(--ink-dim); font-size: 15px; }
+    .bt-summary-row.bt-total { border-bottom: 0; border-top: 2px solid var(--line2); margin-top: 10px; padding-top: 14px; font-size:17px; }
+    .bt-summary-row.bt-total span:first-child { color: var(--ink-dim); font-size:16px; }
     .bt-align-right { text-align: right; white-space: nowrap; }
-    .bt-amount { color: var(--ink); font-weight: 700; font-size: 17px; }
-    .bt-amount-big { color: var(--gold2); font-family: var(--serif); font-weight: 700; font-size: 26px; }
+    .bt-amount { color: var(--ink); font-weight: 700; font-size:18px; }
+    .bt-amount-big { color: var(--gold2); font-family: var(--serif); font-weight: 700; font-size:28px; }
 
     /* Reference box */
     .bt-reference-box { border: 1px solid var(--line); border-radius: var(--r-sm); padding: 16px; margin-top: 18px; background: var(--panel2); }
-    .bt-ref-label { font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ink-faint); font-weight: 600; margin-bottom: 6px; }
-    .bt-ref-value { font-size: 19px; font-weight: 700; color: var(--gold2); letter-spacing: .5px; font-family: var(--sans); margin-bottom: 10px; word-break: break-all; }
+    .bt-ref-label { font-size:12px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ink-faint); font-weight: 600; margin-bottom: 6px; }
+    .bt-ref-value { font-size:20px; font-weight: 700; color: var(--gold2); letter-spacing: .5px; font-family: var(--sans); margin-bottom: 10px; word-break: break-all; }
 
     /* Status box */
     .bt-status-box { margin-top: 18px; }
-    .bt-status-label { font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ink-faint); font-weight: 600; margin-bottom: 6px; }
-    .bt-status-value { font-size: 15px; font-weight: 700; letter-spacing: .3px; }
+    .bt-status-label { font-size:12px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ink-faint); font-weight: 600; margin-bottom: 6px; }
+    .bt-status-value { font-size:16px; font-weight: 700; letter-spacing: .3px; }
     .bt-status-pending, .bt-status-awaiting_verification { color: var(--gold2); }
     .bt-status-verified { color: var(--green); }
     .bt-status-rejected, .bt-status-failed { color: var(--red); }
-    .bt-status-note { font-size: 12.5px; color: var(--ink-dim); margin-top: 6px; line-height: 1.6; }
+    .bt-status-note { font-size:14px; color: var(--ink-dim); margin-top: 6px; line-height: 1.6; }
     .bt-status-note.bt-status-ok { color: var(--green); }
     .bt-status-note.bt-status-bad { color: var(--red); }
 
     /* Action card (Confirm Your Payment) */
     .bt-action-card { margin-top: 20px; border: 1px solid var(--line); border-radius: var(--r-sm); padding: 20px; background: var(--panel2); }
     .bt-action-card[hidden] { display: none !important; }
-    .bt-status-live { font-size: 9px; color: var(--green); letter-spacing: .5px; margin-left: 6px; text-transform: none; }
+    .bt-status-live { font-size:11px; color: var(--green); letter-spacing: .5px; margin-left: 6px; text-transform: none; }
     .bt-tone-ok { color: var(--green); } .bt-tone-bad { color: var(--red); } .bt-tone-wait { color: var(--gold2); } .bt-tone- { color: var(--gold2); }
     .bt-file-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .bt-file-name { font-size: 12.5px; color: var(--ink-dim); word-break: break-all; flex: 1; min-width: 140px; }
-    .bt-file-remove { font-size: 11px; color: #b42318; border: 1px solid rgba(192,57,43,.45); border-radius: 99px; padding: 5px 12px; background: rgba(192,57,43,.08); }
+    .bt-file-name { font-size:14px; color: var(--ink-dim); word-break: break-all; flex: 1; min-width: 140px; }
+    .bt-file-remove { font-size:12.5px; color: #b42318; border: 1px solid rgba(192,57,43,.45); border-radius: 99px; padding: 5px 12px; background: rgba(192,57,43,.08); }
     .bt-file-remove:hover { border-color: var(--red); }
     .bt-file-preview { margin-top: 10px; border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden; background: var(--bg2); }
     .bt-preview-img { display: block; width: 100%; max-height: 220px; object-fit: contain; background: #000; }
-    .bt-pdf-chip { display: flex; align-items: center; gap: 10px; padding: 12px 14px; font-size: 12.5px; color: var(--ink-dim); }
-    .bt-pdf-ico { background: rgba(192,57,43,.14); color: #b42318; border: 1px solid rgba(192,57,43,.4); border-radius: 6px; font-size: 10px; font-weight: 700; padding: 4px 8px; letter-spacing: 1px; }
+    .bt-pdf-chip { display: flex; align-items: center; gap: 10px; padding: 12px 14px; font-size:14px; color: var(--ink-dim); }
+    .bt-pdf-ico { background: rgba(192,57,43,.14); color: #b42318; border: 1px solid rgba(192,57,43,.4); border-radius: 6px; font-size:12px; font-weight: 700; padding: 4px 8px; letter-spacing: 1px; }
     .bt-progress { margin-top: 12px; }
     .bt-progress-bar { height: 8px; background: var(--line); border-radius: 99px; overflow: hidden; }
     .bt-progress-bar span { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, var(--gold3), var(--gold2)); border-radius: 99px; transition: width .25s ease; }
-    .bt-progress-label { display: block; margin-top: 6px; font-size: 11.5px; color: var(--ink-dim); }
-    .bt-form-error { margin-top: 12px; padding: 10px 12px; border: 1px solid rgba(192,57,43,.45); border-radius: var(--r-sm); background: rgba(192,57,43,.08); color: #b42318; font-size: 12.5px; line-height: 1.5; }
-    .bt-action-card input[type=text], .bt-action-card input[type=number], .bt-action-card input[type=date], .bt-action-card textarea { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-sm); color: var(--ink); padding: 11px 12px; font-size: 15px; width: 100%; }
+    .bt-progress-label { display: block; margin-top: 6px; font-size:13px; color: var(--ink-dim); }
+    .bt-form-error { margin-top: 12px; padding: 10px 12px; border: 1px solid rgba(192,57,43,.45); border-radius: var(--r-sm); background: rgba(192,57,43,.08); color: #b42318; font-size:14px; line-height: 1.5; }
+    .bt-action-card input[type=text], .bt-action-card input[type=number], .bt-action-card input[type=date], .bt-action-card textarea { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-sm); color: var(--ink); padding: 11px 12px; font-size:16px; width: 100%; }
     .bt-action-card input:focus, .bt-action-card textarea:focus { border-color: var(--gold); outline: none; }
-    .bt-action-card label { display: block; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--ink-faint); margin: 12px 0 5px; font-weight: 600; }
-    .bt-action-card h3 { font-size: 17px; margin: 0 0 6px 0; color: var(--ink); font-family: var(--sans); font-weight: 600; }
-    .bt-action-sub { font-size: 13px; color: var(--ink-dim); margin-bottom: 16px; line-height: 1.6; }
-    .bt-action-note { font-size: 12px; color: var(--ink-faint); margin-top: 14px; line-height: 1.6; }
+    .bt-action-card label { display: block; font-size:12px; letter-spacing: 1px; text-transform: uppercase; color: var(--ink-faint); margin: 12px 0 5px; font-weight: 600; }
+    .bt-action-card h3 { font-size:18px; margin: 0 0 6px 0; color: var(--ink); font-family: var(--sans); font-weight: 600; }
+    .bt-action-sub { font-size:14.5px; color: var(--ink-dim); margin-bottom: 16px; line-height: 1.6; }
+    .bt-action-note { font-size:13.5px; color: var(--ink-faint); margin-top: 14px; line-height: 1.6; }
     .bt-req { color: var(--red); }
-    .bt-hint { font-size: 11.5px; color: var(--ink-faint); margin-top: 4px; }
-    #btConfirmResult { padding: 10px 12px; border-radius: var(--r-sm); font-size: 12.5px; line-height: 1.5; }
+    .bt-hint { font-size:13px; color: var(--ink-faint); margin-top: 4px; }
+    #btConfirmResult { padding: 10px 12px; border-radius: var(--r-sm); font-size:14px; line-height: 1.5; }
 
     /* Side panel */
     .bt-card-info { border-top: 3px solid var(--blue); }
     .bt-steps { margin: 14px 0; padding-left: 0; list-style: none; }
-    .bt-steps li { display: flex; gap: 10px; margin-bottom: 12px; font-size: 13px; color: var(--ink-dim); line-height: 1.6; }
+    .bt-steps li { display: flex; gap: 10px; margin-bottom: 12px; font-size:14.5px; color: var(--ink-dim); line-height: 1.6; }
     .bt-steps li strong { color: var(--ink); }
-    .bt-warning { margin-top: 16px; padding: 12px 14px; border: 1px solid rgba(192, 57, 43, .25); border-radius: var(--r-sm); background: rgba(192, 57, 43, .08); color: #b42318; font-size: 12.5px; line-height: 1.6; }
+    .bt-warning { margin-top: 16px; padding: 12px 14px; border: 1px solid rgba(192, 57, 43, .25); border-radius: var(--r-sm); background: rgba(192, 57, 43, .08); color: #b42318; font-size:14px; line-height: 1.6; }
     .bt-warning strong { color: #912018; }
 
     /* premium corporate closing (embedded so it always loads with this page) */
     .bt-closing{margin-top:26px;border:1px solid rgba(197,162,83,.5);border-radius:18px;overflow:hidden;background:linear-gradient(170deg,#ffffff,#f4f6f9 60%);box-shadow:0 24px 50px -26px rgba(23,54,93,.35)}
     .bt-close-thanks{text-align:center;padding:34px 26px 8px}
-    .bt-close-thanks .bt-eyebrow{font-size:10px;letter-spacing:2.6px;color:var(--gold2);text-transform:uppercase}
+    .bt-close-thanks .bt-eyebrow{font-size:12px;letter-spacing:2.6px;color:var(--gold2);text-transform:uppercase}
     .bt-close-thanks h2{font-family:var(--serif);font-size:clamp(24px,3.4vw,34px);margin:8px 0 10px;color:var(--navy)}
-    .bt-close-thanks p{margin:0 auto;max-width:64ch;font-size:14px;line-height:1.7;color:var(--ink-dim)}
+    .bt-close-thanks p{margin:0 auto;max-width:64ch;font-size:15px;line-height:1.7;color:var(--ink-dim)}
     .bt-close-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:22px}
     @media(max-width:860px){.bt-close-grid{grid-template-columns:1fr}}
     .bt-close-card{border:1px solid var(--line);border-radius:14px;padding:20px;background:var(--panel)}
-    .bt-close-card h3{margin:0 0 10px;font-size:16px;color:var(--gold2);letter-spacing:.4px}
-    .bt-close-card p{margin:0;font-size:13.5px;line-height:1.65;color:var(--ink-dim)}
+    .bt-close-card h3{margin:0 0 10px;font-size:17px;color:var(--gold2);letter-spacing:.4px}
+    .bt-close-card p{margin:0;font-size:14.5px;line-height:1.65;color:var(--ink-dim)}
     .bt-team-roles{display:grid;gap:9px;margin-top:14px}
     .bt-team-roles span{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;padding:9px 13px;background:var(--panel2)}
-    .bt-team-roles b{font-size:13px;color:var(--ink)}
-    .bt-team-roles small{font-size:12px;color:var(--ink-faint);margin-top:2px}
-    .bt-close-note{font-size:12.5px !important;margin-top:10px !important}
+    .bt-team-roles b{font-size:14.5px;color:var(--ink)}
+    .bt-team-roles small{font-size:13.5px;color:var(--ink-faint);margin-top:2px}
+    .bt-close-note{font-size:14px !important;margin-top:10px !important}
     .bt-close-links{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}
-    .bt-close-links a{border:1px solid rgba(201,164,92,.4);color:var(--gold2);border-radius:99px;padding:8px 15px;font-size:12.5px;font-weight:600;text-decoration:none;transition:.2s}
+    .bt-close-links a{border:1px solid rgba(201,164,92,.4);color:var(--gold2);border-radius:99px;padding:8px 15px;font-size:14px;font-weight:600;text-decoration:none;transition:.2s}
     .bt-close-links a:hover{background:rgba(201,164,92,.12);transform:translateY(-1px)}
     .bt-contacts{border-top:1px solid var(--line);margin-top:6px}
-    .bt-contacts>div{display:flex;flex-direction:column;gap:2px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}
+    .bt-contacts>div{display:flex;flex-direction:column;gap:2px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14.5px}
     .bt-contacts>div:last-child{border-bottom:0}
     .bt-contacts span{color:var(--ink-faint)}
     .bt-contacts a{color:var(--gold2);text-decoration:none;font-weight:600;word-break:break-all}
@@ -3224,7 +3224,7 @@ async function viewBankTransfer(m, sp) {
     .bt-close-flags{display:flex;flex-wrap:wrap;justify-content:center;gap:9px;padding:6px 22px 4px}
     .bt-close-flags img{width:44px;height:30px;object-fit:cover;border-radius:5px;border:1px solid rgba(255,255,255,.14);box-shadow:0 3px 10px rgba(0,0,0,.5);transition:.2s}
     .bt-close-flags img:hover{transform:translateY(-2px)}
-    .bt-copyright{text-align:center;padding:16px 20px 22px;font-size:12.5px;letter-spacing:.8px;color:var(--ink-faint);border-top:1px solid var(--line);margin-top:18px}
+    .bt-copyright{text-align:center;padding:16px 20px 22px;font-size:14px;letter-spacing:.8px;color:var(--ink-faint);border-top:1px solid var(--line);margin-top:18px}
     @media(max-width:560px){.bt-close-thanks{padding:26px 18px 4px}.bt-close-grid{padding:16px}.bt-close-card{padding:17px}}
   </style>
   `;
@@ -3662,7 +3662,7 @@ async function viewSourcingDeposit(m) {
           ${amount > 0 ? `<div class="co-pay-amount"><span>Required deposit</span><b>${money(amount, cur)}</b></div>` :
             `<div class="note">Our sourcing team is confirming the deposit amount for your request. You will be notified by email when it is ready to pay.</div>`}
           ${(r.deposit && r.deposit.terms) ? `<div class="note" style="margin-top:14px"><b>Deposit terms and refund policy</b><br>${esc(r.deposit.terms)}</div>` : ''}
-          ${amount > 0 && !accepted ? `<label style="display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-size:14px"><input type="checkbox" id="srcTerms" style="margin-top:3px"> <span>I have read and accept the deposit terms and refund policy above.</span></label>
+          ${amount > 0 && !accepted ? `<label style="display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-size:15px"><input type="checkbox" id="srcTerms" style="margin-top:3px"> <span>I have read and accept the deposit terms and refund policy above.</span></label>
             <button type="button" class="btn btn-gold wide" id="srcAccept" style="margin-top:12px" disabled>Accept terms and continue</button>` : ''}
           ${accepted ? `<p class="muted" style="margin-top:8px">Terms accepted. You can now transfer the deposit and upload your receipt below.</p>` : ''}
         </section>
@@ -3741,7 +3741,7 @@ async function viewSourcingDeposit(m) {
           ${r.quotation.note ? `<p class="muted" style="margin-top:10px">${esc(r.quotation.note)}</p>` : ''}
           ${r.quotation.terms ? `<div class="note"><b>Purchase terms</b><br>${esc(r.quotation.terms)}</div>` : ''}
           ${r.quotation.url ? `<a class="btn btn-ghost sm" href="${esc(r.quotation.url)}" target="_blank" rel="noopener">Open quotation document</a>` : ''}
-          ${quoted > 0 && !accepted ? `<label style="display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-size:14px"><input type="checkbox" id="quoteTerms" style="margin-top:3px"> <span>I accept the quotation and the written purchase terms, including the refund and delivery conditions.</span></label>
+          ${quoted > 0 && !accepted ? `<label style="display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-size:15px"><input type="checkbox" id="quoteTerms" style="margin-top:3px"> <span>I accept the quotation and the written purchase terms, including the refund and delivery conditions.</span></label>
             <button type="button" class="btn btn-gold wide" id="quoteAccept" style="margin-top:12px" disabled>Accept quotation and proceed</button>` : ''}
           ${accepted ? `<p class="muted" style="margin-top:10px">Quotation accepted ${esc(String(r.quotation.acceptedAt).slice(0, 10))}. The 50% purchase deposit is now due.</p>` : ''}
           ${accepted && pd.state !== 'verified' ? `
@@ -3893,9 +3893,9 @@ async function viewVehicle(m) {
           modal(`<h2>Purchase received ✓</h2>
             <p style="color:var(--ink-dim)">Thank you. Your purchase of <b>${esc(v.brand)} ${esc(v.model)} ${yearText(v)}</b> is being recorded.</p>
             <div style="border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0;background:var(--panel2)">
-              <div style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-faint)">Reference</div>
-              <div style="font-size:20px;font-weight:700;color:${confirmed ? 'var(--green)' : 'var(--gold2)'};letter-spacing:1px">${esc(dmPaidRef)}</div>
-              <div style="font-size:13px;color:var(--ink-dim);margin-top:6px">Status: <b>${confirmed ? 'Paid' : (pending ? 'Still completing — check again in a moment' : esc(r.status || 'Pending'))}</b></div>
+              <div style="font-size:12.5px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-faint)">Reference</div>
+              <div style="font-size:21px;font-weight:700;color:${confirmed ? 'var(--green)' : 'var(--gold2)'};letter-spacing:1px">${esc(dmPaidRef)}</div>
+              <div style="font-size:14.5px;color:var(--ink-dim);margin-top:6px">Status: <b>${confirmed ? 'Paid' : (pending ? 'Still completing — check again in a moment' : esc(r.status || 'Pending'))}</b></div>
             </div>
             <p class="muted" style="margin-top:14px">You can track your order in <b>My Vehicle Purchases</b> on your account page.</p>
             <button class="btn btn-gold wide" onclick="closeModal()">Go to my purchases</button>`, 'wide');
@@ -3926,7 +3926,7 @@ async function viewVehicle(m) {
         <h1>${esc(v.brand)} ${esc(v.model)} <span style="color:var(--ink-faint)">${yearText(v)}</span></h1>
         ${Number(v.price) > 0 ? `<div class="price-line">
           <span class="price"><span class="cur">${esc(v.currency)}</span>${Number(v.price).toLocaleString()}</span>
-          <span style="color:var(--ink-faint);font-size:13px">Transparent pricing · the final drive-away figure is confirmed in writing before any payment.</span>
+          <span style="color:var(--ink-faint);font-size:14.5px">Transparent pricing · the final drive-away figure is confirmed in writing before any payment.</span>
         </div>` : ''}
         <div class="cta-stack">
           ${av.key === 'sold' ? `
@@ -4007,8 +4007,8 @@ async function viewVehicle(m) {
     ${v.features?.length || v.safetyFeatures?.length ? `
     <section class="section sec-equip">${dBanner('shield', 'Comfort & protection', 'Equipment', 'features & safety')}
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:34px" class="spec-2col">
-        <div><h4 style="font-family:var(--sans);font-size:13px;letter-spacing:1px;text-transform:uppercase;color:var(--gold2);margin-bottom:10px">Comfort & features</h4><ul class="feat-cols">${v.features.map((f) => `<li>${partAnchor(v, 'feature:' + f, f)}</li>`).join('') || ''}</ul></div>
-        <div><h4 style="font-family:var(--sans);font-size:13px;letter-spacing:1px;text-transform:uppercase;color:var(--gold2);margin-bottom:10px">Safety features</h4><ul class="feat-cols">${v.safetyFeatures.map((f) => `<li>${partAnchor(v, 'feature:' + f, f)}</li>`).join('') || ''}</ul></div>
+        <div><h4 style="font-family:var(--sans);font-size:14.5px;letter-spacing:1px;text-transform:uppercase;color:var(--gold2);margin-bottom:10px">Comfort & features</h4><ul class="feat-cols">${v.features.map((f) => `<li>${partAnchor(v, 'feature:' + f, f)}</li>`).join('') || ''}</ul></div>
+        <div><h4 style="font-family:var(--sans);font-size:14.5px;letter-spacing:1px;text-transform:uppercase;color:var(--gold2);margin-bottom:10px">Safety features</h4><ul class="feat-cols">${v.safetyFeatures.map((f) => `<li>${partAnchor(v, 'feature:' + f, f)}</li>`).join('') || ''}</ul></div>
       </div>
     </section>` : ''}
 
@@ -4040,8 +4040,8 @@ async function viewVehicle(m) {
 
     <section class="section sec-delivery">${dBanner('truck', 'Nationwide & export', 'Delivery & collection')}
       <div class="spec-2col" style="display:grid;grid-template-columns:1fr 1fr;gap:34px">
-        <div><h4 style="margin:0 0 8px">Collection</h4><p class="detail-desc" style="font-size:14px">3005 Flameleaf St, Garland, TX 75044-6539, USA. Please contact us before travelling so the vehicle and documents are ready for you.</p></div>
-        <div><h4 style="margin:0 0 8px">Delivery & export</h4><p class="detail-desc" style="font-size:14px">We arrange insured transport anywhere in the United States and can assist with export paperwork for overseas buyers. Transport cost and timing are confirmed in writing before dispatch. <a href="/delivery" style="color:var(--gold2);text-decoration:underline">Delivery information</a></p></div>
+        <div><h4 style="margin:0 0 8px">Collection</h4><p class="detail-desc" style="font-size:15px">3005 Flameleaf St, Garland, TX 75044-6539, USA. Please contact us before travelling so the vehicle and documents are ready for you.</p></div>
+        <div><h4 style="margin:0 0 8px">Delivery & export</h4><p class="detail-desc" style="font-size:15px">We arrange insured transport anywhere in the United States and can assist with export paperwork for overseas buyers. Transport cost and timing are confirmed in writing before dispatch. <a href="/delivery" style="color:var(--gold2);text-decoration:underline">Delivery information</a></p></div>
       </div>
     </section>
 
@@ -4191,7 +4191,7 @@ async function viewCompare() {
   app.innerHTML = `
   <div class="page-head"><div>
     <span class="crumb"><a href="/">Home</a> → Compare</span>
-    <h1>Compare vehicles <small style="font-family:var(--sans);font-size:14px;color:var(--ink-faint);margin-left:12px">2–4 side by side</small></h1>
+    <h1>Compare vehicles <small style="font-family:var(--sans);font-size:15px;color:var(--ink-faint);margin-left:12px">2–4 side by side</small></h1>
   </div></div>
   ${vs.length ? cmpTable(vs) : `<div class="empty"><b>Nothing to compare yet</b>Open any vehicle in the showroom and press ⇄ — collect two to four cars, then compare prices, mileage, engines, transmissions and equipment line by line.<a class="btn btn-gold" href="/vehicles">Browse the showroom</a></div>`}`;
   $$('#app .rm-cmp').forEach((b) => b.onclick = () => { cmpSave(cmpList().filter((x) => x.slug !== b.dataset.slug)); viewCompare(); });
@@ -4200,7 +4200,7 @@ function cmpTable(vs) {
   const row = (label, get, cls = '') => `<tr><th>${label}</th>${vs.map((v) => `<td class="${cls}">${get(v)}</td>`).join('')}</tr>`;
   const has = (v, f) => v.features?.includes(f) ? '<span class="feat-check">✓</span>' : '<span class="feat-none">—</span>';
   return `<div class="cmp-table-wrap"><table class="cmp">
-    <thead><tr><th></th>${vs.map((v) => `<th><div class="cmp-hero"><span class="cmp-tile">${esc(v.brand + ' ' + v.model)}</span><b><a href="/vehicles/${esc(v.slug)}" style="color:var(--gold2)">${esc(v.brand)} ${esc(v.model)}</a></b><span style="color:var(--ink-faint);font-size:13px">${yearText(v)} · ${esc(v.bodyType || '')}</span><button class="btn btn-ghost sm rm-cmp" data-slug="${esc(v.slug)}">Remove</button></div></th>`).join('')}</tr></thead>
+    <thead><tr><th></th>${vs.map((v) => `<th><div class="cmp-hero"><span class="cmp-tile">${esc(v.brand + ' ' + v.model)}</span><b><a href="/vehicles/${esc(v.slug)}" style="color:var(--gold2)">${esc(v.brand)} ${esc(v.model)}</a></b><span style="color:var(--ink-faint);font-size:14.5px">${yearText(v)} · ${esc(v.bodyType || '')}</span><button class="btn btn-ghost sm rm-cmp" data-slug="${esc(v.slug)}">Remove</button></div></th>`).join('')}</tr></thead>
     <tbody>
       ${row('Selling price', (v) => `<b class="price">${priceText(v.price, v.currency)}</b>`)}
       ${row('Year', (v) => v.year)}
@@ -4263,7 +4263,7 @@ async function viewAccount(_m, sp) {
     </div></div>
     <div class="panel" style="margin-top:14px">
       <h3 style="margin-bottom:8px">Your customer care desk</h3>
-      <p class="detail-desc" style="font-size:14px">Questions about a vehicle, a price, delivery or your order? Send a message to our team — the conversation stays here in your app, with its full history.</p>
+      <p class="detail-desc" style="font-size:15px">Questions about a vehicle, a price, delivery or your order? Send a message to our team — the conversation stays here in your app, with its full history.</p>
       <button class="btn btn-gold" id="btnAccountChat" style="margin-top:14px">Message DM Motor Group</button>
     </div>`;
   if (tab === 'orders') {
@@ -4275,10 +4275,10 @@ async function viewAccount(_m, sp) {
           <b>${esc(o.vehicleTitle || 'Vehicle')}</b>
           <span class="status-pill">${esc(o.stageLabel)}</span>
         </div>
-        <div style="color:var(--ink-faint);font-size:12.5px;margin-top:6px">Order #${o.id} · ${esc(o.type)} · ${esc(o.currency)} ${Number(o.amount).toLocaleString()} · started ${esc(String(o.createdAt).slice(0, 10))}${o.stageUpdatedAt ? ` · stage updated ${esc(String(o.stageUpdatedAt).slice(0, 10))}` : ''}</div>
+        <div style="color:var(--ink-faint);font-size:14px;margin-top:6px">Order #${o.id} · ${esc(o.type)} · ${esc(o.currency)} ${Number(o.amount).toLocaleString()} · started ${esc(String(o.createdAt).slice(0, 10))}${o.stageUpdatedAt ? ` · stage updated ${esc(String(o.stageUpdatedAt).slice(0, 10))}` : ''}</div>
         ${timeline(o)}
-        ${o.deliveryMethod ? `<p style="color:var(--ink-faint);font-size:12.5px;margin-top:8px">Delivery: ${esc({ collection: 'Collection from our Texas dealership (arranged after payment confirmation)', delivery_quoted: 'Delivery arranged and quoted in writing before dispatch', international_shipping: 'International shipping arranged on request — quoted in writing before dispatch' }[o.deliveryMethod] || 'Delivery arranged and quoted in writing before dispatch')}</p>` : ''}
-        ${o.payment ? `<p style="color:var(--ink-dim);font-size:13.5px;margin-top:10px">Payment reference <b>${esc(o.payment.reference || '')}</b> · ${esc(o.payment.statusLabel || '')}</p>` : ''}
+        ${o.deliveryMethod ? `<p style="color:var(--ink-faint);font-size:14px;margin-top:8px">Delivery: ${esc({ collection: 'Collection from our Texas dealership (arranged after payment confirmation)', delivery_quoted: 'Delivery arranged and quoted in writing before dispatch', international_shipping: 'International shipping arranged on request — quoted in writing before dispatch' }[o.deliveryMethod] || 'Delivery arranged and quoted in writing before dispatch')}</p>` : ''}
+        ${o.payment ? `<p style="color:var(--ink-dim);font-size:14.5px;margin-top:10px">Payment reference <b>${esc(o.payment.reference || '')}</b> · ${esc(o.payment.statusLabel || '')}</p>` : ''}
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
           <a class="btn btn-ghost sm" href="/api/my/orders/${o.id}/invoice.pdf" target="_blank" rel="noopener">Download invoice</a>
           ${o.payment && o.payment.status === 'confirmed' ? `<a class="btn btn-gold sm" href="/api/my/orders/${o.id}/invoice.pdf" target="_blank" rel="noopener">Download receipt</a>` : ''}
@@ -4292,7 +4292,7 @@ async function viewAccount(_m, sp) {
       <div class="panel">
         <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline">
           <b>${esc(r.vehicleTitle || 'Vehicle')}</b><span class="status-pill">${esc(r.stageLabel)}</span></div>
-        <div style="color:var(--ink-faint);font-size:12.5px;margin-top:6px">Reference ${esc((r.reservation && r.reservation.reference) || '')} · deposit ${esc(r.currency)} ${Number((r.reservation && r.reservation.deposit) || 0).toLocaleString()} · requested ${esc(String(r.createdAt).slice(0, 10))}</div>
+        <div style="color:var(--ink-faint);font-size:14px;margin-top:6px">Reference ${esc((r.reservation && r.reservation.reference) || '')} · deposit ${esc(r.currency)} ${Number((r.reservation && r.reservation.deposit) || 0).toLocaleString()} · requested ${esc(String(r.createdAt).slice(0, 10))}</div>
         ${r.reservation && r.reservation.terms ? `<ul class="feat-cols" style="margin-top:10px">${r.reservation.terms.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
       </div>`).join('') : `<div class="empty"><b>No reservations yet</b>Use “Reserve this vehicle” on any vehicle page. A vehicle can hold one live reservation at a time.</div>`;
   }
@@ -4306,7 +4306,7 @@ async function viewAccount(_m, sp) {
           <b>${esc((r.requestedVehicle && r.requestedVehicle.title) || `${(r.preferences || {}).make || ''} ${(r.preferences || {}).model || ''}`.trim() || 'Vehicle sourcing request')}</b>
           <span class="status-pill">${esc(r.statusLabel)}</span>
         </div>
-        <div style="color:var(--ink-faint);font-size:12.5px;margin-top:6px">Reference ${esc(r.reference)} · deposit ${esc((r.deposit || {}).currency || 'USD')} ${Number((r.deposit || {}).amount || 0).toLocaleString()} · created ${esc(String(r.createdAt || '').slice(0, 10))}</div>
+        <div style="color:var(--ink-faint);font-size:14px;margin-top:6px">Reference ${esc(r.reference)} · deposit ${esc((r.deposit || {}).currency || 'USD')} ${Number((r.deposit || {}).amount || 0).toLocaleString()} · created ${esc(String(r.createdAt || '').slice(0, 10))}</div>
         <a class="btn btn-gold sm" style="margin-top:10px" href="/sourcing-deposit/${esc(r.reference)}">View request &amp; payment status</a>
       </div>`).join('') : `<div class="empty"><b>No sourcing requests yet</b>When a vehicle you want is sold out, open it and press “Request this vehicle”.</div>`;
   }
@@ -4340,7 +4340,7 @@ async function viewAccount(_m, sp) {
         const statusLabel = p.status.charAt(0).toUpperCase() + p.status.slice(1).replace('_', ' ');
         const payments = (p.payments || []).reverse();
         const payList = payments.map((pm) => `
-          <div style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px">
+          <div style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14.5px">
             <span style="color:var(--ink-dim)">${esc(pm.payment_type)} · ${esc(String(pm.created_at).slice(0, 10))}</span>
             <span style="font-weight:700;color:${pm.status === 'verified' ? 'var(--green)' : pm.status === 'pending' ? 'var(--gold2)' : 'var(--red)'}">${fmtMoney(pm.amount, p.currency)} · ${esc(pm.status)}</span>
           </div>`).join('');
@@ -4348,35 +4348,35 @@ async function viewAccount(_m, sp) {
         <div class="panel" style="margin-bottom:16px">
           <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:14px">
             <div>
-              <b style="font-size:16px">${esc(v.brand || 'Vehicle')} ${esc(v.model || '')} ${v.year ? v.year : ''}</b>
-              ${realSpec(v.vin) ? `<div style="font-size:12px;color:var(--ink-faint)">VIN ${esc(realSpec(v.vin))} · ${esc(v.slug || '')}</div>` : ''}
+              <b style="font-size:17px">${esc(v.brand || 'Vehicle')} ${esc(v.model || '')} ${v.year ? v.year : ''}</b>
+              ${realSpec(v.vin) ? `<div style="font-size:13.5px;color:var(--ink-faint)">VIN ${esc(realSpec(v.vin))} · ${esc(v.slug || '')}</div>` : ''}
             </div>
             <span class="status-pill ${p.status === 'completed' || p.status === 'paid' ? 'published' : 'draft'}">${statusLabel}</span>
           </div>
           <div style="display:flex;gap:10px;align-items:center;margin-bottom:14px">
             <div style="flex:1;min-width:200px">
-              <div style="font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:var(--ink-faint);margin-bottom:6px">Payment progress</div>
+              <div style="font-size:12.5px;letter-spacing:.8px;text-transform:uppercase;color:var(--ink-faint);margin-bottom:6px">Payment progress</div>
               <div style="background:rgba(0,0,0,.15);border-radius:8px;height:10px;width:100%;overflow:hidden">
                 <div style="background:linear-gradient(90deg,var(--gold),var(--gold2));height:100%;width:${pct}%;border-radius:8px;transition:width .6s ease"></div>
               </div>
-              <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--ink-faint);margin-top:4px">
+              <div style="display:flex;justify-content:space-between;font-size:13.5px;color:var(--ink-faint);margin-top:4px">
                 <span>${fmtMoney(p.total_paid || 0, p.currency)} paid</span><span>${fmtMoney(balance, p.currency)} outstanding</span>
               </div>
             </div>
             <div style="text-align:right;min-width:110px">
-              <div style="font-size:22px;font-weight:800;color:var(--gold2)">${pct}%</div>
-              <div style="font-size:11px;color:var(--ink-faint)">of vehicle price</div>
+              <div style="font-size:24px;font-weight:800;color:var(--gold2)">${pct}%</div>
+              <div style="font-size:12.5px;color:var(--ink-faint)">of vehicle price</div>
             </div>
           </div>
-          <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--ink-dim);margin-bottom:12px">
+          <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14.5px;color:var(--ink-dim);margin-bottom:12px">
             <div>Vehicle price: <b>${fmtMoney(p.vehicle_price || 0, p.currency)}</b></div>
             <div>Total paid: <b>${fmtMoney(p.total_paid || 0, p.currency)}</b></div>
             <div>Balance: <b>${fullyPaid ? 'FULLY PAID' : fmtMoney(balance, p.currency)}</b></div>
             <div>Status: <b style="color:${fullyPaid ? 'var(--green)' : 'var(--gold2)'}">${fullyPaid ? 'FULLY PAID' : statusLabel}</b></div>
           </div>
-          <div style="font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:var(--ink-faint);margin-bottom:8px">Payment history</div>
+          <div style="font-size:12.5px;letter-spacing:.8px;text-transform:uppercase;color:var(--ink-faint);margin-bottom:8px">Payment history</div>
           <div style="background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:14px">
-            ${payList.length ? payList : '<div style="color:var(--ink-faint);font-size:13px">No payments recorded yet.</div>'}
+            ${payList.length ? payList : '<div style="color:var(--ink-faint);font-size:14.5px">No payments recorded yet.</div>'}
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <a class="btn btn-ghost sm" href="/vehicles/${esc(v.slug || '')}">View vehicle</a>
@@ -4396,7 +4396,7 @@ async function viewAccount(_m, sp) {
       <div class="panel">
         <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline">
           <b>${esc(o.vehicleTitle || 'Vehicle')}</b><span class="status-pill">${esc(o.payment.statusLabel || o.payment.status)}</span></div>
-        <div style="color:var(--ink-faint);font-size:12.5px;margin-top:6px">Reference ${esc(o.payment.reference || '')} · ${esc(o.currency)} ${Number(o.amount).toLocaleString()}${o.transactionReference ? ` · tx ${esc(o.transactionReference)}` : ''}</div>
+        <div style="color:var(--ink-faint);font-size:14px;margin-top:6px">Reference ${esc(o.payment.reference || '')} · ${esc(o.currency)} ${Number(o.amount).toLocaleString()}${o.transactionReference ? ` · tx ${esc(o.transactionReference)}` : ''}</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
           <a class="btn btn-ghost sm" href="/api/my/orders/${o.id}/invoice.pdf" target="_blank" rel="noopener">Invoice (PDF)</a>
           ${o.payment.status === 'confirmed' ? `<a class="btn btn-gold sm" href="/api/my/orders/${o.id}/invoice.pdf" target="_blank" rel="noopener">Receipt (PDF)</a>` : '<span class="muted">The receipt is issued once our accounts team has verified the funds in our bank account.</span>'}
@@ -4404,7 +4404,7 @@ async function viewAccount(_m, sp) {
       </div>`).join('') : `<div class="empty"><b>No payments yet</b>Your transfers and their receipts appear here.</div>`)
       + `<div class="panel"><h3>Check a payment you have already sent</h3>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <input id="pvRef" placeholder="DMG-20261115-XXXXXXXX" style="flex:1;min-width:220px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:11px 12px;color:var(--ink);font-size:16px">
+          <input id="pvRef" placeholder="DMG-20261115-XXXXXXXX" style="flex:1;min-width:220px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:11px 12px;color:var(--ink);font-size:17px">
           <button class="btn btn-ghost" id="pvGo">Check status</button>
         </div><div id="pvOut" style="margin-top:12px"></div></div>`;
   }
@@ -4420,31 +4420,31 @@ async function viewAccount(_m, sp) {
           <b>${esc(a.vehicle.brand)} ${esc(a.vehicle.model)} ${esc(a.vehicle.year || '')}</b>
           <span class="status-pill">${esc(a.statusLabel || a.status)}</span>
         </div>
-        <div style="color:var(--ink-faint);font-size:12.5px;margin-top:6px">Application ${esc(a.ref)} · submitted ${esc(String(a.createdAt || '').slice(0, 10))}</div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px;font-size:13.5px">
+        <div style="color:var(--ink-faint);font-size:14px;margin-top:6px">Application ${esc(a.ref)} · submitted ${esc(String(a.createdAt || '').slice(0, 10))}</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px;font-size:14.5px">
           <div>Vehicle price<br><b>${fmtMoney(a.vehicle.price, a.vehicle.currency)}</b></div>
           <div>Down payment<br><b>${fmtMoney(a.downPayment, a.vehicle.currency)}</b></div>
           <div>Amount to finance<br><b>${fmtMoney(a.amountFinanced, a.vehicle.currency)}</b></div>
           <div>Requested term<br><b>${esc(a.termMonths)} months</b></div>
         </div>
-        ${a.reviewNote ? `<p style="color:var(--ink-dim);font-size:13.5px;margin-top:10px">${esc(a.reviewNote)}</p>` : ''}
+        ${a.reviewNote ? `<p style="color:var(--ink-dim);font-size:14.5px;margin-top:10px">${esc(a.reviewNote)}</p>` : ''}
         ${terms ? `<div style="background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px">
-          <div style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-faint)">Lender terms offered by ${esc(terms.lenderName)}</div>
-          <div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:8px;font-size:14px">
+          <div style="font-size:12.5px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-faint)">Lender terms offered by ${esc(terms.lenderName)}</div>
+          <div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:8px;font-size:15px">
             <span>APR <b>${esc(terms.aprPercent)}%</b></span><span>Term <b>${esc(terms.termMonths)} months</b></span><span>Monthly payment <b>${fmtMoney(terms.monthlyPayment, a.vehicle.currency)}</b></span>
           </div>
-          ${terms.note ? `<p style="color:var(--ink-dim);font-size:13.5px;margin-top:8px">${esc(terms.note)}</p>` : ''}
+          ${terms.note ? `<p style="color:var(--ink-dim);font-size:14.5px;margin-top:8px">${esc(terms.note)}</p>` : ''}
           ${a.status === 'terms_offered' ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
             <button class="btn btn-gold sm" data-fin-accept="${esc(a.ref)}">Accept these terms</button>
             <button class="btn btn-ghost sm" data-fin-decline="${esc(a.ref)}">Decline</button>
           </div><div id="finOut-${esc(a.ref)}" style="margin-top:10px"></div>` : ''}
-        </div>` : `<p style="color:var(--ink-dim);font-size:13.5px;margin-top:10px">A lender reviews every application — this is not an approval. ${closed ? '' : 'If the lender approves, the exact terms will appear here for your review before anything is charged.'}</p>`}
-        ${a.orderReference ? `<p style="font-size:13.5px;margin-top:10px">Down-payment order <b>${esc(a.orderReference)}</b> created. <a href="/bank-transfer/${esc(a.orderReference)}" style="color:var(--gold2)">Transfer your down payment →</a></p>` : ''}
+        </div>` : `<p style="color:var(--ink-dim);font-size:14.5px;margin-top:10px">A lender reviews every application — this is not an approval. ${closed ? '' : 'If the lender approves, the exact terms will appear here for your review before anything is charged.'}</p>`}
+        ${a.orderReference ? `<p style="font-size:14.5px;margin-top:10px">Down-payment order <b>${esc(a.orderReference)}</b> created. <a href="/bank-transfer/${esc(a.orderReference)}" style="color:var(--gold2)">Transfer your down payment →</a></p>` : ''}
         ${!closed ? `<div style="margin-top:14px">
-          <label style="font-size:12.5px;color:var(--ink-dim)">Upload a supporting document (ID, proof of income/address)</label>
+          <label style="font-size:14px;color:var(--ink-dim)">Upload a supporting document (ID, proof of income/address)</label>
           <input type="file" data-fin-file="${esc(a.ref)}" accept="image/*,application/pdf" style="margin-top:6px">
           <button class="btn btn-ghost sm" data-fin-upload="${esc(a.ref)}" style="margin-top:8px">Upload document</button>
-          <div id="finUp-${esc(a.ref)}" style="margin-top:8px;font-size:13px">${(a.documents || []).length ? `<span class="muted">${a.documents.length} document(s) on file: ${a.documents.map((d) => esc(d.name)).join(', ')}</span>` : ''}</div>
+          <div id="finUp-${esc(a.ref)}" style="margin-top:8px;font-size:14.5px">${(a.documents || []).length ? `<span class="muted">${a.documents.length} document(s) on file: ${a.documents.map((d) => esc(d.name)).join(', ')}</span>` : ''}</div>
         </div>` : ''}
       </div>`;
     }).join('') : `<div class="empty"><b>No finance applications yet</b>On any vehicle page, choose “Finance application” at checkout to apply. A lender reviews every application — nothing is approved automatically, and you review the exact terms before accepting.</div>`;
@@ -4458,8 +4458,8 @@ async function viewAccount(_m, sp) {
     const enq = await api('/api/my/enquiries');
     state.enqCount = enq.length;
     body = enq.map((e) => `<div class="enq-row"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><b>${esc(e.vehicleTitle)}</b><span class="status-pill ${esc(e.status)}">${esc(e.status)}</span></div>
-      <p style="color:var(--ink-dim);margin-top:8px;font-size:14px">${esc(e.message)}</p>
-      <div style="color:var(--ink-faint);font-size:12.5px;margin-top:8px">${esc(e.type)} · submitted ${esc(e.created_at)}${e.admin_notes ? ` · dealership response: ${esc(e.admin_notes)}` : ''}</div></div>`).join('') ||
+      <p style="color:var(--ink-dim);margin-top:8px;font-size:15px">${esc(e.message)}</p>
+      <div style="color:var(--ink-faint);font-size:14px;margin-top:8px">${esc(e.type)} · submitted ${esc(e.created_at)}${e.admin_notes ? ` · dealership response: ${esc(e.admin_notes)}` : ''}</div></div>`).join('') ||
       `<div class="empty"><b>No enquiries yet</b>Use “Request information” on any vehicle — every message lands here and at the dealership desk.</div>`;
   }
   if (tab === 'notifications') {
@@ -4467,7 +4467,7 @@ async function viewAccount(_m, sp) {
     state.unread = n.unread; hdrCount();
     body = `${n.items.length ? '<button class="btn btn-ghost sm" id="readAll" style="margin-bottom:14px">Mark all as read</button>' : ''}${n.items.map((x) => `
       <div class="notif ${x.is_read ? '' : 'unread'}"><i>✦</i><div><b>${esc(x.title)}</b><p>${esc(x.body)}</p>
-      <span style="color:var(--ink-faint);font-size:12px">${esc(x.created_at)}${x.link && x.link !== '/' ? ` · <a href="${esc(x.link)}" style="color:var(--gold2)">open vehicle →</a>` : ''}</span></div></div>`).join('') || '<div class="empty"><b>No notifications</b>Dealership responses will arrive here.</div>'}`;
+      <span style="color:var(--ink-faint);font-size:13.5px">${esc(x.created_at)}${x.link && x.link !== '/' ? ` · <a href="${esc(x.link)}" style="color:var(--gold2)">open vehicle →</a>` : ''}</span></div></div>`).join('') || '<div class="empty"><b>No notifications</b>Dealership responses will arrive here.</div>'}`;
   }
   if (tab === 'profile') body = `
     <div class="panel"><h3 style="margin-bottom:16px">Personal information</h3>
@@ -4558,7 +4558,7 @@ function renderAuthPage(tab) {
         <div class="field full"><label>Email</label><input name="email" type="email" required placeholder="you@example.com"></div>
         <div class="field full"><label>Password (min 8 characters)</label><input name="password" type="password" required minlength="8"></div>
         <div class="field full"><button class="btn btn-gold wide" type="submit">Create my account</button>
-        <p style="color:var(--ink-faint);font-size:12.5px;margin-top:8px">Accounts are for favourites, enquiries, inspection requests and notifications. Browsing and searching stay open to everyone.</p></div>` : `
+        <p style="color:var(--ink-faint);font-size:14px;margin-top:8px">Accounts are for favourites, enquiries, inspection requests and notifications. Browsing and searching stay open to everyone.</p></div>` : `
         <div class="field full"><label>Email</label><input name="email" type="email" required></div>
         <div class="field full"><label>Password</label><input name="password" type="password" required></div>
         <div class="field full"><button class="btn btn-gold wide" type="submit">Sign in</button>
@@ -4696,10 +4696,10 @@ async function viewContact() {
           ${s.hours ? `<div><span>Hours</span><span>${esc(s.hours)}</span></div>` : ''}
           ${s.trade_license ? `<div><span>License</span><span>${esc(s.trade_license)}</span></div>` : ''}
         </div>
-        ${!s.email_sales ? '<p class="detail-desc" style="font-size:13.5px;margin-top:10px">Use the enquiry form to reach the sales desk. Every message is answered by email.</p>' : ''}
+        ${!s.email_sales ? '<p class="detail-desc" style="font-size:14.5px;margin-top:10px">Use the enquiry form to reach the sales desk. Every message is answered by email.</p>' : ''}
       </div>
       <div class="panel"><h3 style="margin-bottom:10px">Vehicle information</h3>
-        <p class="detail-desc" style="font-size:14px">${esc(s.inspection_note || '')}</p>
+        <p class="detail-desc" style="font-size:15px">${esc(s.inspection_note || '')}</p>
       </div>
       ${company ? `<div class="panel" style="margin-top:16px"><h3 style="margin-bottom:8px">Registered business</h3>${companyCards(company)}<p style="margin-top:10px"><a class="btn btn-ghost sm" href="/company">Full company information →</a></p></div>` : ''}
     </div>

@@ -899,7 +899,7 @@ async function paymentsPage(initialFilter = '') {
         <td class="muted">${esc(p.bankName)}<br>${esc(p.accountName)}<br><code>${esc(p.accountNumber)}</code></td>
         <td>
           ${p.receiptUrl
-            ? `<div style="display:flex;flex-direction:column;gap:4px"><button class="btn btn-ghost sm" data-a="receipt" data-id="${p.id}" data-url="${esc(p.receiptUrl)}">View receipt</button><span class="muted" style="font-size:10.5px">${esc(p.receiptUrl.split('/').pop() || 'receipt')}</span></div>`
+            ? `<div style="display:flex;flex-direction:column;gap:4px"><button class="btn btn-ghost sm" data-a="receipt" data-id="${p.id}" data-url="${esc(p.receiptUrl)}">View receipt</button><span class="muted" style="font-size:12px">${esc(p.receiptUrl.split('/').pop() || 'receipt')}</span></div>`
             : '<span class="muted">none uploaded</span>'}
         </td>
         <td class="muted">${esc(String(p.submittedAt || p.createdAt || '').slice(0, 10))}${p.submittedAt ? '<br>submitted' : ''}</td>
@@ -1190,7 +1190,7 @@ async function legacySalesPage() {
         <td>${fmtMoney(p.vehicle_price || 0, p.currency)}</td>
         <td>${fmtMoney(p.total_paid || 0, p.currency)}</td>
         <td style="color:${balance <= 0 ? 'var(--green)' : 'var(--ink)'}">${balance <= 0 ? '—' : fmtMoney(balance, p.currency)}</td>
-        <td><div style="background:rgba(0,0,0,.15);border-radius:6px;height:6px;width:60px;overflow:hidden"><div style="background:var(--gold2);height:100%;width:${pct}%"></div></div> <span class="muted" style="font-size:11px">${pct}%</span></td>
+        <td><div style="background:rgba(0,0,0,.15);border-radius:6px;height:6px;width:60px;overflow:hidden"><div style="background:var(--gold2);height:100%;width:${pct}%"></div></div> <span class="muted" style="font-size:12.5px">${pct}%</span></td>
         <td><span class="status ${p.status === 'completed' || p.status === 'paid' ? 'published' : p.status === 'cancelled' || p.status === 'refunded' ? 'sold' : 'draft'}">${statusLabel(p.status)}</span></td>
         <td>
           ${pay && pay.status === 'pending' ? `<button class="btn btn-ghost sm" data-act="verify" data-status="verified">Verify ${fmtMoney(pay.amount, p.currency)}</button>` : ''}
@@ -1461,7 +1461,7 @@ function mediaManager(v) {
   return `
     <div class="banner-panel" style="border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:14px;background:var(--panel2)">
       <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center">
-        <div><b>Page banner picture</b><div class="muted" style="font-size:12.5px;margin-top:3px">This picture appears behind the vehicle page banners and panels. Without one, the vehicle's own video frames are used.</div></div>
+        <div><b>Page banner picture</b><div class="muted" style="font-size:14px;margin-top:3px">This picture appears behind the vehicle page banners and panels. Without one, the vehicle's own video frames are used.</div></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button type="button" class="btn btn-gold sm" id="bannerPickBtn">${v.banner ? 'Replace banner picture' : 'Upload banner picture'}</button>
           ${v.banner ? '<button type="button" class="btn btn-danger sm" id="bannerRemoveBtn">Remove</button>' : ''}
@@ -1767,7 +1767,7 @@ async function youtubeAutomation() {
     $('#ytConnBody').innerHTML = `<div class="fgrid">
         <div><label>Connection status</label><div>${conn.connected ? '<span class="badge-verified">Connected</span>' : '<span class="badge-verified" style="border-color:#7a3b3b">Not connected</span>'}</div></div>
         <div><label>Channel name</label><div>${esc(conn.channelTitle || '—')}</div></div>
-        <div><label>Channel id</label><div class="muted" style="font-size:12px">${esc(conn.channelId || '—')}</div></div>
+        <div><label>Channel id</label><div class="muted" style="font-size:13.5px">${esc(conn.channelId || '—')}</div></div>
         <div><label>Last automation run</label><div>${fmtDate(s.lastRunAt)}${s.lastError ? `<br><span style="color:#e0705e">Last error: ${esc(s.lastError)}</span>` : ''}</div></div>
       </div>
       <div class="rowbtns" style="margin-top:12px">
@@ -1810,7 +1810,7 @@ async function youtubeAutomation() {
           <td>${esc((h.vehicle && h.vehicle.brand) || '')} ${esc((h.vehicle && h.vehicle.model) || '')} ${esc((h.vehicle && h.vehicle.year) || '')}</td>
           <td style="max-width:280px">${esc(h.videoTitle || '').slice(0, 120)}</td>
           <td>${fmtDate(h.publishedAt || h.createdAt)}</td>
-          <td>${h.status === 'published' ? `<span class="badge-verified">Published</span>` : h.status === 'failed' ? `<span style="color:#e0705e">Failed</span>` : `<span class="muted">${esc(h.status || 'queued')}</span>`}${h.error ? `<br><span class="muted" style="font-size:11px">${esc(h.error)}</span>` : ''}</td>
+          <td>${h.status === 'published' ? `<span class="badge-verified">Published</span>` : h.status === 'failed' ? `<span style="color:#e0705e">Failed</span>` : `<span class="muted">${esc(h.status || 'queued')}</span>`}${h.error ? `<br><span class="muted" style="font-size:12.5px">${esc(h.error)}</span>` : ''}</td>
           <td class="num">${h.status === 'published' && h.youtubeUrl ? `<a class="btn btn-ghost sm" href="${escAttr(h.youtubeUrl)}" target="_blank" rel="noopener">Open</a>` : h.status === 'failed' ? `<button class="btn btn-ghost sm" data-retry="${h.id}">Retry</button>` : ''}</td>
         </tr>`).join('')}</tbody></table>`
       : '<p class="muted">Nothing published yet. Preview the upcoming video first, then click Publish now — or enable automation.</p>';
@@ -1846,7 +1846,7 @@ async function youtubeAutomation() {
     try {
       const r = await api('/api/admin/youtube/publish-now', { method: 'POST', body: vehicleId ? { vehicleId, dryRun } : { dryRun } });
       if (dryRun || r.dryRun) {
-        $('#ytPreviewBox').innerHTML = `<div class="note"><b>Upcoming video — exactly what will be published</b><div style="margin-top:8px"><b>Title:</b> ${esc(r.title)}</div><div style="margin-top:8px"><b>Description:</b><pre style="white-space:pre-wrap;font-family:var(--sans);font-size:12px;line-height:1.6">${esc(r.description)}</pre></div><div><b>Tags:</b> ${r.tags.map(esc).join(', ')}</div></div>`;
+        $('#ytPreviewBox').innerHTML = `<div class="note"><b>Upcoming video — exactly what will be published</b><div style="margin-top:8px"><b>Title:</b> ${esc(r.title)}</div><div style="margin-top:8px"><b>Description:</b><pre style="white-space:pre-wrap;font-family:var(--sans);font-size:13.5px;line-height:1.6">${esc(r.description)}</pre></div><div><b>Tags:</b> ${r.tags.map(esc).join(', ')}</div></div>`;
       } else if (r.published) {
         toast('Published: ' + (r.url || r.videoId));
         $('#ytPreviewBox').innerHTML = `<div class="note"><b>Published.</b> <a href="${escAttr(r.url || ('https://youtu.be/' + r.videoId))}" target="_blank" rel="noopener">${esc(r.url || '')}</a></div>`;
@@ -1885,7 +1885,7 @@ async function systemHealth() {
     : state === 'warn'
       ? '<span style="color:#e8c547">●</span> Degraded'
       : '<span style="color:#ff6b5e">●</span> Down';
-  const card = (title, body, state) => `<div class="panel"><h3>${title}</h3><div style="font-size:15px;margin:6px 0 4px">${dot(state)}</div><div class="muted" style="font-size:12.5px;line-height:1.6">${body}</div></div>`;
+  const card = (title, body, state) => `<div class="panel"><h3>${title}</h3><div style="font-size:16px;margin:6px 0 4px">${dot(state)}</div><div class="muted" style="font-size:14px;line-height:1.6">${body}</div></div>`;
   const fmtMs = (ms) => (ms >= 0 ? `${ms} ms` : '—');
   const load = async () => {
     $('#shBanner').innerHTML = '<p class="muted">Measuring live infrastructure…</p>';
@@ -2065,12 +2065,12 @@ async function aiScanner() {
       <div>
         <div class="panel"><h3>1 · Upload media for scanning</h3>
           <div style="margin-bottom:12px"><label>AI provider</label><select id="aiProvider"><option value="gemini">Google Gemini (primary)</option><option value="openai">OpenAI (alternative)</option></select></div>
-          <div class="dropzone" id="aiVidZone"><div style="font-size:26px">🎬</div><div><b>Full-length vehicle video</b></div><div class="muted">MP4 / WebM / MOV — the AI watches the full clip.</div>
+          <div class="dropzone" id="aiVidZone"><div style="font-size:28px">🎬</div><div><b>Full-length vehicle video</b></div><div class="muted">MP4 / WebM / MOV — the AI watches the full clip.</div>
             <input type="file" id="aiVid" accept="video/*" hidden></div>
           <div class="toolbar" style="margin-top:10px"><button class="btn btn-gold" id="aiScanBtn" ${aiBusy ? 'disabled' : ''}>🤖 Scan vehicle</button><span class="muted" id="aiScanStatus">No media yet.</span></div>
         </div>
         <div class="panel" style="margin-top:16px"><h3>2 · Photographs</h3>
-          <div class="dropzone" id="aiImgZone"><div style="font-size:26px">📷</div><div><b>Car photographs</b></div><div class="muted">Add one or more photos (exterior/interior).</div>
+          <div class="dropzone" id="aiImgZone"><div style="font-size:28px">📷</div><div><b>Car photographs</b></div><div class="muted">Add one or more photos (exterior/interior).</div>
             <input type="file" id="aiImgs" accept="image/*" multiple hidden></div>
           <div class="toolbar" style="margin-top:10px"><button class="btn btn-ghost" id="aiAddImgsBtn">＋ Add photographs</button><span class="muted" id="aiImgCount">0 photos.</span></div>
         </div>
@@ -2250,7 +2250,7 @@ async function customers() {
     <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Favourites</th><th>Joined</th><th>Actions</th></tr></thead><tbody>
     ${rows.map((u) => `<tr data-id="${u.id}">
       <td><b>${esc(u.name)}</b></td><td>${esc(u.email)}</td><td>${esc(u.phone || '—')}</td>
-      <td><select data-role="${u.id}" style="width:auto;font-size:12px;padding:5px 8px" ${state.user.role !== 'admin' ? 'disabled' : ''}>${['admin', 'manager', 'viewer', 'customer'].map((r) => `<option ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select></td>
+      <td><select data-role="${u.id}" style="width:auto;font-size:13.5px;padding:5px 8px" ${state.user.role !== 'admin' ? 'disabled' : ''}>${['admin', 'manager', 'viewer', 'customer'].map((r) => `<option ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select></td>
       <td class="muted">${u.favourites}</td><td class="muted">${esc(u.created_at)}</td>
       <td>${state.user.role === 'admin' ? `<button class="btn btn-ghost sm" data-pw="${u.id}">Reset password</button> <button class="btn btn-danger sm" data-del="${u.id}">Delete</button>` : '<span class="muted">read-only</span>'}</td>
     </tr>`).join('')}</tbody></table></div></div>`;
@@ -2406,7 +2406,7 @@ async function aiSessionsPage() {
 
 function aiCorrectModal(sessionId, messageId, currentText) {
   modal(`<h3 style="margin-bottom:10px">Correct the AI reply — session #${esc(sessionId)}</h3>
-    <textarea id="aiCorr" rows="4" style="width:100%;min-height:110px;background:var(--panel2);border:1px solid var(--line2);color:var(--ink);font-size:14px;padding:10px;border-radius:10px">${esc(currentText)}</textarea>
+    <textarea id="aiCorr" rows="4" style="width:100%;min-height:110px;background:var(--panel2);border:1px solid var(--line2);color:var(--ink);font-size:15px;padding:10px;border-radius:10px">${esc(currentText)}</textarea>
     <div class="rowbtns" style="margin-top:12px"><button class="btn btn-gold" id="aiCorrSave">Save correction</button><button class="btn btn-ghost" onclick="closeModal()">Cancel</button></div>`);
   $('#aiCorrSave').onclick = async () => {
     await api('/api/ai/messages/' + messageId, { method: 'PUT', body: { body_text: $('#aiCorr').value } });
@@ -2882,10 +2882,10 @@ async function aiOpenConv(id) {
     const c = d.conversation; const v = c.vehicles || {};
     const msgs = (d.messages || []).map((m) => `
       <div style="align-self:${m.direction === 'inbound' ? 'flex-start' : 'flex-end'};max-width:78%;background:${m.direction === 'inbound' ? 'rgba(255,255,255,.035)' : 'rgba(201,162,39,.10)'};border:1px solid var(--line);border-radius:10px;padding:10px 12px">
-        <div style="font-size:11px;color:var(--faint);margin-bottom:4px">${m.direction === 'inbound' ? 'Customer' : 'Dealership'} · ${fmtWhen(m.created_at)} · ${esc(m.status)}${m.provider ? ` · ${esc(m.provider)}` : ''}</div>
-        ${m.subject ? `<b style="font-size:13px">${esc(m.subject)}</b>` : ''}
-        <div style="white-space:pre-wrap;font-size:13px;line-height:1.6;max-height:220px;overflow:auto;margin-top:6px">${esc(m.body_text || '')}</div>
-        ${m.error ? `<div style="color:#e6a29a;font-size:11.5px;margin-top:6px">${esc(m.error)}</div>` : ''}
+        <div style="font-size:12.5px;color:var(--faint);margin-bottom:4px">${m.direction === 'inbound' ? 'Customer' : 'Dealership'} · ${fmtWhen(m.created_at)} · ${esc(m.status)}${m.provider ? ` · ${esc(m.provider)}` : ''}</div>
+        ${m.subject ? `<b style="font-size:14.5px">${esc(m.subject)}</b>` : ''}
+        <div style="white-space:pre-wrap;font-size:14.5px;line-height:1.6;max-height:220px;overflow:auto;margin-top:6px">${esc(m.body_text || '')}</div>
+        ${m.error ? `<div style="color:#e6a29a;font-size:13px;margin-top:6px">${esc(m.error)}</div>` : ''}
       </div>`).join('');
     const insp = (d.inspections || [])[0];
     box.innerHTML = `
@@ -3468,8 +3468,8 @@ async function financingPage() {
       <b>${esc(a.vehicle.brand)} ${esc(a.vehicle.model)} ${esc(a.vehicle.year || '')}</b>
       <span class="status ${a.status === 'declined' ? 'sold' : a.status === 'order_created' || a.status === 'terms_offered' ? 'published' : 'draft'}">${esc(a.statusLabel || a.status)}</span>
     </div>
-    <div class="muted" style="font-size:12.5px;margin-top:5px">${esc(a.ref)} · ${esc(String(a.createdAt || '').slice(0, 10))} · ${esc(a.customer.name || '')} &lt;${esc(a.customer.email || '')}&gt;${a.customer.phone ? ' · ' + esc(a.customer.phone) : ''}</div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-top:12px;font-size:13px">
+    <div class="muted" style="font-size:14px;margin-top:5px">${esc(a.ref)} · ${esc(String(a.createdAt || '').slice(0, 10))} · ${esc(a.customer.name || '')} &lt;${esc(a.customer.email || '')}&gt;${a.customer.phone ? ' · ' + esc(a.customer.phone) : ''}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-top:12px;font-size:14.5px">
       <div>Vehicle price<br><b>${money(a.vehicle.price, a.vehicle.currency)}</b></div>
       <div>Down payment<br><b>${money(a.downPayment, a.vehicle.currency)}</b></div>
       <div>Amount to finance<br><b>${money(a.amountFinanced, a.vehicle.currency)}</b></div>
@@ -3478,18 +3478,18 @@ async function financingPage() {
       ${a.monthlyIncome ? `<div>Monthly income (declared)<br><b>${money(a.monthlyIncome, a.vehicle.currency)}</b></div>` : ''}
       <div>Delivery<br><b>${esc({ collection: 'Collection', delivery_quoted: 'Delivery quoted', international_shipping: 'International shipping' }[a.customer.deliveryMethod] || 'Delivery quoted')}</b></div>
     </div>
-    ${a.customer.address ? `<div class="muted" style="font-size:12.5px;margin-top:8px">Address: ${esc([a.customer.address, a.customer.city, a.customer.state, a.customer.zip, a.customer.country].filter(Boolean).join(', '))}${a.customer.notes ? ' · ' + esc(a.customer.notes) : ''}</div>` : ''}
-    ${a.lenderTerms ? `<div style="margin-top:10px;font-size:13px">Lender terms (${esc(a.lenderTerms.lenderName)}): <b>${esc(a.lenderTerms.aprPercent)}% APR · ${esc(a.lenderTerms.termMonths)} months · ${money(a.lenderTerms.monthlyPayment, a.vehicle.currency)}/mo</b>${a.lenderTerms.note ? ' — ' + esc(a.lenderTerms.note) : ''}</div>` : ''}
-    ${a.orderReference ? `<div style="margin-top:8px;font-size:13px">Down-payment order <b>${esc(a.orderReference)}</b></div>` : ''}
-    ${(a.documents || []).length ? `<div style="margin-top:10px;font-size:13px">Documents: ${(a.documents || []).map((doc, i) => `<button class="btn btn-ghost sm" data-fin-doc="${esc(a.ref)}" data-fin-idx="${i}">View ${esc(doc.name)}</button>`).join(' ')}</div>` : '<div class="muted" style="font-size:12.5px;margin-top:8px">No documents uploaded yet.</div>'}
+    ${a.customer.address ? `<div class="muted" style="font-size:14px;margin-top:8px">Address: ${esc([a.customer.address, a.customer.city, a.customer.state, a.customer.zip, a.customer.country].filter(Boolean).join(', '))}${a.customer.notes ? ' · ' + esc(a.customer.notes) : ''}</div>` : ''}
+    ${a.lenderTerms ? `<div style="margin-top:10px;font-size:14.5px">Lender terms (${esc(a.lenderTerms.lenderName)}): <b>${esc(a.lenderTerms.aprPercent)}% APR · ${esc(a.lenderTerms.termMonths)} months · ${money(a.lenderTerms.monthlyPayment, a.vehicle.currency)}/mo</b>${a.lenderTerms.note ? ' — ' + esc(a.lenderTerms.note) : ''}</div>` : ''}
+    ${a.orderReference ? `<div style="margin-top:8px;font-size:14.5px">Down-payment order <b>${esc(a.orderReference)}</b></div>` : ''}
+    ${(a.documents || []).length ? `<div style="margin-top:10px;font-size:14.5px">Documents: ${(a.documents || []).map((doc, i) => `<button class="btn btn-ghost sm" data-fin-doc="${esc(a.ref)}" data-fin-idx="${i}">View ${esc(doc.name)}</button>`).join(' ')}</div>` : '<div class="muted" style="font-size:14px;margin-top:8px">No documents uploaded yet.</div>'}
     ${canAct(a) ? `<div class="rowbtns" style="margin-top:12px">
       <button class="btn btn-ghost sm" data-fin-review="under_review" data-fin-ref="${esc(a.ref)}">Mark under review</button>
       <button class="btn btn-ghost sm" data-fin-review="documents_requested" data-fin-ref="${esc(a.ref)}">Request documents</button>
       <button class="btn btn-ghost sm" data-fin-review="declined" data-fin-ref="${esc(a.ref)}">Decline</button>
     </div>` : ''}
     ${canOffer(a) ? `<form data-fin-terms="${esc(a.ref)}" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
-      <b style="font-size:13px">Record actual lender terms</b>
-      <p class="muted" style="font-size:12.5px;margin:4px 0 10px">Only complete this from a real lender decision letter. The customer reviews these exact terms before anything is charged.</p>
+      <b style="font-size:14.5px">Record actual lender terms</b>
+      <p class="muted" style="font-size:14px;margin:4px 0 10px">Only complete this from a real lender decision letter. The customer reviews these exact terms before anything is charged.</p>
       <div class="fgrid">
         <div><label>Lender name *</label><input name="lenderName" required></div>
         <div><label>APR (%) *</label><input name="aprPercent" type="number" step="0.01" min="0" max="100" required></div>
@@ -3553,7 +3553,7 @@ async function videoCollectorPage() {
     <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
       ${['Find motorcycle videos and specifications', 'Find more Toyota Camry vehicles', 'Find luxury SUVs under $25,000', 'Find electric vehicles in the USA'].map((c) => `<button type="button" class="btn btn-ghost sm" data-ai-quick="${esc(c)}">${esc(c)}</button>`).join('')}
     </div>
-    ${(st.memory.searches || []).length ? `<div style="margin-top:12px"><b style="font-size:12.5px">Recent commands</b><div class="muted" style="font-size:12.5px;margin-top:4px">${st.memory.searches.slice(0, 6).map((s) => `${esc(s.command)} <span style="color:var(--ink-faint)">(${esc(String(s.at || '').slice(0, 10))}${s.results != null ? ' · ' + s.results + ' results' : ''})</span>`).join('<br>')}</div></div>` : ''}
+    ${(st.memory.searches || []).length ? `<div style="margin-top:12px"><b style="font-size:14px">Recent commands</b><div class="muted" style="font-size:14px;margin-top:4px">${st.memory.searches.slice(0, 6).map((s) => `${esc(s.command)} <span style="color:var(--ink-faint)">(${esc(String(s.at || '').slice(0, 10))}${s.results != null ? ' · ' + s.results + ' results' : ''})</span>`).join('<br>')}</div></div>` : ''}
   </div>
 
   <div class="panel"><h3>${ico('key')} Stock video sources</h3>
@@ -3644,9 +3644,9 @@ async function videoCollectorPage() {
             <span class="vtag">${esc(x.source)} · ${esc(x.status)}${x.qualityScore ? ' · Q' + x.qualityScore : ''}</span>
           </div>
           <div class="mctrl">
-            <div style="font-size:12.5px;color:var(--ink-dim)">${esc(x.width)}×${esc(x.height)} · ${esc(fmtDur(x.duration))} · ${fmtSize(x.fileSize)}${x.author ? ' · by ' + esc(x.author) : ''}</div>
-            ${x.qualityWhy ? `<div style="font-size:11.5px;color:var(--gold2);margin-top:2px">${esc(x.qualityWhy)}</div>` : ''}
-            <div style="font-size:11.5px;color:var(--ink-faint);margin-top:3px">${esc(x.license || '')}${x.sourceUrl ? ` · <a href="${esc(x.sourceUrl)}" target="_blank" rel="noopener" style="color:var(--gold2)">source</a>` : ''}</div>
+            <div style="font-size:14px;color:var(--ink-dim)">${esc(x.width)}×${esc(x.height)} · ${esc(fmtDur(x.duration))} · ${fmtSize(x.fileSize)}${x.author ? ' · by ' + esc(x.author) : ''}</div>
+            ${x.qualityWhy ? `<div style="font-size:13px;color:var(--gold2);margin-top:2px">${esc(x.qualityWhy)}</div>` : ''}
+            <div style="font-size:13px;color:var(--ink-faint);margin-top:3px">${esc(x.license || '')}${x.sourceUrl ? ` · <a href="${esc(x.sourceUrl)}" target="_blank" rel="noopener" style="color:var(--gold2)">source</a>` : ''}</div>
             <div class="rowbtns" style="margin-top:6px;flex-wrap:wrap">
               <button class="btn btn-ghost sm" data-vc-lib-play="${esc(x.id)}" data-file="${esc(x.fileUrl)}">Preview</button>
               ${x.status === 'downloaded' ? `<button class="btn btn-gold sm" data-vc-approve="${esc(x.id)}">Approve</button>` : ''}
@@ -3708,9 +3708,9 @@ async function videoCollectorPage() {
           <span class="vtag">${esc(x.source)} · Q${x.qualityScore}</span>
         </div>
         <div class="mctrl">
-          <div style="font-size:12.5px;color:var(--gold2)">${esc(x.qualityWhy || '')}</div>
-          <div style="font-size:12.5px;color:var(--ink-dim)">${esc(x.width)}×${esc(x.height)} · ${esc(fmtDur(x.duration))} · ${esc(x.fileType || '')}${x.author ? ' · by ' + esc(x.author) : ''}</div>
-          <div style="font-size:11.5px;color:var(--ink-faint);margin-top:2px">${esc(x.license || '')}</div>
+          <div style="font-size:14px;color:var(--gold2)">${esc(x.qualityWhy || '')}</div>
+          <div style="font-size:14px;color:var(--ink-dim)">${esc(x.width)}×${esc(x.height)} · ${esc(fmtDur(x.duration))} · ${esc(x.fileType || '')}${x.author ? ' · by ' + esc(x.author) : ''}</div>
+          <div style="font-size:13px;color:var(--ink-faint);margin-top:2px">${esc(x.license || '')}</div>
           <div class="rowbtns" style="margin-top:6px">
             <button class="btn btn-ghost sm" data-vc-play="${i}">Preview</button>
             <button class="btn btn-gold sm" data-vc-dl="${i}">Download</button>

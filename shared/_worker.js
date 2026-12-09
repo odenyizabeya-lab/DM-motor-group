@@ -108,13 +108,13 @@ function trustShell(title, desc, path, bodyHtml, base, ld) {
 <body>
 <header style="padding:18px 0;border-bottom:1px solid var(--line)"><div class="wrap" style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center">
 <a class="logo" href="/"><span class="logo-mark">DM</span><span class="logo-text">DM MOTOR <em>GROUP</em></span></a>
-<nav style="display:flex;gap:18px;flex-wrap:wrap;font-size:14px">
+<nav style="display:flex;gap:18px;flex-wrap:wrap;font-size:15px">
 <a href="/vehicles">Showroom</a><a href="/company">Company Information</a><a href="/privacy">Privacy Policy</a><a href="/contact">Contact</a>
 </nav></div></header>
 <main class="wrap-page">
 ${bodyHtml}
 </main>
-<footer style="padding:26px 0 40px;border-top:1px solid var(--line);margin-top:30px"><div class="wrap" style="color:var(--ink-faint);font-size:13px;line-height:1.7">
+<footer style="padding:26px 0 40px;border-top:1px solid var(--line);margin-top:30px"><div class="wrap" style="color:var(--ink-faint);font-size:14.5px;line-height:1.7">
 DM Motor Group · 3005 Flameleaf St, Garland, TX 75044-6539, USA · Documentation office: 1325 Money St, Apt 23A, Augusta, KS 67010-1664, USA<br>
 <a href="/company">Company information</a> · <a href="/privacy">Privacy policy</a> · <a href="/terms">Terms</a> · <a href="/vehicles">Showroom</a>
 </div></footer>
@@ -232,7 +232,7 @@ const MAINTENANCE_HTML = `<!doctype html><html lang="en"><head><meta charset="ut
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <title>Scheduled maintenance — DM Motor Group</title>
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0d10;color:#f4f1ea;font:16px/1.6 system-ui,-apple-system,Segoe UI,sans-serif}
-main{max-width:560px;padding:40px 24px;text-align:center}h1{font-size:26px;margin:0 0 14px;color:#d4b26a}p{margin:0 0 10px;color:#b9b4aa}a{color:#d4b26a}</style></head>
+main{max-width:560px;padding:40px 24px;text-align:center}h1{font-size:28px;margin:0 0 14px;color:#d4b26a}p{margin:0 0 10px;color:#b9b4aa}a{color:#d4b26a}</style></head>
 <body><main><h1>Scheduled maintenance</h1>
 <p>We are updating the showroom right now. The website will be back shortly.</p>
 <p>For urgent enquiries, email <a href="mailto:sales@dmmotorgroup.com">sales@dmmotorgroup.com</a>.</p>
