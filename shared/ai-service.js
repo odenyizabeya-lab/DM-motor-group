@@ -42,6 +42,7 @@ async function geminiChat({ apiKey, model = 'gemini-flash-lite-latest', system, 
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(20000),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -78,6 +79,7 @@ async function openaiChat({ apiKey, model = 'gpt-4o-mini', system, messages, tem
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(20000),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {

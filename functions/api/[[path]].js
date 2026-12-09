@@ -310,24 +310,22 @@ route('POST', '/api/chat/message', async ({ env, request, ip, ctx }) => {
     /* idempotent retry — return the original message without a second reply */
     return L.json({ ok: true, messageId: msg.id, conversationId: access.id, duplicate: true, status: access.status, ai: { skipped: true, reason: 'duplicate' } });
   }
-  const aiResult = await webChat.generateWebAiReply(env, { ...access, message_count: (access.message_count || 0) + 1 }).catch((e) => ({ error: String((e && e.message) || e).slice(0, 200) }));
-  if (ctx && aiResult && aiResult.escalated) ctx.waitUntil(Promise.resolve());
-  const fresh = await L.rest.get(env, 'ai_conversations', { id: `eq.${access.id}`, select: 'status,human_takeover,escalated,ai_paused,important,message_count' }).catch(() => []);
-  const conv = fresh && fresh[0];
+  /* Reply instantly; the AI generates in the background (waitUntil) and the
+   * customer picks the reply up on the next poll (<=4s). The customer message
+   * is already stored above, so nothing can be lost while the AI thinks. */
+  const aiWork = webChat.generateWebAiReply(env, { ...access, message_count: (access.message_count || 0) + 1 })
+    .catch((e) => { L.logActivity(env, 'system', 'chat_ai_error', `conversation ${access.id}: ${String((e && e.message) || e).slice(0, 160)}`).catch(() => {}); });
+  if (ctx) ctx.waitUntil(aiWork);
   return L.json({
     ok: true,
     messageId: msg.id,
     conversationId: access.id,
-    status: conv ? conv.status : access.status,
-    humanTakeover: !!(conv ? conv.human_takeover : access.human_takeover),
-    escalated: !!(conv ? conv.escalated : access.escalated),
-    aiPaused: !!(conv ? conv.ai_paused : access.ai_paused),
-    important: !!(conv && conv.important),
-    ai: aiResult && !aiResult.error
-      ? (aiResult.skipped
-          ? { replied: false, skipped: true, reason: aiResult.reason || 'skipped' }
-          : { replied: !!(aiResult.messageId || aiResult.reply), escalated: !!aiResult.escalated, fallback: !!aiResult.fallback, reason: aiResult.reason || null })
-      : { replied: false, error: aiResult && aiResult.error },
+    status: access.status,
+    humanTakeover: !!access.human_takeover,
+    escalated: !!access.escalated,
+    aiPaused: !!access.ai_paused,
+    important: !!access.important,
+    ai: { replied: false, pending: true },
   });
 });
 

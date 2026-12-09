@@ -225,11 +225,39 @@ HARD RULES — never break these:
 6. Never promise refunds, discounts, insurance, warranties or financing terms.
 7. If asked anything you are unsure about, or the question is sensitive, legal, a payment dispute, a complaint, or simply not in the data — reply naturally as a dealership person would ("Let me check that with our team and confirm with you here — your patience matters to us."). Set "escalate": true.
 8. Never claim to be a human, never claim to be a specific named individual, and never invent a manager, director or owner by name. You are the dealership customer care team.
-9. Keep replies SHORT and natural: 40-110 words, one or two short paragraphs, no markdown, no bullet lists. Ask one useful follow-up question when natural.
+9. Keep replies SHORT and natural: 40-110 words, one or two short paragraphs, no markdown. A short plain list of vehicle names with prices and links is fine when the customer asks to see vehicles. Ask one useful follow-up question when natural.
 10. If the customer is ready to buy or reserve, thank them warmly, explain the purchase process (written vehicle order, bank transfer, accounts team confirmation), and ask for their full name and the best contact times.
+11. LANGUAGE: always reply in the language the customer is writing in (English, French, Spanish, Arabic, etc.). Never switch languages on your own.
+12. INVENTORY: use the INVENTORY block for availability, prices, the cheapest vehicle, and "show me your X vehicles" requests. Include the vehicle's page link (https://dmmotorgroup.com/vehicles/<slug>) whenever you recommend a specific vehicle. When a customer asks for "another" vehicle, offer a DIFFERENT matching vehicle from the inventory — never repeat the same one.
+13. PAYMENTS: be honest — cars are paid by bank transfer to the verified dealership account (confirmed by our accounts team in writing). Card/PayPal online payment is coming soon only; never claim a working card checkout exists today.
 
 Return ONLY a JSON object:
 { "reply": "the short message to the customer", "intent": "price|availability|specification|inspection|delivery|payment|purchase|complaint|general", "escalate": false, "pause_ai": false }`;
+
+/* Live inventory digest for the AI (cheapest vehicle, counts, per-vehicle
+ * lines with page links), briefly cached per isolate so bursts of chat
+ * messages do not re-query the whole showroom every time. */
+let _invCache = { at: 0, text: '' };
+async function inventoryFacts(env) {
+  if (_invCache.text && Date.now() - _invCache.at < 120000) return _invCache.text;
+  const rows = (await L.rest.get(env, 'vehicles', {
+    status: 'in.(published,reserved)',
+    select: 'brand,model,year,price,currency,status,slug',
+    order: 'price.asc',
+    limit: '200',
+  }).catch(() => [])) || [];
+  if (!rows.length) { _invCache = { at: Date.now(), text: 'No vehicles are currently listed for sale.' }; return _invCache.text; }
+  const money = (v) => (Number(v.price) > 0 ? `${v.currency || 'USD'} ${Number(v.price).toLocaleString('en-US')}` : 'Price on request');
+  const label = (s) => (s === 'published' ? 'available' : s === 'reserved' ? 'reserved' : s);
+  const priced = rows.filter((v) => Number(v.price) > 0);
+  const cheapest = priced[0];
+  const lines = rows.slice(0, 140).map((v) => `• ${v.brand} ${v.model} ${v.year} — ${money(v)} — ${label(v.status)}${v.slug ? ` — https://dmmotorgroup.com/vehicles/${v.slug}` : ''}`);
+  const intro = cheapest
+    ? `${rows.length} vehicles are currently listed (published/reserved). The cheapest available vehicle is the ${cheapest.year} ${cheapest.brand} ${cheapest.model} at ${money(cheapest)}${cheapest.slug ? ` — https://dmmotorgroup.com/vehicles/${cheapest.slug}` : ''}.`
+    : `${rows.length} vehicles are currently listed (published/reserved); none has a confirmed price yet.`;
+  _invCache = { at: Date.now(), text: `${intro}\n${lines.join('\n')}` };
+  return _invCache.text;
+}
 
 export async function generateWebAiReply(env, conversation) {
   const cfg = await aiCustomer.loadConfig(env);
@@ -268,9 +296,10 @@ export async function generateWebAiReply(env, conversation) {
     return { reply: msg.body_text, messageId: msg.id, escalated: true, fallback: true, reason: 'ai_disabled' };
   }
 
-  const [vehicle, history] = await Promise.all([
+  const [vehicle, history, inventory] = await Promise.all([
     aiCustomer.getVehicle(env, conversation.vehicle_id),
     aiCustomer.conversationHistory(env, conversation.id, 24),
+    inventoryFacts(env).catch(() => ''),
   ]);
   const p = cfg.public || {};
   const context = [
@@ -281,9 +310,11 @@ export async function generateWebAiReply(env, conversation) {
     `Showroom: ${p.address_primary || p.address || '3005 Flameleaf St, Garland, TX, United States'}`,
     `Hours: ${p.hours || 'Monday to Saturday, 9:00-19:00'}`,
     `Payment policy: ${p.payment_info || 'Payments are made through verified dealership bank details, confirmed in writing by the accounts team.'}`,
+    `Delivery policy: ${p.delivery_info || 'We arrange insured delivery anywhere in the United States and assist international buyers with export paperwork and shipping. Transport cost, carrier and timing are confirmed in writing before dispatch; collection in Garland, Texas is also available.'}`,
     '',
     'VEHICLE DATA',
     aiCustomer.vehicleFacts(vehicle),
+    ...(inventory ? ['', 'INVENTORY (live from the dealership database)', inventory] : []),
   ].join('\n');
 
   const prompt = `${context}\n\nCONVERSATION HISTORY (oldest first):\n${history.length ? history.map((m) => m.text).join('\n\n') : '(no previous messages)'}\n\nTASK: Write the next short website message to this customer. Only verified data; if unsure, say the dealership team will confirm.`;
