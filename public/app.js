@@ -1507,6 +1507,33 @@ async function vfGetFrames(vehicleId, url) {
   return items;
 }
 
+/* Put this vehicle's own imagery behind the page banners and panels, so the
+ * writing sits on a real presentation instead of plain text. Frames extracted
+ * from the vehicle's video replace these later when available. */
+function decorateDetailBanners(v) {
+  const mediaImg = ((v && v.media) || []).find((x) => x.type === 'image');
+  const mediaVid = ((v && v.media) || []).find((x) => x.type === 'video');
+  const cover = (v && (v.coverFull || v.cover)) || (mediaImg && (mediaImg.thumbUrl || mediaImg.url)) || (mediaVid && mediaVid.thumbUrl) || '';
+  const dt = document.querySelector('.detail-top');
+  if (dt && cover) {
+    dt.classList.add('has-photo-bg');
+    dt.style.backgroundImage = `linear-gradient(100deg, rgba(9,11,14,.93) 0%, rgba(9,11,14,.78) 52%, rgba(9,11,14,.45) 100%), url("${cover.replace(/"/g, '')}")`;
+  }
+  $$('#app .dbanner').forEach((b, i) => {
+    if (!cover || b.querySelector('.db-frame')) return;
+    const d = document.createElement('div');
+    d.className = 'db-frame'; d.setAttribute('aria-hidden', 'true');
+    d.style.backgroundImage = `url("${cover.replace(/"/g, '')}")`;
+    b.classList.add('db-hasframe');
+    b.prepend(d);
+  });
+  const desc = document.querySelector('.desc-card');
+  if (desc && cover) {
+    desc.classList.add('has-photo-bg');
+    desc.style.backgroundImage = `linear-gradient(100deg, rgba(10,12,15,.94) 0%, rgba(10,12,15,.82) 60%, rgba(10,12,15,.55) 100%), url("${cover.replace(/"/g, '')}")`;
+  }
+}
+
 async function decorateVehicleWithFrames(vehicleId, url, serverFrames) {
   vfRevoke();
   window.__dmFrameBlobs = null;
@@ -1530,13 +1557,27 @@ async function decorateVehicleWithFrames(vehicleId, url, serverFrames) {
       else window.__vfLast = { vehicleId, fromServer: false, fromCache: false, frames: urls.length };
     }
     $$('#app .dbanner').forEach((b, i) => {
-      if (b.querySelector('.db-frame')) return;
+      const existing = b.querySelector('.db-frame');
+      if (existing) existing.remove();
       const d = document.createElement('div');
       d.className = 'db-frame'; d.setAttribute('aria-hidden', 'true');
       d.style.backgroundImage = `url("${urls[i % urls.length]}")`;
       b.classList.add('db-hasframe');
       b.prepend(d);
     });
+    /* hero + description panels get this vehicle's own frame behind the text */
+    try {
+      const hero = document.querySelector('.detail-top');
+      if (hero && urls.length) {
+        hero.classList.add('has-photo-bg');
+        hero.style.backgroundImage = `linear-gradient(100deg, rgba(9,11,14,.93) 0%, rgba(9,11,14,.78) 52%, rgba(9,11,14,.45) 100%), url("${urls[0]}")`;
+      }
+      const descCard = document.querySelector('.desc-card');
+      if (descCard && urls.length) {
+        descCard.classList.add('has-photo-bg');
+        descCard.style.backgroundImage = `linear-gradient(100deg, rgba(10,12,15,.94) 0%, rgba(10,12,15,.82) 60%, rgba(10,12,15,.55) 100%), url("${urls[1 % urls.length]}")`;
+      }
+    } catch {}
     /* information cards: a faint frame behind the prose panels (never behind
      * the specification tables — text legibility comes first) */
     $$('#app .d-sec.dv-condition, #app .d-sec.dv-interior, #app .d-sec.dv-market, #app .d-sec.dv-customer').forEach((p, i) => {
@@ -3934,6 +3975,7 @@ async function viewVehicle(m) {
     const vlist = $('#videoList');
     if (vlist) vlist.onclick = (e) => { const b = e.target.closest('.vchip'); if (b) mountVideo(+b.dataset.vi); };
     bindCards(app);
+    decorateDetailBanners(v);
     renderVehicleDetails(v.slug, v);
     /* CTAs - every binding is guarded: a sold or unavailable listing renders a
        different set of buttons and must never break the ones that do exist. */
