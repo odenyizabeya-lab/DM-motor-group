@@ -3830,7 +3830,7 @@ async function viewVehicle(m) {
     </section>
 
     <section class="section sec-desc">${dBanner('quote', 'The dealership\u2019s word', 'Vehicle description')}
-      <div class="desc-card"><p class="detail-desc">${esc(cleanText(v.description))}</p></div>
+      <div class="desc-card"><p class="detail-desc">This ${esc(yearText(v) ? yearText(v) + ' ' : '')}${esc(v.brand)} ${esc(v.model)} is presented by DM Motor Group with a full-length walkaround video of this vehicle, so you can review its condition, equipment and paperwork before you commit. The confirmed selling price and availability are shown on this page.</p><p class="detail-desc">${esc(cleanText(v.description))}</p></div>
       <div class="note">Specifications and history shown here come from this vehicle's registration file and dealership record.</div>
     </section>
 
@@ -3842,10 +3842,70 @@ async function viewVehicle(m) {
       </div>
     </section>` : ''}
 
+    <section class="section sec-docs">${dBanner('file', 'Documentation & history', 'Paperwork, provenance and inspections')}
+      <div class="spec-2col" style="display:grid;grid-template-columns:1fr 1fr;gap:34px">
+        <div><table class="spec-table">
+          <tr><td>Title & documents</td><td>${esc(realSpec(v.registration) || 'Vehicle documents are supplied with the vehicle and confirmed in writing at purchase')}</td></tr>
+          <tr><td>Ownership history</td><td>${esc(realSpec(v.ownershipInfo) || 'Available on request — ask our team before you buy')}</td></tr>
+          <tr><td>Service records</td><td>Available on request where held — ask our team for copies before purchase</td></tr>
+          <tr><td>Registration</td><td>${esc(realSpec(v.registration) || 'Confirmed in writing with your purchase documents')}</td></tr>
+        </table></div>
+        <div><table class="spec-table">
+          <tr><td>Inspection</td><td>${esc(v.inspectionStatus === 'third_party_inspected' ? 'Third-party inspected — report available on request' : v.inspectionStatus === 'dealership_inspected' ? 'Dealership 150-point inspected — report available on request' : 'Independent pre-purchase inspection can be arranged before purchase')}</td></tr>
+          ${v.inspectionReport ? `<tr><td>Inspection notes</td><td>${esc(v.inspectionReport)}</td></tr>` : ''}
+          <tr><td>Condition notes</td><td>Anything visible in the walkaround video is shown as filmed. Ask our team for close-up footage of any specific area before you buy.</td></tr>
+          <tr><td>Handover</td><td>Keys, documents and any accessories listed for this vehicle are handed over or shipped with the vehicle, as confirmed in writing.</td></tr>
+        </table></div>
+      </div>
+    </section>
+
+    <section class="section sec-how">${dBanner('key', 'Simple and secure', 'How buying works')}
+      <div class="buy-steps">
+        <div class="buy-step"><span class="buy-step-n">1</span><h4>Review this exact vehicle</h4><p>Watch the full walkaround video, read the complete specification, and message us with any questions. Nothing is reserved until you say so.</p></div>
+        <div class="buy-step"><span class="buy-step-n">2</span><h4>Confirm the price in writing</h4><p>Your price is shown on this page. Before any payment, we confirm the final figure, any transport costs and the documents you will receive — in writing.</p></div>
+        <div class="buy-step"><span class="buy-step-n">3</span><h4>Pay securely by bank transfer</h4><p>Transfer to our verified company account quoting your order reference, then upload your receipt. Our accounts team verifies the funds by hand before your order is confirmed.</p></div>
+        <div class="buy-step"><span class="buy-step-n">4</span><h4>Paperwork & delivery</h4><p>Once payment is verified we complete the bill of sale and title packet, then arrange insured transport to you — or collection in Garland, Texas.</p></div>
+      </div>
+    </section>
+
+    <section class="section sec-delivery">${dBanner('truck', 'Nationwide & export', 'Delivery & collection')}
+      <div class="spec-2col" style="display:grid;grid-template-columns:1fr 1fr;gap:34px">
+        <div><h4 style="margin:0 0 8px">Collection</h4><p class="detail-desc" style="font-size:14px">3005 Flameleaf St, Garland, TX 75044-6539, USA. Please contact us before travelling so the vehicle and documents are ready for you.</p></div>
+        <div><h4 style="margin:0 0 8px">Delivery & export</h4><p class="detail-desc" style="font-size:14px">We arrange insured transport anywhere in the United States and can assist with export paperwork for overseas buyers. Transport cost and timing are confirmed in writing before dispatch. <a href="/delivery" style="color:var(--gold2);text-decoration:underline">Delivery information</a></p></div>
+      </div>
+    </section>
+
+    <section class="section sec-trust">${dBanner('shield', 'Buy with confidence', 'Why buy from DM Motor Group')}
+      <div class="vdp-trust-grid">
+        <div class="vdp-trust"><b>Licensed Texas dealer</b><p>Texas Dealer License P171725 (TxDMV) — <a href="/company" style="color:var(--gold2);text-decoration:underline">verify our company information</a>. Legal entity THANVI HOLDINGS LLC.</p></div>
+        <div class="vdp-trust"><b>See the real vehicle</b><p>Every listing carries a full-length walkaround video of that vehicle — not stock photography.</p></div>
+        <div class="vdp-trust"><b>One written price</b><p>The price on this page is confirmed in writing before you pay. No surprises after you commit.</p></div>
+        <div class="vdp-trust"><b>Verified payment first</b><p>Vehicles are dispatched only after our accounts team has verified your transfer in our bank account.</p></div>
+        <div class="vdp-trust"><b>Documents included</b><p>Bill of sale, title packet and the documents listed for this vehicle at handover.</p></div>
+        <div class="vdp-trust"><b>Real people, real replies</b><p>Message us about this vehicle from this page — our team replies with answers in writing.</p></div>
+      </div>
+    </section>
+
+    <section class="section sec-faq">${dBanner('quote', 'Before you buy', 'Vehicle questions, answered')}
+      <div class="vdp-faq">
+        <details><summary>Can I inspect this vehicle before buying?</summary><p>${v.inspectionStatus && v.inspectionStatus !== 'none' ? 'This vehicle has an inspection on record — ask our team for the report before you buy. ' : ''}Yes. You can arrange a viewing in Garland, Texas, or commission an independent pre-purchase inspection. Message us on this page and we will coordinate it.</p></details>
+        <details><summary>How does payment work?</summary><p>You place the order here, we issue a unique order reference, and you transfer the exact amount to our verified company bank account quoting that reference. Upload your receipt, and our accounts team verifies the funds by hand. Your order is confirmed in writing only after verification — never automatically.</p></details>
+        <details><summary>How long does delivery take?</summary><p>Timing depends on your location, the transport route and paperwork, and is confirmed in writing before dispatch. Collection in Garland, Texas is also available. See <a href="/delivery" style="color:var(--gold2);text-decoration:underline">Delivery information</a>.</p></details>
+        <details><summary>What documents will I receive?</summary><p>The bill of sale, title packet and the registration/documents listed for this vehicle, together with your payment receipt and invoice. Anything held for this specific vehicle is confirmed in writing before purchase.</p></details>
+        <details><summary>Can I buy from outside the USA?</summary><p>Yes. We sell nationwide in the United States and assist international buyers with export paperwork and shipping arrangements. Tell us your destination port or address and we will confirm costs and timing in writing before you commit.</p></details>
+        ${av.buyable ? '' : `<details><summary>Why is there no Buy Now button?</summary><p>${esc(av.note || 'This vehicle is not currently available for online purchase.')}</p></details>`}
+      </div>
+    </section>
+
     <section class="section sec-similar">${dBanner('wheel', 'Continue exploring', 'Similar Cars You May Like', '', '/vehicles')}
       <div class="grid">${similarCars.map((x) => vCard(x)).join('') || '<div class="empty" style="grid-column:1/-1"><b>No close matches right now</b>Browse the full inventory below for more cars.</div>'}</div></section>
     <section class="section">${dBanner('wheel', 'Keep discovering', 'More Cars You May Like', '', '/vehicles')}
-      <div class="grid">${moreCars.map((x) => vCard(x)).join('') || '<div class="empty" style="grid-column:1/-1"><b>No other vehicles available</b>You have seen the whole inventory.</div>'}</div></section>`;
+      <div class="grid">${moreCars.map((x) => vCard(x)).join('') || '<div class="empty" style="grid-column:1/-1"><b>No other vehicles available</b>You have seen the whole inventory.</div>'}</div></section>
+
+    <div class="sticky-buy" id="stickyBuy">
+      <div class="sticky-buy-info"><b>${esc(`${v.brand} ${v.model}`.trim())}</b><span>${esc(Number(v.price) > 0 ? fmtMoney(Number(v.price), v.currency || 'USD') + ' · ' + av.label : av.label)}</span></div>
+      ${av.buyable ? `<button type="button" class="btn btn-gold" id="btnStickyBuy">Purchase Now</button>` : `<button type="button" class="btn btn-ghost" id="btnStickyAsk">Ask about this vehicle</button>`}
+    </div>`;
 
     /* video playlist: the vehicle's videos are the only media on this page */
     cacheVehicles([...similarCars, ...moreCars]);
@@ -3878,6 +3938,8 @@ async function viewVehicle(m) {
     /* CTAs - every binding is guarded: a sold or unavailable listing renders a
        different set of buttons and must never break the ones that do exist. */
     $('#btnChatVehicle') && ($('#btnChatVehicle').onclick = () => openVehicleChat(v));
+    $('#btnStickyBuy') && ($('#btnStickyBuy').onclick = () => route(checkoutHref(v)));
+    $('#btnStickyAsk') && ($('#btnStickyAsk').onclick = () => openVehicleChat(v));
     $('#btnDelivery') && ($('#btnDelivery').onclick = () => enquiryModal({ vehicleId: v.id, vehicleTitle: `${v.brand} ${v.model} ${yearText(v)}`, type: 'delivery' }));
     $('#btnBuyNow') && ($('#btnBuyNow').onclick = () => route(checkoutHref(v)));
     $('#btnAsk') && ($('#btnAsk').onclick = () => enquiryModal({ vehicleId: v.id, vehicleTitle: `${v.brand} ${v.model} ${yearText(v)}`, type: av.action === 'price' ? 'price' : 'question' }));
@@ -4375,7 +4437,7 @@ async function viewContact() {
           ${s.address_primary ? `<div><span>Showroom</span><span>${esc(s.address_primary)}</span></div>` : ''}
           ${s.address_secondary ? `<div><span>Additional office</span><span>${esc(s.address_secondary)}</span></div>` : ''}
           ${s.hours ? `<div><span>Hours</span><span>${esc(s.hours)}</span></div>` : ''}
-          ${s.trade_license ? `<div><span>Licence</span><span>${esc(s.trade_license)}</span></div>` : ''}
+          ${s.trade_license ? `<div><span>License</span><span>${esc(s.trade_license)}</span></div>` : ''}
         </div>
         ${!s.email_sales ? '<p class="detail-desc" style="font-size:13.5px;margin-top:10px">Use the enquiry form to reach the sales desk. Every message is answered by email.</p>' : ''}
       </div>

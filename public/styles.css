@@ -1569,3 +1569,32 @@ body.chat-open{overflow:hidden}
   .bt-hero{padding:16px}
   .bt-amount-hero b{font-size:28px}
 }
+
+/* ---------------- vehicle page trust & buying sections ---------------- */
+.buy-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+@media(max-width:900px){.buy-steps{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){.buy-steps{grid-template-columns:1fr}}
+.buy-step{border:1px solid var(--line);border-radius:14px;padding:16px;background:var(--panel)}
+.buy-step-n{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,var(--gold),#b8913f);color:#191308;font-weight:800;font-size:14px;margin-bottom:10px}
+.buy-step h4{margin:0 0 6px;font-size:14.5px;color:var(--ink)}
+.buy-step p{margin:0;font-size:13px;line-height:1.6;color:var(--ink-dim)}
+.vdp-trust-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media(max-width:900px){.vdp-trust-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){.vdp-trust-grid{grid-template-columns:1fr}}
+.vdp-trust{border:1px solid var(--line);border-radius:14px;padding:15px 16px;background:linear-gradient(165deg,var(--panel2),var(--panel))}
+.vdp-trust b{display:block;font-size:13.5px;color:var(--gold2);margin-bottom:5px}
+.vdp-trust p{margin:0;font-size:13px;line-height:1.6;color:var(--ink-dim)}
+.vdp-faq details{border:1px solid var(--line);border-radius:12px;padding:13px 16px;margin-bottom:9px;background:var(--panel)}
+.vdp-faq summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--ink);list-style:none}
+.vdp-faq summary::-webkit-details-marker{display:none}
+.vdp-faq details p{margin:9px 0 2px;font-size:13.5px;line-height:1.65;color:var(--ink-dim)}
+/* sticky mobile purchase bar (vehicle pages only - lives inside the page) */
+.sticky-buy{display:none}
+@media(max-width:860px){
+  .sticky-buy{display:flex;align-items:center;gap:12px;position:fixed;left:0;right:0;bottom:calc(57px + var(--safe-b,0px));z-index:90;
+    background:rgba(10,12,15,.96);backdrop-filter:blur(16px);border-top:1px solid rgba(201,164,92,.35);padding:10px 14px}
+  .sticky-buy-info{flex:1;min-width:0}
+  .sticky-buy-info b{display:block;font-size:13px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sticky-buy-info span{display:block;font-size:11.5px;color:var(--gold2);font-weight:700;letter-spacing:.3px}
+  .sticky-buy .btn{flex:none;min-height:44px;padding:12px 20px;font-size:12px;letter-spacing:.8px;text-transform:uppercase;touch-action:manipulation}
+}
