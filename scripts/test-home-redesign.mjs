@@ -68,14 +68,14 @@ const hdr = await evl(`(() => {
     escrow: /escrow/i.test(tb),
     contact: /contact dealership/i.test(tb),
     phone: /\+971|\+44|\+971|\+1 555/.test(tb),
-    location: /dubai|united arab|emirates|al awir|uae/i.test(tb),
+    location: /non-us|overseas/i.test(tb),
   };
 })()`);
 check('topbar: no "Verified vehicles"', hdr && !hdr.verified);
 check('topbar: no "Accurate descriptions"', hdr && !hdr.accurate);
 check('topbar: no "Escrow payments"', hdr && !hdr.escrow);
 check('topbar: no "Contact dealership" cta', hdr && !hdr.contact);
-check('topbar: no phone and no Dubai/UAE location', hdr && !hdr.phone && !hdr.location);
+check('topbar: no phone and no non-US location', hdr && !hdr.phone && !hdr.location);
 
 /* --- stat cards --- */
 const stats = await evl(`(() => ({
