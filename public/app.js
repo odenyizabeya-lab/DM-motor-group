@@ -1516,7 +1516,7 @@ async function vfGetFrames(vehicleId, url) {
 function decorateDetailBanners(v) {
   const mediaImg = ((v && v.media) || []).find((x) => x.type === 'image');
   const mediaVid = ((v && v.media) || []).find((x) => x.type === 'video');
-  const cover = (v && (v.coverFull || v.cover)) || (mediaImg && (mediaImg.thumbUrl || mediaImg.url)) || (mediaVid && mediaVid.thumbUrl) || '';
+  const cover = (v && (v.banner || v.coverFull || v.cover)) || (mediaImg && (mediaImg.thumbUrl || mediaImg.url)) || (mediaVid && mediaVid.thumbUrl) || '';
   const dt = document.querySelector('.detail-top');
   if (dt && cover) {
     dt.classList.add('has-photo-bg');
@@ -1537,7 +1537,9 @@ function decorateDetailBanners(v) {
   }
 }
 
-async function decorateVehicleWithFrames(vehicleId, url, serverFrames) {
+async function decorateVehicleWithFrames(vehicleId, url, serverFrames, customBanner = '') {
+  /* an administrator-chosen banner picture always wins over video frames */
+  if (customBanner) return;
   vfRevoke();
   window.__dmFrameBlobs = null;
   try {
@@ -3974,7 +3976,7 @@ async function viewVehicle(m) {
     /* decorative frames from THIS vehicle's own video — runs in the background
      * after render; on any failure the CSS banners simply stay as they are */
     window.__dmDecoratePromise = (videos.length && videos[0] && videos[0].url)
-      ? decorateVehicleWithFrames(v.id, videos[0].url, v.frames) : Promise.resolve();
+      ? decorateVehicleWithFrames(v.id, videos[0].url, v.frames, v.banner || '') : Promise.resolve();
     const vlist = $('#videoList');
     if (vlist) vlist.onclick = (e) => { const b = e.target.closest('.vchip'); if (b) mountVideo(+b.dataset.vi); };
     bindCards(app);

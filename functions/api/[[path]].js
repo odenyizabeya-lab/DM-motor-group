@@ -786,6 +786,11 @@ route('GET', '/api/vehicles/:slug', async ({ env, request, g, ctx }) => {
     const fr = await L.rest.get(env, 'vehicle_frames', { vehicle_id: `eq.${v.id}`, select: 'url', order: 'position.asc' });
     out.frames = (fr || []).map((f) => f.url);
   } catch { out.frames = []; }
+  /* administrator-uploaded page banner picture, if set */
+  try {
+    const brow = (await L.rest.get(env, 'settings', { key: `eq.vehicle_banner:${String(v.slug).toLowerCase()}`, select: 'value' }).catch(() => []))[0];
+    out.banner = brow ? (JSON.parse(brow.value || '{}').url || '') : '';
+  } catch { out.banner = ''; }
   out.similar = sim.map((s) => L.vehicleOut(s, simMedia.get(s.id) || []));
   if (u) {
     const fav = await L.rest.get(env, 'favourites', { user_id: `eq.${u.id}`, vehicle_id: `eq.${v.id}`, select: 'vehicle_id' });
@@ -1769,7 +1774,39 @@ route('GET', '/api/admin/vehicles/:id', async ({ env, request, g }) => {
     category: m.category || 'exterior', position: m.position || 0,
     isVideoCover: !!m.is_video_cover, createdAt: m.created_at,
   }));
+  try {
+    const brow = (await L.rest.get(env, 'settings', { key: `eq.vehicle_banner:${String(rows[0].slug).toLowerCase()}`, select: 'value' }).catch(() => []))[0];
+    out.banner = brow ? (JSON.parse(brow.value || '{}').url || '') : '';
+  } catch { out.banner = ''; }
   return L.json(out);
+});
+
+/* admin: upload/remove this vehicle's page banner picture */
+route('POST', '/api/admin/vehicles/:id/banner', async ({ env, request, g, url, ctx }) => {
+  const u = await L.writeStaff(env, request);
+  const rows = await L.rest.get(env, 'vehicles', { id: `eq.${+g.id || 0}`, select: 'id,slug,brand,model' });
+  const v = rows && rows[0];
+  if (!v) throw L.err(404, 'Vehicle not found.');
+  const fileName = String(url.searchParams.get('fileName') || 'banner.jpg').slice(0, 120);
+  const ext = ((fileName.toLowerCase().match(/\.([a-z0-9]+)$/) || [])[1] || 'jpg').replace('jpeg', 'jpg');
+  if (!['jpg', 'png', 'webp'].includes(ext)) throw L.err(400, 'Upload a JPG, PNG or WebP picture for the banner.');
+  const declared = +(request.headers.get('content-length') || 0);
+  if (declared > 8 * 1024 * 1024) throw L.err(413, 'The banner picture must be 8 MB or smaller.');
+  await L.storageEnsureBucket(env, 'vehicle-media', true, 15);
+  const objectPath = `banners/${String(v.slug).toLowerCase()}-${Date.now().toString(36)}.${ext}`;
+  const contentType = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }[ext];
+  const outUrl = await L.storageUpload(env, 'vehicle-media', objectPath, request.body, contentType, true);
+  await L.rest.rpc(env, 'set_settings', { p: { [`vehicle_banner:${String(v.slug).toLowerCase()}`]: JSON.stringify({ url: outUrl, updatedAt: new Date().toISOString() }).slice(0, 2000) } });
+  if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'vehicle_banner_set', `${v.brand} ${v.model} (${v.slug})`));
+  return L.json({ ok: true, url: outUrl });
+});
+route('DELETE', '/api/admin/vehicles/:id/banner', async ({ env, request, g }) => {
+  await L.writeStaff(env, request);
+  const rows = await L.rest.get(env, 'vehicles', { id: `eq.${+g.id || 0}`, select: 'id,slug' });
+  const v = rows && rows[0];
+  if (!v) throw L.err(404, 'Vehicle not found.');
+  await L.rest.del(env, 'settings', { key: `eq.vehicle_banner:${String(v.slug).toLowerCase()}` });
+  return L.json({ ok: true });
 });
 
 route('PUT', '/api/admin/vehicles/:id', async ({ env, request, g, ctx }) => {

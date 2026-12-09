@@ -1457,6 +1457,17 @@ function mediaManager(v) {
       <div class="mctrl"><div class="rowbtns"><button data-a="del" class="del">Delete</button></div></div>
     </div>`;
   return `
+    <div class="banner-panel" style="border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:14px;background:var(--panel2)">
+      <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center">
+        <div><b>Page banner picture</b><div class="muted" style="font-size:12.5px;margin-top:3px">This picture appears behind the vehicle page banners and panels. Without one, the vehicle's own video frames are used.</div></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn btn-gold sm" id="bannerPickBtn">${v.banner ? 'Replace banner picture' : 'Upload banner picture'}</button>
+          ${v.banner ? '<button type="button" class="btn btn-danger sm" id="bannerRemoveBtn">Remove</button>' : ''}
+        </div>
+      </div>
+      <input type="file" id="bannerPick" accept="image/jpeg,image/png,image/webp" hidden>
+      ${v.banner ? `<img src="${esc(v.banner)}" alt="Current page banner" style="width:100%;height:150px;object-fit:cover;border-radius:10px;margin-top:12px;border:1px solid var(--line)">` : ''}
+    </div>
     <div class="toolbar"><button class="btn btn-gold" id="pickVidBtn">🎬 Upload vehicle video (MP4/WebM/MOV — full length, original quality)</button>
       <input type="file" id="pickVidReplace" accept="video/*" hidden>
       <span class="muted">${vids.length} video(s) · the first video is the one that plays on the vehicle page</span></div>
@@ -1548,6 +1559,25 @@ function bindMediaManager(v) {
   const startImgs = async (files) => { for (const f of files) await uploadOne(f, 'image'); };
   const startVid = async (file) => { await uploadOne(file, 'video'); };
   $('#pickImgsBtn') && ($('#pickImgsBtn').onclick = () => $('#pickImgs').click());
+  $('#bannerPickBtn') && ($('#bannerPickBtn').onclick = () => $('#bannerPick').click());
+  $('#bannerPick') && ($('#bannerPick').onchange = async (e) => {
+    const f = e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    if (!/^image\/(jpeg|png|webp)$/.test(f.type) && !/\.(jpe?g|png|webp)$/i.test(f.name)) { toast('Please choose a JPG, PNG or WebP picture.', true); return; }
+    if (f.size > 8 * 1024 * 1024) { toast('The banner picture must be 8 MB or smaller.', true); return; }
+    try {
+      const res = await fetch(`/api/admin/vehicles/${v.id}/banner?fileName=${encodeURIComponent(f.name)}`, { method: 'POST', headers: { 'content-type': f.type || 'image/jpeg', 'X-Requested-With': 'DMAdmin', ...(localStorage.getItem('dm_admin_token') ? { Authorization: 'Bearer ' + localStorage.getItem('dm_admin_token') } : {}) }, body: f });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error || 'Banner upload failed.');
+      toast('Banner picture saved — it now appears on the vehicle page.');
+      editorPage(String(v.id));
+    } catch (err) { toast(err.message, true); }
+  });
+  $('#bannerRemoveBtn') && ($('#bannerRemoveBtn').onclick = async () => {
+    if (!confirm('Remove the custom banner picture? The vehicle page will use its own video frames again.')) return;
+    try { await api(`/api/admin/vehicles/${v.id}/banner`, { method: 'DELETE' }); toast('Banner picture removed.'); editorPage(String(v.id)); }
+    catch (err) { toast(err.message, true); }
+  });
   $('#pickVidBtn') && ($('#pickVidBtn').onclick = () => $('#pickVid').click());
   $('#pickImgs') && ($('#pickImgs').onchange = (e) => { startImgs([...e.target.files]); e.target.value = ''; });
   $('#pickVid') && ($('#pickVid').onchange = (e) => { const f = e.target.files[0]; if (f) startVid(f); e.target.value = ''; });
