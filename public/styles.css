@@ -1570,6 +1570,38 @@ body.chat-open{overflow:hidden}
   .bt-amount-hero b{font-size:28px}
 }
 
+/* ---------------- bank transfer page: premium corporate closing ---------------- */
+.bt-closing{margin-top:26px;border:1px solid rgba(201,164,92,.35);border-radius:18px;overflow:hidden;
+  background:linear-gradient(170deg,#15181f,#0c0e12 60%);box-shadow:0 24px 50px -26px rgba(0,0,0,.85)}
+.bt-close-thanks{text-align:center;padding:34px 26px 8px}
+.bt-close-thanks .bt-eyebrow{font-size:10px;letter-spacing:2.6px;color:var(--gold2);text-transform:uppercase}
+.bt-close-thanks h2{font-family:var(--serif);font-size:clamp(24px,3.4vw,34px);margin:8px 0 10px;color:var(--ink)}
+.bt-close-thanks p{margin:0 auto;max-width:64ch;font-size:14px;line-height:1.7;color:var(--ink-dim)}
+.bt-close-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:22px}
+@media(max-width:860px){.bt-close-grid{grid-template-columns:1fr}}
+.bt-close-card{border:1px solid var(--line);border-radius:14px;padding:20px;background:var(--panel)}
+.bt-close-card h3{margin:0 0 10px;font-size:16px;color:var(--gold2);letter-spacing:.4px}
+.bt-close-card p{margin:0;font-size:13.5px;line-height:1.65;color:var(--ink-dim)}
+.bt-team-roles{display:grid;gap:9px;margin-top:14px}
+.bt-team-roles span{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;padding:9px 13px;background:var(--panel2)}
+.bt-team-roles b{font-size:13px;color:var(--ink)}
+.bt-team-roles small{font-size:12px;color:var(--ink-faint);margin-top:2px}
+.bt-close-note{font-size:12.5px !important;margin-top:10px !important}
+.bt-close-links{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}
+.bt-close-links a{border:1px solid rgba(201,164,92,.4);color:var(--gold2);border-radius:99px;padding:8px 15px;font-size:12.5px;font-weight:600;text-decoration:none;transition:.2s}
+.bt-close-links a:hover{background:rgba(201,164,92,.12);transform:translateY(-1px)}
+.bt-contacts{border-top:1px solid var(--line);margin-top:6px}
+.bt-contacts>div{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}
+.bt-contacts>div:last-child{border-bottom:0}
+.bt-contacts span{color:var(--ink-faint)}
+.bt-contacts a{color:var(--gold2);text-decoration:none;font-weight:600;word-break:break-all}
+.bt-contacts a:hover{text-decoration:underline}
+.bt-close-flags{display:flex;flex-wrap:wrap;justify-content:center;gap:9px;padding:6px 22px 4px}
+.bt-close-flags img{width:44px;height:30px;object-fit:cover;border-radius:5px;border:1px solid rgba(255,255,255,.14);box-shadow:0 3px 10px rgba(0,0,0,.5);transition:.2s}
+.bt-close-flags img:hover{transform:translateY(-2px)}
+.bt-copyright{text-align:center;padding:16px 20px 22px;font-size:12.5px;letter-spacing:.8px;color:var(--ink-faint);border-top:1px solid var(--line);margin-top:18px}
+@media(max-width:560px){.bt-close-thanks{padding:26px 18px 4px}.bt-close-grid{padding:16px}.bt-close-card{padding:17px}}
+
 /* ---------------- vehicle page trust & buying sections ---------------- */
 .buy-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
 @media(max-width:900px){.buy-steps{grid-template-columns:1fr 1fr}}

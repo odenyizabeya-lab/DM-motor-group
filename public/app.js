@@ -3007,6 +3007,55 @@ async function viewBankTransfer(m, sp) {
         </div>
       </aside>
     </div>
+
+    <!-- premium corporate closing -->
+    <section class="bt-closing">
+      <div class="bt-close-thanks">
+        <span class="bt-eyebrow">THANK YOU</span>
+        <h2>Thank you for choosing DM Motor Group</h2>
+        <p>We sincerely appreciate your trust in DM Motor Group. Thank you for giving us the opportunity to serve you. Our team is committed to making your vehicle purchasing experience professional, transparent and convenient.</p>
+      </div>
+
+      <div class="bt-close-grid">
+        <div class="bt-close-card">
+          <h3>A team committed to serving you</h3>
+          <p>Our sales, customer service and accounts teams work together to assist you throughout the purchasing and payment verification process — from your first enquiry, through secure payment and document handling, to delivery.</p>
+          <div class="bt-team-roles">
+            <span><b>Sales</b><small>Vehicles, pricing &amp; quotations</small></span>
+            <span><b>Customer Service</b><small>Orders, delivery &amp; support</small></span>
+            <span><b>Accounts &amp; Documentation</b><small>Payments, receipts, titles &amp; paperwork</small></span>
+          </div>
+          <button type="button" class="btn btn-gold wide" id="btSupportChat" style="margin-top:14px">Need assistance? Chat with our team</button>
+          <p class="bt-close-note">Our customer support team is here to help with your order, bank transfer, receipt upload and payment verification.</p>
+        </div>
+
+        <div class="bt-close-card">
+          <h3>Your privacy matters to us</h3>
+          <p>Your information, order details and uploaded payment receipts are handled securely and accessed only by authorized personnel for legitimate business purposes.</p>
+          <div class="bt-close-links">
+            <a href="/privacy">Privacy Policy</a>
+            <a href="/terms">Terms &amp; Conditions</a>
+            <a href="/refund">Payment Policy</a>
+            <a href="/privacy">Data Protection Information</a>
+          </div>
+          <h3 style="margin-top:18px">Official business contact</h3>
+          <div class="bt-contacts">
+            <div><span>General inquiries</span><a href="mailto:sales@dmmotorgroup.com">sales@dmmotorgroup.com</a></div>
+            <div><span>Sales department</span><a href="mailto:sales@dmmotorgroup.com">sales@dmmotorgroup.com</a></div>
+            <div><span>Customer support</span><a href="mailto:sales@dmmotorgroup.com">sales@dmmotorgroup.com</a></div>
+            <div><span>Payment &amp; accounts</span><a href="mailto:sales@dmmotorgroup.com">sales@dmmotorgroup.com</a></div>
+            <div><span>Privacy &amp; data protection</span><a href="mailto:privacy@dmmotorgroup.com">privacy@dmmotorgroup.com</a></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bt-close-flags" aria-label="Countries we welcome inquiries from">
+        <img src="https://flagcdn.com/w160/us.png" alt="United States flag" loading="lazy" width="44" height="30"><img src="https://flagcdn.com/w160/gb.png" alt="United Kingdom flag" loading="lazy" width="44" height="30"><img src="https://flagcdn.com/w160/ca.png" alt="Canada flag" loading="lazy" width="44" height="30"><img src="https://flagcdn.com/w160/de.png" alt="Germany flag" loading="lazy" width="44" height="30"><img src="https://flagcdn.com/w160/fr.png" alt="France flag" loading="lazy" width="44" height="30"><img src="https://flagcdn.com/w160/au.png" alt="Australia flag" loading="lazy" width="44" height="30"><img src="https://flagcdn.com/w160/ae.png" alt="United Arab Emirates flag" loading="lazy" width="44" height="30"><img src="https://flagcdn.com/w160/qa.png" alt="Qatar flag" loading="lazy" width="44" height="30"><img src="https://flagcdn.com/w160/sa.png" alt="Saudi Arabia flag" loading="lazy" width="44" height="30"><img src="https://flagcdn.com/w160/jp.png" alt="Japan flag" loading="lazy" width="44" height="30"><img src="https://flagcdn.com/w160/sg.png" alt="Singapore flag" loading="lazy" width="44" height="30"><img src="https://flagcdn.com/w160/ie.png" alt="Ireland flag" loading="lazy" width="44" height="30">
+      </div>
+
+      <div class="bt-copyright">© <span id="btYear"></span> DM Motor Group. All Rights Reserved.</div>
+    </section>
+
   </div>
 
   
@@ -3218,6 +3267,12 @@ async function viewBankTransfer(m, sp) {
     });
   };
   renderStatus(status);
+
+  /* closing section: current year + real support chat (existing system) */
+  const btYear = $('#btYear');
+  if (btYear) btYear.textContent = String(new Date().getFullYear());
+  const btSupport = $('#btSupportChat');
+  if (btSupport) btSupport.onclick = () => openVehicleChat(v);
 
   /* copy buttons for bank details + order reference */
   $$('.bt-copy').forEach((btn) => {
