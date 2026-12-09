@@ -4527,7 +4527,41 @@ async function aiApiSettingsPage() {
   </div><div class="form-actions"><button class="btn btn-gold" type="submit">${ico('check')} Save AI API Settings</button>
     <button class="btn btn-ghost" type="button" onclick="testIntegration('gemini')">${ico('plug')} Test Gemini</button>
     <button class="btn btn-ghost" type="button" onclick="testIntegration('openai')">${ico('plug')} Test OpenAI</button></div></form>
-    <div id="intVerdict"></div></div>`;
+    <div id="intVerdict"></div></div>
+  <div class="panel"><h3>${ico('user')} Google Sign-In</h3>
+    <p class="muted">Lets customers register and sign in with their Google account alongside email/password. The Client ID is public (shown in the browser sign-in button); no client secret is used or stored — our server verifies every Google ID token with Google before issuing a session.</p>
+    <ol class="muted" style="margin:10px 0 10px 18px;line-height:1.7">
+      <li>Go to <b>console.cloud.google.com</b> → APIs &amp; Services → Credentials → Create credentials → <b>OAuth client ID</b> (Application type: <b>Web application</b>).</li>
+      <li>Under <b>Authorized JavaScript origins</b> add: <b>https://dmmotorgroup.com</b> (and <b>http://localhost:3100</b> only for local testing).</li>
+      <li>No redirect URI is needed for this button flow. (If you later enable the Supabase Google provider, its redirect URI is https://&lt;project-ref&gt;.supabase.co/auth/v1/callback.)</li>
+      <li>Copy the <b>Client ID</b> (ends in .apps.googleusercontent.com) and paste it below.</li>
+    </ol>
+    <div class="fgrid"><div class="full"><label>Google OAuth Client ID <span id="gcidState" style="color:var(--faint)"></span></label>
+      <input id="gClientId" type="text" autocomplete="off" placeholder="123456789012-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.apps.googleusercontent.com">
+      <p class="masked-hint">Leave blank and save to disable Google sign-in (the button disappears from login/registration).</p></div></div>
+    <div class="form-actions"><button class="btn btn-gold" type="button" id="gSaveBtn">${ico('check')} Save Google Client ID</button>
+      <button class="btn btn-ghost" type="button" id="gClearBtn">Disable Google sign-in</button></div>
+    <div id="gVerdict" style="margin-top:10px"></div></div>`;
+  (async () => {
+    try {
+      const cfg = await api('/api/auth/google/config');
+      const inp = $('#gClientId'), st = $('#gcidState');
+      if (inp && cfg.clientId) inp.value = cfg.clientId;
+      if (st) st.textContent = cfg.enabled ? '· active' : '· not configured';
+      if (st && cfg.enabled) st.style.color = 'var(--gold2)';
+    } catch {}
+  })();
+  const saveGoogle = async (clientId) => {
+    try {
+      await api('/api/admin/google/config', { method: 'PUT', body: { clientId } });
+      const v = $('#gVerdict');
+      if (v) v.innerHTML = `<div class="verdict ok">${clientId ? 'Google Client ID saved — the Continue with Google button is now live on the sign-in and registration pages.' : 'Google sign-in disabled.'}</div>`;
+      toast(clientId ? 'Google sign-in enabled.' : 'Google sign-in disabled.');
+      aiApiSettingsPage();
+    } catch (err) { toast(err.message, true); }
+  };
+  $('#gSaveBtn') && ($('#gSaveBtn').onclick = () => saveGoogle($('#gClientId').value.trim()));
+  $('#gClearBtn') && ($('#gClearBtn').onclick = () => { if (confirm('Disable Google sign-in? The button will disappear; email/password login is unaffected.')) saveGoogle(''); });
   $('#aiApiForm').onsubmit = async (e) => {
     e.preventDefault(); const d = Object.fromEntries(new FormData(e.target));
     for (const k of Object.keys(d)) if (!d[k].trim()) delete d[k];

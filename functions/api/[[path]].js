@@ -1227,6 +1227,119 @@ route('POST', '/api/auth/refresh', async ({ env, request }) => {
 
 route('POST', '/api/auth/logout', () => L.json({ ok: true }));
 
+/* ---------- Google Sign-In (Google Identity Services ID-token flow) ----------
+ * The browser receives a Google ID token; this server verifies it with
+ * Google (audience, issuer, expiry, verified email), then finds or creates
+ * the Supabase account and mints a normal session. No client secret is
+ * ever needed or exposed: the Client ID is public, verification happens
+ * server-side against Google's tokeninfo endpoint. */
+async function googleClientIdProd(env) {
+  try {
+    const rows = await L.rest.get(env, 'settings', { key: 'eq.google_client_id', select: 'value' }).catch(() => []);
+    const raw = rows && rows[0] ? String(rows[0].value || '').trim() : '';
+    if (raw) {
+      try { const p = JSON.parse(raw); if (typeof p === 'string' && p.trim()) return p.trim(); } catch {}
+      return raw.replace(/^"|"$/g, '');
+    }
+  } catch {}
+  return String(env.GOOGLE_CLIENT_ID || '').trim();
+}
+async function verifyGoogleCredentialProd(env, credential, clientId) {
+  const base = String(env.GOOGLE_TOKENINFO_URL || 'https://oauth2.googleapis.com/tokeninfo').replace(/\/+$/, '');
+  const r = await fetch(`${base}?id_token=${encodeURIComponent(credential)}`).catch(() => null);
+  if (!r || !r.ok) throw L.err(401, 'Google sign-in could not be verified. Please try again.');
+  const info = await r.json().catch(() => ({}));
+  if (!info || info.aud !== clientId) throw L.err(401, 'This Google credential was not issued for this website.');
+  if (!['accounts.google.com', 'https://accounts.google.com'].includes(info.iss || '')) throw L.err(401, 'This Google credential is not valid.');
+  if (!(Number(info.exp || 0) > Date.now() / 1000)) throw L.err(401, 'Google sign-in has expired. Please try again.');
+  if (String(info.email_verified) !== 'true' && info.email_verified !== true) throw L.err(401, 'Google did not verify this email address.');
+  const email = String(info.email || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !info.sub) throw L.err(401, 'Google sign-in did not return a valid email address.');
+  return { sub: String(info.sub), email, name: String(info.name || '').trim().slice(0, 120), picture: String(info.picture || '').trim().slice(0, 500) };
+}
+async function supabaseSessionForEmail(env, email) {
+  const gen = await L.sb(env, '/auth/v1/admin/generate_link', { method: 'POST', body: { type: 'magiclink', email } }).catch(() => null);
+  const tokenHash = gen && (gen.hashed_token || (gen.properties && gen.properties.hashed_token));
+  if (!tokenHash) throw Object.assign(L.err(502, 'Sign-in could not be completed. Please try again.'), { expose: true });
+  const r = await fetch(`${env.SUPABASE_URL}/auth/v1/verify`, {
+    method: 'POST',
+    headers: { apikey: env.SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token_hash: tokenHash, type: 'magiclink' }),
+  }).catch(() => null);
+  const d = r ? await r.json().catch(() => ({})) : {};
+  if (!r || !r.ok || !d.access_token) throw Object.assign(L.err(502, 'Sign-in could not be completed. Please try again.'), { expose: true });
+  return d;
+}
+route('GET', '/api/auth/google/config', async ({ env }) => {
+  const clientId = await googleClientIdProd(env);
+  return L.json({ enabled: !!clientId, clientId: clientId || '' });
+});
+route('POST', '/api/auth/google', async ({ env, request, ip, ctx }) => {
+  if (!L.rateLimit(`google:${ip}`, 10, 15 * 60e3)) throw L.err(429, 'Too many sign-in attempts. Please wait 15 minutes.');
+  const clientId = await googleClientIdProd(env);
+  if (!clientId) throw Object.assign(L.err(503, 'Google sign-in is not configured on this website yet. Please use email and password.'), { expose: true });
+  const b = await readJson(request);
+  const credential = String(b.credential || '').trim();
+  if (!credential) throw L.err(400, 'Missing Google credential.');
+  const g = await verifyGoogleCredentialProd(env, credential, clientId);
+  const existing = (await L.rest.get(env, 'profiles', { email: `eq.${g.email}`, select: 'id,name,email,phone,role' }).catch(() => [])) || [];
+  let userId = existing[0] && existing[0].id;
+  let isNew = false;
+  if (!userId) {
+    let created = null;
+    try {
+      created = await L.sb(env, '/auth/v1/admin/users', {
+        method: 'POST',
+        body: {
+          email: g.email,
+          password: `${crypto.randomUUID()}-${crypto.randomUUID()}`,
+          email_confirm: true,
+          user_metadata: { name: g.name || g.email.split('@')[0], avatar_url: g.picture || '', google_sub: g.sub },
+        },
+      });
+    } catch (e) {
+      if (!/already|exists/i.test(String(e && e.message))) throw e;
+    }
+    if (created && created.id) {
+      userId = created.id;
+      isNew = true;
+      await L.rest.insert(env, 'profiles', { id: userId, name: g.name || g.email.split('@')[0], email: g.email, phone: '', role: 'customer' }).catch(() => {});
+    } else {
+      const again = (await L.rest.get(env, 'profiles', { email: `eq.${g.email}`, select: 'id' }).catch(() => [])) || [];
+      userId = again[0] && again[0].id;
+      if (!userId) throw L.err(409, 'An account with this email already exists. Please sign in with your password.');
+    }
+  } else {
+    /* keep Google name/avatar fresh on the auth record (best effort) */
+    L.sb(env, `/auth/v1/admin/users/${userId}`, { method: 'PUT', body: { user_metadata: { name: g.name || undefined, avatar_url: g.picture || undefined, google_sub: g.sub } } }).catch(() => {});
+  }
+  const session = await supabaseSessionForEmail(env, g.email);
+  const profile = (await L.rest.get(env, 'profiles', { id: `eq.${userId}`, select: '*' }).catch(() => []))[0] || {};
+  if (ctx) ctx.waitUntil(L.logActivity(env, g.email, isNew ? 'customer_registered_google' : 'login_google', isNew ? `Google account created: ${g.email}` : `Google sign-in (${profile.role || 'customer'})`));
+  if (isNew && ctx) ctx.waitUntil(L.sendNotification(env, userId, 'Welcome to DM Motor Group', 'Your account was created with Google. Save favourites, compare vehicles and track orders from your account.', '/'));
+  return L.json({
+    token: session.access_token,
+    refreshToken: session.refresh_token || '',
+    isNew,
+    user: {
+      id: userId, email: g.email,
+      name: profile.name || g.name || g.email,
+      phone: profile.phone || '',
+      role: profile.role || 'customer',
+      avatarUrl: g.picture || '',
+    },
+  });
+});
+route('PUT', '/api/admin/google/config', async ({ env, request, ctx }) => {
+  const u = await L.requireAuth(env, request, ['admin']);
+  const b = await readJson(request);
+  const clientId = String(b.clientId || '').trim().slice(0, 300);
+  if (clientId && !/^[a-z0-9-]+\.apps\.googleusercontent\.com$/i.test(clientId)) throw L.err(400, 'That does not look like a Google OAuth Client ID — it should end with .apps.googleusercontent.com.');
+  await L.rest.rpc(env, 'set_settings', { p: { google_client_id: JSON.stringify(clientId) } });
+  if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'google_config_updated', clientId ? 'Google Client ID saved' : 'Google Client ID cleared'));
+  return L.json({ ok: true, enabled: !!clientId, clientId });
+});
+
 route('GET', '/api/auth/me', async ({ env, request }) => {
   const u = await L.authUser(env, request);
   if (!u) return L.json({ user: null, favourites: [], unread: 0 });

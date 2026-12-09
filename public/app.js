@@ -4471,6 +4471,7 @@ async function viewAccount(_m, sp) {
   }
   if (tab === 'profile') body = `
     <div class="panel"><h3 style="margin-bottom:16px">Personal information</h3>
+    ${state.user.avatarUrl ? `<div style="display:flex;align-items:center;gap:14px;margin-bottom:18px"><img src="${esc(state.user.avatarUrl)}" alt="" referrerpolicy="no-referrer" style="width:56px;height:56px;border-radius:50%;object-fit:cover;border:2px solid var(--gold)"><div><b>${esc(state.user.name)}</b><div class="muted" style="font-size:13px">Signed in with Google</div></div></div>` : ''}
     <form id="profForm" class="form-grid">
       <div class="field"><label>Full name</label><input name="name" value="${esc(state.user.name)}" required></div>
       <div class="field full"><label>Email (login)</label><input value="${esc(state.user.email)}" disabled style="opacity:.6"></div>
@@ -4484,7 +4485,7 @@ async function viewAccount(_m, sp) {
     <aside class="acc-nav">${tabs.map(([k, l, c]) => `<a href="/account?tab=${k}" class="${tab === k ? 'on' : ''}">${c ? '♥ ' : ''}${l}${c ? `<span class="cnt">${c}</span>` : ''}</a>`).join('')}<button id="btnLogout">Sign out</button></aside>
     <div>${body}</div>
   </div>`;
-  $('#btnLogout').onclick = async () => { try { await api('/api/auth/logout', { method: 'POST' }); } catch {} localStorage.removeItem(TOKEN_KEY); state.user = null; state.favourites.clear(); state.unread = 0; hdrCount(); toast('Signed out.'); route('/account'); };
+  $('#btnLogout').onclick = async () => { try { await api('/api/auth/logout', { method: 'POST' }); } catch {} try { if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect(); } catch {} localStorage.removeItem(TOKEN_KEY); localStorage.removeItem('dm_refresh'); state.user = null; state.favourites.clear(); state.unread = 0; hdrCount(); toast('Signed out.'); route('/account'); };
   $('#btnAccountChat') && ($('#btnAccountChat').onclick = () => openVehicleChat(null));
   $('#pvGo') && ($('#pvGo').onclick = async () => {
     const ref = $('#pvRef').value.trim();
@@ -4546,12 +4547,72 @@ async function viewAccount(_m, sp) {
   });
   $('#readAll') && ($('#readAll').onclick = async () => { await api('/api/notifications/read', { method: 'POST', body: { all: true } }); route('/account?tab=notifications'); });
 }
+/* ---------- Google Sign-In (Google Identity Services) ----------
+ * The button is only rendered when the dealership has configured a real
+ * Google Client ID (Admin → AI API Settings → Google Sign-In). Without
+ * configuration nothing Google-related appears — email/password remains
+ * the sign-in method. The browser only ever receives a short-lived
+ * Google ID token, which our server verifies before issuing a session. */
+function showAuthError(msg) {
+  const el = document.getElementById('authErr');
+  if (el) { el.textContent = msg; el.style.display = 'block'; }
+}
+let googleLibPromise = null;
+function loadGoogleLib() {
+  if (googleLibPromise) return googleLibPromise;
+  googleLibPromise = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://accounts.google.com/gsi/client';
+    s.async = true;
+    s.onload = () => resolve(window.google);
+    s.onerror = () => reject(new Error('Could not load Google sign-in. Please check your connection and try again.'));
+    document.head.appendChild(s);
+  });
+  return googleLibPromise;
+}
+async function googleCredentialSignIn(credential) {
+  try {
+    const r = await api('/api/auth/google', { method: 'POST', body: { credential } });
+    localStorage.setItem(TOKEN_KEY, r.token);
+    if (r.refreshToken) localStorage.setItem('dm_refresh', r.refreshToken);
+    state.user = r.user;
+    toast(r.isNew ? `Account created with Google — welcome, ${String(r.user.name || '').split(' ')[0]}.` : `Welcome back, ${String(r.user.name || '').split(' ')[0]}.`);
+    await syncMe(); route('/account?tab=overview');
+  } catch (err) {
+    showAuthError(err.message || 'Google sign-in failed. Please try again or sign in with email and password.');
+  }
+}
+async function initGoogleButton(tab) {
+  const wrap = document.getElementById('googleSignInWrap');
+  const btn = document.getElementById('googleBtn');
+  if (!wrap || !btn) return;
+  try {
+    const cfg = await api('/api/auth/google/config');
+    if (!cfg.enabled || !cfg.clientId) return; /* not configured: no button, by design */
+    const g = await loadGoogleLib();
+    if (!g || !g.accounts || !g.accounts.id) return;
+    g.accounts.id.initialize({
+      client_id: cfg.clientId,
+      callback: (resp) => { googleCredentialSignIn(resp && resp.credential ? resp.credential : ''); },
+      ux_mode: 'popup',
+      cancel_on_tap_outside: true,
+    });
+    wrap.style.display = 'block';
+    btn.innerHTML = '';
+    g.accounts.id.renderButton(btn, {
+      type: 'standard', theme: 'outline', size: 'large',
+      text: tab === 'register' ? 'signup_with' : 'signin_with',
+      shape: 'rectangular', width: Math.min(Math.max(btn.clientWidth || 320, 220), 400),
+    });
+  } catch (e) { /* Google unavailable right now: password sign-in is unaffected */ }
+}
 function renderAuthPage(tab) {
   app.innerHTML = `
   <div class="page-head"><div><span class="crumb"><a href="/">Home</a> → Account</span><h1>Customer account</h1></div></div>
   <div style="display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:34px;align-items:start" class="auth-2col">
     <div class="panel">
       <div class="chips" style="margin-bottom:18px">${[['signin', 'Sign in'], ['register', 'Create account']].map(([k, l]) => `<button class="chip ${tab === k ? 'on' : ''}" data-t="${k}">${l}</button>`).join('')}</div>
+      <div id="authErr" class="verdict bad" style="display:none;margin:0 0 14px" role="alert"></div>
       <form id="authForm" class="form-grid" style="margin-top:6px">
         ${tab === 'register' ? `
         <div class="field full"><label>Full name</label><input name="name" required minlength="2" placeholder="e.g. Sara Al Maktoum"></div>
@@ -4564,6 +4625,11 @@ function renderAuthPage(tab) {
         <div class="field full"><button class="btn btn-gold wide" type="submit">Sign in</button>
         <button type="button" class="btn btn-ghost wide" id="forgotBtn" style="margin-top:10px">Forgot password?</button></div>`}
       </form>
+      <div id="googleSignInWrap" style="margin-top:18px;display:none">
+        <div style="display:flex;align-items:center;gap:12px;color:var(--ink-faint);font-size:13px;margin-bottom:14px"><span style="flex:1;height:1px;background:var(--line)"></span>or<span style="flex:1;height:1px;background:var(--line)"></span></div>
+        <div id="googleBtn" style="display:flex;justify-content:center"></div>
+        <p class="muted" style="font-size:12.5px;margin-top:10px;text-align:center">Secure sign-in with your Google account. We only receive your name, email address and profile picture.</p>
+      </div>
       <div id="forgotArea" style="margin-top:14px;display:none">
         <form id="forgotForm"><div class="field"><label>Your account email</label><input name="email" type="email" required></div>
         <button class="btn btn-ghost wide sm">Issue secure recovery code</button></form>
@@ -4584,8 +4650,9 @@ function renderAuthPage(tab) {
       localStorage.setItem(TOKEN_KEY, r.token);
       state.user = r.user; toast(`Welcome, ${r.user.name.split(' ')[0]}.`);
       await syncMe(); route('/account?tab=overview');
-    } catch (err) { toast(err.message, true); }
+    } catch (err) { showAuthError(err.message); toast(err.message, true); }
   };
+  initGoogleButton(tab);
   $('#forgotBtn') && ($('#forgotBtn').onclick = () => { $('#forgotArea').style.display = 'block'; });
   $('#forgotForm') && ($('#forgotForm').onsubmit = async (e) => {
     e.preventDefault(); const email = new FormData(e.target).get('email');

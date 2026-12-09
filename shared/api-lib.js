@@ -218,6 +218,8 @@ async function authUser(env, request) {
     phone: (profile && profile.phone) || '',
     address: (profile && profile.address) || '',
     role: (profile && profile.role) || 'customer',
+    avatarUrl: (u.user_metadata && u.user_metadata.avatar_url) || '',
+    authProvider: (u.user_metadata && u.user_metadata.google_sub) ? 'google' : 'password',
   };
   if (authCache.size > 800) authCache.clear();
   authCache.set(tok, { expires: Date.now() + AUTH_CACHE_MS, user: user, userId: u.id });
