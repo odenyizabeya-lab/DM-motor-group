@@ -1672,7 +1672,7 @@ async function viewHome() {
   app.innerHTML = `
   <section class="hero hero-lux" id="hero">
     <div class="hero-texture" aria-hidden="true"></div>
-    ${banners.length ? `<div class="hero-backdrop" aria-hidden="true"><img src="${esc(banners[0].image)}" alt="" fetchpriority="high"></div>` : ''}
+    ${banners.length && banners[0].image ? `<div class="hero-backdrop" aria-hidden="true"><img src="${esc(banners[0].image)}" alt="" fetchpriority="high"></div>` : (() => { const hv = featured.find((x) => x.mainVideo) || vehicles.find((x) => x.mainVideo) || featured.find((x) => x.coverFull || x.cover) || vehicles.find((x) => x.coverFull || x.cover) || featured[0] || vehicles[0]; if (!hv) return ''; const poster = hv.coverFull || hv.cover || ''; return hv.mainVideo ? `<video class="hero-bg-video" autoplay muted loop playsinline preload="metadata"${poster ? ` poster="${esc(poster)}"` : ''} src="${esc(hv.mainVideo)}" aria-hidden="true" tabindex="-1"></video>` : (poster ? `<div class="hero-backdrop" aria-hidden="true"><img src="${esc(poster)}" alt="" fetchpriority="high"></div>` : ''); })()}
     <div class="hero-copy"><div class="wrap">
       <div class="hero-kicker"><span class="hk-rule" aria-hidden="true"></span>United States Automobile Dealership<span class="hk-rule" aria-hidden="true"></span></div>
       <h1 class="hero-title">DM Motor Group</h1>
@@ -4946,13 +4946,32 @@ function openPhotoSearch() {
   const input = document.querySelector('#quickSearchForm input[name=q]');
   const link = document.getElementById('qsGoogle');
   const label = document.getElementById('qsGoogleQ');
+  const resultsBox = document.getElementById('qsGoogleResults');
   if (!input || !link) return;
+  let gTimer = null, gSeq = 0;
+  const fetchGoogleResults = async (q) => {
+    if (!resultsBox) return;
+    const seq = ++gSeq;
+    try {
+      const r = await (await fetch('/api/search/google?q=' + encodeURIComponent(q))).json().catch(() => ({}));
+      if (seq !== gSeq) return;
+      if (!r.enabled) { resultsBox.hidden = true; resultsBox.innerHTML = ''; return; }
+      resultsBox.hidden = false;
+      resultsBox.innerHTML = r.error
+        ? `<div class="qs-gnote">${esc(r.error)}</div>`
+        : (r.results && r.results.length
+          ? `<div class="qs-ghead"><img src="https://www.google.com/images/branding/googleg/1x/googleg_standard_color_128dp.png" alt="Google" width="16" height="16"> Google results</div>` + r.results.map((it) => `<a class="qs-gr" href="${esc(it.link)}" target="_blank" rel="noopener noreferrer"><b>${esc(it.title)}</b>${it.snippet ? `<span>${esc(it.snippet)}</span>` : ''}<small>${esc(it.displayLink || it.link)}</small></a>`).join('')
+          : `<div class="qs-gnote">No Google results for “${esc(q)}”.</div>`);
+    } catch { if (resultsBox) resultsBox.hidden = true; }
+  };
   input.addEventListener('input', () => {
     const q = input.value.trim();
-    if (q.length < 2) { link.hidden = true; return; }
+    if (q.length < 2) { link.hidden = true; if (resultsBox) resultsBox.hidden = true; return; }
     link.hidden = false;
     link.href = 'https://www.google.com/search?q=' + encodeURIComponent(q);
     if (label) label.textContent = q;
+    clearTimeout(gTimer);
+    gTimer = setTimeout(() => fetchGoogleResults(q), 600);
   });
 })();
 $$('#searchOverlay [data-close]').forEach((b) => b.onclick = () => { $('#searchOverlay').hidden = true; document.body.style.overflow = ''; });

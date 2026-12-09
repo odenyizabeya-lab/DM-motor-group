@@ -4541,7 +4541,16 @@ async function aiApiSettingsPage() {
       <p class="masked-hint">Leave blank and save to disable Google sign-in (the button disappears from login/registration).</p></div></div>
     <div class="form-actions"><button class="btn btn-gold" type="button" id="gSaveBtn">${ico('check')} Save Google Client ID</button>
       <button class="btn btn-ghost" type="button" id="gClearBtn">Disable Google sign-in</button></div>
-    <div id="gVerdict" style="margin-top:10px"></div></div>`;
+    <div id="gVerdict" style="margin-top:10px"></div>
+    <hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
+    <b style="font-size:13.5px">Google Programmable Search (optional)</b>
+    <p class="muted" style="margin-top:5px">Embeds real Google results inside the header search panel. Create a Programmable Search Engine at programmablesearchengine.google.com (search the whole web), then paste its <b>Search engine ID</b> and an API key from Google Cloud Console (Custom Search API enabled). The key stays server-side only. Until both are saved, the panel simply links out to Google search.</p>
+    <div class="fgrid" style="margin-top:10px">
+      <div><label>Search engine ID (cx)</label><input id="gCseId" type="text" autocomplete="off" placeholder="xxxxxxxxxxxxxxxxxxxx:yyyyyyyyyy"></div>
+      <div><label>Custom Search API key <span style="color:var(--faint)">(server-side only)</span></label><input id="gCseKey" type="password" autocomplete="new-password" placeholder="Paste to save / replace"></div>
+    </div>
+    <div class="form-actions"><button class="btn btn-gold" type="button" id="gCseSaveBtn">${ico('check')} Save Google Search settings</button></div>
+    <div id="gCseVerdict" style="margin-top:10px"></div></div>`;
   (async () => {
     try {
       const cfg = await api('/api/auth/google/config');
@@ -4562,6 +4571,17 @@ async function aiApiSettingsPage() {
   };
   $('#gSaveBtn') && ($('#gSaveBtn').onclick = () => saveGoogle($('#gClientId').value.trim()));
   $('#gClearBtn') && ($('#gClearBtn').onclick = () => { if (confirm('Disable Google sign-in? The button will disappear; email/password login is unaffected.')) saveGoogle(''); });
+  $('#gCseSaveBtn') && ($('#gCseSaveBtn').onclick = async () => {
+    const body = { cseId: $('#gCseId').value.trim() };
+    const keyVal = $('#gCseKey').value.trim();
+    if (keyVal) body.cseKey = keyVal;
+    try {
+      const r = await api('/api/admin/google/cse', { method: 'PUT', body });
+      const v = $('#gCseVerdict');
+      if (v) v.innerHTML = `<div class="verdict ${r.enabled ? 'ok' : 'bad'}">${r.enabled ? 'Google Programmable Search is active — embedded results now appear in the header search panel.' : 'Saved, but both the Search engine ID and API key are required before embedded results appear. Until then the panel links out to Google.'}</div>`;
+      toast(r.enabled ? 'Google Search enabled.' : 'Google Search settings saved (incomplete).');
+    } catch (err) { toast(err.message, true); }
+  });
   $('#aiApiForm').onsubmit = async (e) => {
     e.preventDefault(); const d = Object.fromEntries(new FormData(e.target));
     for (const k of Object.keys(d)) if (!d[k].trim()) delete d[k];

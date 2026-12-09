@@ -227,6 +227,15 @@ body.ai-open .ai-backdrop{display:block}
 .qs-google{display:flex;align-items:center;gap:10px;justify-content:center;margin-top:14px;padding:11px 16px;border:1.5px solid var(--line2);border-radius:99px;color:var(--ink-dim);font-size:14px;text-decoration:none;transition:.2s;background:#fff}
 .qs-google:hover{border-color:var(--gold);color:var(--ink)}
 .qs-google img{width:18px;height:18px}
+.qs-gresults{margin-top:12px;display:flex;flex-direction:column;gap:8px;text-align:left}
+.qs-ghead{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--ink-dim)}
+.qs-ghead img{width:16px;height:16px}
+.qs-gr{display:block;background:#fff;border:1px solid var(--line2);border-radius:12px;padding:11px 14px;text-decoration:none;transition:.2s}
+.qs-gr:hover{border-color:var(--gold)}
+.qs-gr b{display:block;color:var(--navy);font-size:15px}
+.qs-gr span{display:block;color:var(--ink-dim);font-size:13px;margin-top:3px;line-height:1.5}
+.qs-gr small{display:block;color:var(--ink-faint);font-size:12px;margin-top:4px}
+.qs-gnote{color:var(--ink-faint);font-size:13px;text-align:center}
 /* ---- homepage hero stats ---- */
 .hero-stats{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:26px;font-size:13.5px;color:var(--gold-lt);letter-spacing:.4px}
 .hero-stats span{display:inline-flex;align-items:center;gap:8px}
@@ -1120,6 +1129,7 @@ ol.track li.now b{color:var(--gold2)}
 @media(max-width:720px){.hero-lux{height:auto;min-height:600px;padding:96px 0 64px}}
 .hero-backdrop{position:absolute;inset:0;z-index:1}
 .hero-backdrop img{width:100%;height:100%;object-fit:cover;opacity:.34}
+.hero-bg-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.45;z-index:1;pointer-events:none}
 .hero-texture{position:absolute;inset:0;z-index:2;pointer-events:none;
   background:
     repeating-linear-gradient(115deg,rgba(201,164,92,.05) 0 1px,transparent 1px 26px),

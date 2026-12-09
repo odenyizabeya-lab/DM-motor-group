@@ -644,7 +644,7 @@ route('POST', '/api/search/visual', async ({ env, request, ip, ctx }) => {
   /* the REAL published inventory is the only thing the model may match to */
   const inventory = await L.rest.get(env, 'vehicles', {
     select: 'id,slug,brand,model,year,body_type,fuel,price,currency,mileage,condition',
-    status: 'eq.published', order: 'updated_at.desc', limit: '100',
+    status: 'eq.published', order: 'updated_at.desc', limit: '300',
   }).catch(() => []);
   if (!inventory || !inventory.length) {
     return L.json({ ok: true, identified: null, confidence: 'none', matches: [], guidance: 'The showroom inventory is being updated. Please try again shortly or contact the dealership.' });
@@ -688,6 +688,32 @@ route('POST', '/api/search/visual', async ({ env, request, ip, ctx }) => {
     .map((m) => ({ id: +m.id, reason: String(m.reason || '').slice(0, 220) }))
     .filter((m) => allowed.has(m.id))
     .slice(0, 4);
+  /* deterministic fallback: if the model identified the vehicle but matched
+   * nothing (or matched an id outside the list), score the real inventory
+   * by brand/model/year so a correct in-stock vehicle is still found */
+  if (!matches.length) {
+    const vis = (ai && ai.visible) || {};
+    const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+    const brandN = norm(vis.brand);
+    const modelN = norm(vis.model);
+    const yearN = Number(vis.year || 0);
+    const scored = inventory.map((v) => {
+      let score = 0;
+      const vb = norm(v.brand);
+      if (brandN && vb === brandN) score += 3;
+      else if (brandN && (vb.includes(brandN) || brandN.includes(vb))) score += 2;
+      const vm = norm(v.model);
+      if (modelN) {
+        if (vm === modelN) score += 3;
+        else if (vm.includes(modelN) || modelN.includes(vm)) score += 2;
+        else if (modelN.split(' ').some((t) => t.length > 2 && vm.includes(t))) score += 1;
+      }
+      const iy = Number(v.year || 0);
+      if (yearN && iy) score += yearN === iy ? 1 : (Math.abs(yearN - iy) <= 1 ? 0.5 : 0);
+      return { v, score };
+    }).filter((x) => x.score >= 4).sort((a, b) => b.score - a.score).slice(0, 3);
+    for (const s of scored) matches.push({ id: s.v.id, reason: `Matches the identified ${String(vis.brand || '').trim()} ${String(vis.model || '').trim()}`.trim() });
+  }
   const md = await L.mediaFor(env, matches.map((m) => m.id));
   const shaped = matches.map((m) => {
     const v = allowed.get(m.id);
@@ -1336,6 +1362,33 @@ route('PUT', '/api/admin/google/config', async ({ env, request, ctx }) => {
   await L.rest.rpc(env, 'set_settings', { p: { google_client_id: JSON.stringify(clientId) } });
   if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'google_config_updated', clientId ? 'Google Client ID saved' : 'Google Client ID cleared'));
   return L.json({ ok: true, enabled: !!clientId, clientId });
+});
+/* Google Programmable Search (optional, owner-configured): fetched
+ * server-side with the API key — never exposed to the browser. */
+route('GET', '/api/search/google', async ({ env, request, q }) => {
+  const query = String(q('q') || '').trim().slice(0, 200);
+  const smap = await getSettingsMap(env).catch(() => ({}));
+  const cx = String(smap.google_cse_id || env.GOOGLE_CSE_ID || '').trim();
+  const key = String(smap.google_cse_key || env.GOOGLE_CSE_KEY || '').trim();
+  if (!query) return L.json({ enabled: !!(cx && key), results: [] });
+  if (!cx || !key) return L.json({ enabled: false, results: [] });
+  const apiBase = String(env.GOOGLE_CSE_API_BASE || 'https://www.googleapis.com/customsearch/v1').replace(/\/+$/, '');
+  const r = await fetch(`${apiBase}?key=${encodeURIComponent(key)}&cx=${encodeURIComponent(cx)}&q=${encodeURIComponent(query)}&num=5`).catch(() => null);
+  if (!r || !r.ok) return L.json({ enabled: true, results: [], error: 'Google search is temporarily unavailable. Please try again.' });
+  const j = await r.json().catch(() => ({}));
+  return L.json({ enabled: true, results: (j.items || []).map((it) => ({ title: String(it.title || ''), link: String(it.link || ''), snippet: String(it.snippet || '').slice(0, 300), displayLink: String(it.displayLink || '') })).filter((it) => it.link) });
+});
+route('PUT', '/api/admin/google/cse', async ({ env, request, ctx }) => {
+  const u = await L.requireAuth(env, request, ['admin']);
+  const b = await readJson(request);
+  const patch = {};
+  if (b.cseId !== undefined) patch.google_cse_id = JSON.stringify(String(b.cseId || '').trim().slice(0, 300));
+  if (b.cseKey !== undefined && String(b.cseKey).trim()) patch.google_cse_key = JSON.stringify(String(b.cseKey).trim().slice(0, 300));
+  if (Array.isArray(b.clear)) for (const k of b.clear) { if (k === 'cseId') patch.google_cse_id = JSON.stringify(''); if (k === 'cseKey') patch.google_cse_key = JSON.stringify(''); }
+  if (Object.keys(patch).length) await L.rest.rpc(env, 'set_settings', { p: patch });
+  if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'google_cse_updated', 'Google Programmable Search settings updated'));
+  const smap = await getSettingsMap(env).catch(() => ({}));
+  return L.json({ ok: true, enabled: !!(smap.google_cse_id && smap.google_cse_key) });
 });
 
 route('GET', '/api/auth/me', async ({ env, request }) => {
