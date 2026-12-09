@@ -166,9 +166,9 @@ function companyTrustHtml(base) {
     <h2 class="info-h2">Leadership &amp; operations</h2>
     <p class="info-p">DM Motor Group is a United States motor vehicle dealer. Our team handles every stage of a purchase, from acquisition and title work to export documentation.</p>
     <div class="team-grid">
-      <div class="team-card"><b>Michael R. Bennett</b><span>Managing Member / Dealer Principal</span><p>Oversees inventory acquisition, title release and compliance.</p></div>
-      <div class="team-card"><b>Sarah E. Caldwell</b><span>Sales &amp; Export Coordinator</span><p>Handles vehicle walkarounds, quotations and buyer verification.</p></div>
-      <div class="team-card"><b>Daniel J. Whitaker</b><span>Accounts &amp; Documentation Lead</span><p>Confirms incoming wires, bills of sale and title/export packets.</p></div>
+      <div class="team-card"><b>Dealer Principal</b><span>Management &amp; compliance</span><p>Oversees inventory acquisition, title release and compliance.</p></div>
+      <div class="team-card"><b>Sales &amp; Export</b><span>Sales department</span><p>Handles vehicle walkarounds, quotations and buyer verification.</p></div>
+      <div class="team-card"><b>Accounts &amp; Documentation</b><span>Accounts department</span><p>Confirms incoming wires, bills of sale and title/export packets.</p></div>
     </div>
     <p class="info-p" style="margin-top:14px"><b>Offices:</b> 3005 Flameleaf St, Garland, TX 75044-6539 (principal) · 1325 Money St, Apt 23A, Augusta, KS 67010-1664 (documentation) · Monday–Saturday 09:00–19:00 Central Time.</p>
     <p class="info-p">Check our dealer licence with the Texas Department of Motor Vehicles dealer licensing lookup and our entity status with the Texas Secretary of State registry before any transfer. We provide both in writing with every purchase.</p>
@@ -196,7 +196,7 @@ function privacyTrustHtml(base) {
     <li><b>Website information</b> — the pages you view, the vehicle videos you play and basic device information used to keep the site secure and to show you relevant vehicles. We use cookies and local storage to keep you signed in; there is no third-party advertising tracking.</li>
   </ul>
   <h2 class="info-h2">3. Payment processing</h2>
-  <p class="info-p">Card and online payments are processed by <b>PayPal</b>. We never receive or store full card numbers, CVV codes or card passwords. Wire and bank transfers go only to a United States bank account held in the name of <b>DM Motor Group</b>; we never ask you to send money to a personal account, and we never request deposits by text message or messaging apps.</p>
+  <p class="info-p">Card and online payments are processed by <b>PayPal</b>. We never receive or store full card numbers, CVV codes or card passwords. Wire and bank transfers go only to the verified company bank account shown at checkout; we never ask you to send money to a personal account, and we never request deposits by text message or messaging apps.</p>
   <h2 class="info-h2">4. How documents are protected</h2>
   <p class="info-p">Uploaded files travel over encrypted connections (TLS) and are stored in access-restricted storage. Only our accounts, documentation and compliance staff can open them. Documents are shared through controlled links or secure channels, not as open email attachments where that can be avoided. Access is logged and reviewed.</p>
   <h2 class="info-h2">5. Why we share data</h2>

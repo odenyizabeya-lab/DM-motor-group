@@ -742,7 +742,7 @@ const INFO_PAGES = {
         '<b>Verification and title documents</b> — government-issued identification where required for title transfer, export filing or fraud checks, and proof of funds or wire confirmation. Buyers do not send prior ownership documents unless they are trading in a vehicle or proving authority to act for a company.',
         '<b>Website information</b> — the pages you view, the vehicle videos you play and basic device information used to keep the site secure and to show you relevant vehicles. We use cookies and local storage to keep you signed in and to remember your comparison list; there is no third-party advertising tracking.',
       ]),
-      h2('3. Payment processing') + p('Card and online payments are processed by <b>PayPal</b>. We never receive or store full card numbers, CVV codes or card passwords. Wire and bank transfers go only to a United States bank account held in the name of <b>DM Motor Group</b>; we never ask you to send money to a personal account, and we never request deposits by text message or messaging apps.'),
+      h2('3. Payment processing') + p('Card and online payments are processed by <b>PayPal</b>. We never receive or store full card numbers, CVV codes or card passwords. Wire and bank transfers go only to the verified company bank account shown at checkout; we never ask you to send money to a personal account, and we never request deposits by text message or messaging apps.'),
       h2('4. How documents are protected') + p('Uploaded files travel over encrypted connections (TLS) and are stored in access-restricted storage. Only our accounts, documentation and compliance staff can open them. Documents are shared with a buyer or a third party only through controlled links or secure channels, not as open email attachments where that can be avoided. Access is logged and reviewed.'),
       h2('5. Why we share data') + p('We share personal information only where it is needed to complete and move a vehicle: our payment service provider (PayPal), licensed transport carriers and freight forwarders, customs brokers, state titling and DMV offices, and our accountants or legal counsel. We do not sell personal information, and we do not share it for cross-context behavioural advertising. We may disclose information where United States or foreign law requires it.'),
       h2('6. Retention') + ul([
@@ -4524,9 +4524,9 @@ async function viewVerification() {
     <div class="panel" style="margin-top:16px"><h3>Leadership &amp; operations</h3>
       <p class="detail-desc">DM Motor Group is a United States motor vehicle dealer. Our team handles every stage of a purchase, from acquisition and title work to export documentation.</p>
       <div class="team-grid">
-        <div class="team-card"><b>Michael R. Bennett</b><span>Managing Member / Dealer Principal</span><p>Oversees inventory acquisition, title release and compliance.</p></div>
-        <div class="team-card"><b>Sarah E. Caldwell</b><span>Sales &amp; Export Coordinator</span><p>Handles vehicle walkarounds, quotations and buyer verification.</p></div>
-        <div class="team-card"><b>Daniel J. Whitaker</b><span>Accounts &amp; Documentation Lead</span><p>Confirms incoming wires, bills of sale and title/export packets.</p></div>
+        <div class="team-card"><b>Dealer Principal</b><span>Management &amp; compliance</span><p>Oversees inventory acquisition, title release and compliance.</p></div>
+        <div class="team-card"><b>Sales &amp; Export</b><span>Sales department</span><p>Handles vehicle walkarounds, quotations and buyer verification.</p></div>
+        <div class="team-card"><b>Accounts &amp; Documentation</b><span>Accounts department</span><p>Confirms incoming wires, bills of sale and title/export packets.</p></div>
       </div>
       <p class="detail-desc" style="margin-top:12px"><b>Offices:</b> 3005 Flameleaf St, Garland, TX 75044-6539 (principal) · 1325 Money St, Apt 23A, Augusta, KS 67010-1664 (documentation) · Monday–Saturday 09:00–19:00 Central Time.</p>
       <p class="detail-desc">Check our dealer licence with the state dealer licensing authority and our entity status with the state Secretary of State registry before any transfer. We provide both in writing with every purchase.</p>
