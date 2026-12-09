@@ -1598,3 +1598,49 @@ body.chat-open{overflow:hidden}
   .sticky-buy-info span{display:block;font-size:11.5px;color:var(--gold2);font-weight:700;letter-spacing:.3px}
   .sticky-buy .btn{flex:none;min-height:44px;padding:12px 20px;font-size:12px;letter-spacing:.8px;text-transform:uppercase;touch-action:manipulation}
 }
+
+/* ---------------- premium site footer ---------------- */
+.site-footer{background:linear-gradient(180deg,#0d0f13,#08090b);border-top:1px solid rgba(201,164,92,.35);margin-top:60px}
+.site-footer .foot-trust{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;padding:30px 0 8px}
+@media(max-width:900px){.site-footer .foot-trust{grid-template-columns:1fr 1fr}}
+@media(max-width:520px){.site-footer .foot-trust{grid-template-columns:1fr}}
+.foot-trust-item{display:flex;gap:12px;align-items:flex-start}
+.foot-trust-item svg{width:26px;height:26px;color:var(--gold2);flex:none;margin-top:2px}
+.foot-trust-item b{display:block;font-size:13.5px;color:var(--ink);letter-spacing:.3px}
+.foot-trust-item small{display:block;font-size:12px;color:var(--ink-faint);margin-top:2px}
+.site-footer .foot-main-grid{border-top:1px solid var(--line);padding-top:34px;margin-top:22px}
+.foot-license{margin-top:14px;border:1px solid rgba(201,164,92,.35);border-radius:10px;padding:10px 14px;background:rgba(201,164,92,.05)}
+.foot-license span{display:block;font-size:9.5px;letter-spacing:1.4px;text-transform:uppercase;color:var(--ink-faint)}
+.foot-license b{font-size:13px;color:var(--gold2)}
+.foot-col h4,.foot-section-title{color:var(--gold2);letter-spacing:1.6px;text-transform:uppercase;font-size:12px}
+.foot-col a{display:block;padding:5px 0;color:var(--ink-dim);font-size:13.5px;text-decoration:none;transition:color .2s,transform .2s}
+.foot-col a:hover{color:var(--gold2);transform:translateX(3px)}
+.site-footer .foot-grid{gap:28px}
+.foot-divider{height:1px;background:linear-gradient(90deg,transparent,rgba(201,164,92,.55),transparent);margin:30px 0 22px}
+.foot-section-title{margin:0 0 16px;text-align:left}
+.foot-why{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 22px;font-size:13.5px;color:var(--ink-dim)}
+@media(max-width:900px){.foot-why{grid-template-columns:1fr 1fr}}
+@media(max-width:520px){.foot-why{grid-template-columns:1fr}}
+.foot-why div{display:flex;gap:9px;align-items:flex-start}
+.foot-why svg{width:17px;height:17px;color:var(--gold2);flex:none;margin-top:1px}
+.foot-pay-grid{display:grid;grid-template-columns:1fr 1fr;gap:26px;margin-top:6px}
+@media(max-width:860px){.foot-pay-grid{grid-template-columns:1fr}}
+.pay-chips{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.pay-chip{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line2);background:var(--panel2);border-radius:10px;padding:9px 14px;font-size:13px;font-weight:600;color:var(--ink)}
+.pay-chip svg{width:19px;height:19px;color:var(--gold2)}
+.pay-chip.is-live{border-color:rgba(201,164,92,.4)}
+.pay-chip.is-soon{opacity:.75;border-style:dashed}
+.pay-chip.is-soon small{font-size:9.5px;letter-spacing:.8px;text-transform:uppercase;color:var(--ink-faint);font-weight:600}
+.pay-pal{font-style:italic;font-weight:800;color:#7fb3e8;letter-spacing:.2px}
+.foot-pay-note{font-size:12.5px;line-height:1.65;color:var(--ink-faint);margin:0;max-width:56ch}
+.foot-sec-icons{display:flex;flex-wrap:wrap;gap:10px 18px}
+.foot-sec-icons span{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--ink-dim)}
+.foot-sec-icons svg{width:18px;height:18px;color:var(--gold2)}
+.foot-intl-copy{font-size:13px;line-height:1.65;color:var(--ink-dim);max-width:72ch;margin:0 0 16px}
+.foot-flags{display:flex;flex-wrap:wrap;gap:9px}
+.foot-flags span{display:inline-flex;flex-direction:column;align-items:center;gap:2px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);padding:8px 10px 7px;font-size:20px;line-height:1;min-width:58px;transition:.2s}
+.foot-flags span:hover{border-color:var(--gold);transform:translateY(-2px)}
+.foot-flags small{font-size:9px;letter-spacing:.5px;color:var(--ink-faint);text-transform:uppercase}
+.foot-legal-links{display:inline-flex;gap:16px}
+.foot-legal-links a{color:var(--ink-dim);text-decoration:none}
+.foot-legal-links a:hover{color:var(--gold2)}
