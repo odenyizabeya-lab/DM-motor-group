@@ -162,6 +162,7 @@ const NAV = [
     { r: 'reservations', label: 'Booking management', i: 'calendar' },
     { r: 'sales', label: 'Sales & payments', i: 'trend' },
     { r: 'sourcing', label: 'Vehicle sourcing', i: 'orders' },
+    { r: 'financing', label: 'Financing applications', i: 'wallet' },
   ]},
   { label: 'PAYMENTS & FINANCE', items: [
     { r: 'payments', label: 'All payments', i: 'wallet' },
@@ -333,7 +334,7 @@ const PAGES = {
   vehicle_availability: vehicleAvailability, vehicle_verification: vehicleVerificationPage, vehicle_videos: vehicleVideos, specifications: specificationsPage, sourcing_catalogue: sourcingCataloguePage, ai_discovery: videoCollectorPage,
   customers, enquiries, messages: customerMessages, ai_service: aiService, verification: verificationPage,
   ai_sessions: aiSessionsPage, ai_settings: aiSettingsPage,
-  orders: ordersPage, reservations: reservationsPage, sales: salesPage, sourcing: sourcingRequestsPage,
+  orders: ordersPage, reservations: reservationsPage, sales: salesPage, sourcing: sourcingRequestsPage, financing: financingPage,
   payments: paymentsPage, payment_history: paymentHistoryPage, payments_manual: paymentsManualPage,
   payment_settings: paymentSettingsPage, flutterwave_settings: flutterwaveSettingsPage,
   bank_accounts: bankAccountsPage, ai_api_settings: aiApiSettingsPage,
@@ -3450,6 +3451,81 @@ async function sourcingRequestsPage() {
 }
 
 /* ---------------- sourcing catalogue management ---------------- */
+/* ---------------- Financing applications ----------------
+ * Staff review queue. Approvals come from real lenders outside this
+ * system: staff record the lender's actual terms here for the customer
+ * to review and accept. Nothing in this page approves credit. */
+async function financingPage() {
+  const d = await api('/api/admin/financing').catch(() => ({ applications: [] }));
+  const apps = d.applications || [];
+  const canAct = (a) => !['order_created', 'declined'].includes(a.status);
+  const canOffer = (a) => ['submitted', 'under_review', 'documents_requested'].includes(a.status);
+  pg.innerHTML = `
+  ${pgHead('SALES & ORDERS', 'Financing applications', `${apps.length} application${apps.length === 1 ? '' : 's'}. Customers apply at checkout and track progress in My Account. Only record terms a lender has actually offered — this page never approves credit.`)}
+  ${apps.length ? apps.map((a) => `
+  <div class="panel">
+    <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline">
+      <b>${esc(a.vehicle.brand)} ${esc(a.vehicle.model)} ${esc(a.vehicle.year || '')}</b>
+      <span class="status ${a.status === 'declined' ? 'sold' : a.status === 'order_created' || a.status === 'terms_offered' ? 'published' : 'draft'}">${esc(a.statusLabel || a.status)}</span>
+    </div>
+    <div class="muted" style="font-size:12.5px;margin-top:5px">${esc(a.ref)} · ${esc(String(a.createdAt || '').slice(0, 10))} · ${esc(a.customer.name || '')} &lt;${esc(a.customer.email || '')}&gt;${a.customer.phone ? ' · ' + esc(a.customer.phone) : ''}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-top:12px;font-size:13px">
+      <div>Vehicle price<br><b>${money(a.vehicle.price, a.vehicle.currency)}</b></div>
+      <div>Down payment<br><b>${money(a.downPayment, a.vehicle.currency)}</b></div>
+      <div>Amount to finance<br><b>${money(a.amountFinanced, a.vehicle.currency)}</b></div>
+      <div>Requested term<br><b>${esc(a.termMonths)} months</b></div>
+      ${a.employmentStatus ? `<div>Employment<br><b>${esc(a.employmentStatus)}</b></div>` : ''}
+      ${a.monthlyIncome ? `<div>Monthly income (declared)<br><b>${money(a.monthlyIncome, a.vehicle.currency)}</b></div>` : ''}
+      <div>Delivery<br><b>${esc({ collection: 'Collection', delivery_quoted: 'Delivery quoted', international_shipping: 'International shipping' }[a.customer.deliveryMethod] || 'Delivery quoted')}</b></div>
+    </div>
+    ${a.customer.address ? `<div class="muted" style="font-size:12.5px;margin-top:8px">Address: ${esc([a.customer.address, a.customer.city, a.customer.state, a.customer.zip, a.customer.country].filter(Boolean).join(', '))}${a.customer.notes ? ' · ' + esc(a.customer.notes) : ''}</div>` : ''}
+    ${a.lenderTerms ? `<div style="margin-top:10px;font-size:13px">Lender terms (${esc(a.lenderTerms.lenderName)}): <b>${esc(a.lenderTerms.aprPercent)}% APR · ${esc(a.lenderTerms.termMonths)} months · ${money(a.lenderTerms.monthlyPayment, a.vehicle.currency)}/mo</b>${a.lenderTerms.note ? ' — ' + esc(a.lenderTerms.note) : ''}</div>` : ''}
+    ${a.orderReference ? `<div style="margin-top:8px;font-size:13px">Down-payment order <b>${esc(a.orderReference)}</b></div>` : ''}
+    ${(a.documents || []).length ? `<div style="margin-top:10px;font-size:13px">Documents: ${(a.documents || []).map((doc, i) => `<button class="btn btn-ghost sm" data-fin-doc="${esc(a.ref)}" data-fin-idx="${i}">View ${esc(doc.name)}</button>`).join(' ')}</div>` : '<div class="muted" style="font-size:12.5px;margin-top:8px">No documents uploaded yet.</div>'}
+    ${canAct(a) ? `<div class="rowbtns" style="margin-top:12px">
+      <button class="btn btn-ghost sm" data-fin-review="under_review" data-fin-ref="${esc(a.ref)}">Mark under review</button>
+      <button class="btn btn-ghost sm" data-fin-review="documents_requested" data-fin-ref="${esc(a.ref)}">Request documents</button>
+      <button class="btn btn-ghost sm" data-fin-review="declined" data-fin-ref="${esc(a.ref)}">Decline</button>
+    </div>` : ''}
+    ${canOffer(a) ? `<form data-fin-terms="${esc(a.ref)}" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
+      <b style="font-size:13px">Record actual lender terms</b>
+      <p class="muted" style="font-size:12.5px;margin:4px 0 10px">Only complete this from a real lender decision letter. The customer reviews these exact terms before anything is charged.</p>
+      <div class="fgrid">
+        <div><label>Lender name *</label><input name="lenderName" required></div>
+        <div><label>APR (%) *</label><input name="aprPercent" type="number" step="0.01" min="0" max="100" required></div>
+        <div><label>Term (months) *</label><input name="termMonths" type="number" min="6" max="96" value="${esc(a.termMonths || 60)}" required></div>
+        <div><label>Monthly payment *</label><input name="monthlyPayment" type="number" step="0.01" min="0" required></div>
+        <div class="full"><label>Lender note for customer</label><input name="note" placeholder="Anything the lender requires the customer to know"></div>
+      </div>
+      <button class="btn btn-gold sm" type="submit" style="margin-top:10px">Offer these terms to customer</button>
+    </form>` : ''}
+  </div>`).join('') : `<div class="panel">${emptyState('No finance applications', 'Applications submitted at checkout will appear here for review.')}</div>`}`;
+
+  $$('#pg [data-fin-review]').forEach((b) => b.onclick = async () => {
+    const status = b.dataset.finReview;
+    if (status === 'declined' && !confirm('Decline this finance application? The customer is notified automatically.')) return;
+    const note = status === 'documents_requested' ? (prompt('Note to the customer (which documents are needed?):') || '') : '';
+    try {
+      await api(`/api/admin/financing/${encodeURIComponent(b.dataset.finRef)}/review`, { method: 'PUT', body: { status, note } });
+      toast('Application updated — the customer has been notified.'); financingPage();
+    } catch (e) { toast(e.message, true); }
+  });
+  $$('#pg [data-fin-terms]').forEach((f) => f.onsubmit = async (e) => {
+    e.preventDefault();
+    const fd = Object.fromEntries(new FormData(f));
+    try {
+      await api(`/api/admin/financing/${encodeURIComponent(f.dataset.finTerms)}/terms`, { method: 'PUT', body: fd });
+      toast('Lender terms recorded — the customer can now review and accept them.'); financingPage();
+    } catch (err) { toast(err.message, true); }
+  });
+  $$('#pg [data-fin-doc]').forEach((b) => b.onclick = async () => {
+    try {
+      const r = await api(`/api/admin/financing/${encodeURIComponent(b.dataset.finDoc)}/documents/${b.dataset.finIdx}`);
+      if (r.url) window.open(r.url, '_blank', 'noopener');
+    } catch (e) { toast(e.message, true); }
+  });
+}
+
 /* ---------------- AI Vehicle Discovery ----------------
  * Natural-language command -> structured search -> licensed stock video
  * candidates with quality scores -> staged download -> admin approval ->

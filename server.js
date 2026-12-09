@@ -110,6 +110,7 @@ const server = http.createServer((req, res) => {
 
   // uploads → /media/... (receipts are private: staff endpoint only)
   if (p.startsWith('/media/receipts/')) { res.writeHead(404); return res.end('Not found'); }
+  if (p.startsWith('/media/financing/')) { res.writeHead(404); return res.end('Not found'); }
   if (p.startsWith('/media/')) {
     const f = safeJoin(UPLOADS, p.slice('/media/'.length));
     return f ? sendFile(req, res, f) : (res.writeHead(404), res.end());

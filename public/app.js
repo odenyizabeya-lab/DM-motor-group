@@ -2647,22 +2647,41 @@ async function viewCheckout(m) {
             <div><label>ZIP / postal code</label><input name="zip" autocomplete="postal-code" inputmode="numeric"></div>
             <div class="full"><label>Delivery address *</label><input name="address" autocomplete="street-address" required placeholder="Street, building, unit"></div>
             <div class="full"><label>Additional delivery instructions</label><textarea name="deliveryNotes" rows="2" placeholder="Anything our team should know about delivery or collection"></textarea></div>
+            <div class="full"><label>How would you like to receive the vehicle?</label>
+              <select name="deliveryMethod" id="coDeliveryMethod">
+                <option value="delivery_quoted" selected>Delivery arranged by DM Motor Group — cost and timing confirmed in writing before dispatch</option>
+                <option value="collection">Collection from our Texas dealership — arranged after payment confirmation</option>
+                <option value="international_shipping">International shipping — arranged on request, quoted in writing before dispatch</option>
+              </select>
+              <p class="muted" style="margin-top:6px">No delivery charge is added at checkout. The exact delivery cost, carrier and timing are confirmed with you in writing before the vehicle is dispatched.</p>
+            </div>
           </div></form>
         </section>
 
         <section class="checkout-card co-step" id="coStep3">
           ${stepHead(3, 'Payment', 'Choose how you would like to pay. The exact amount is the confirmed vehicle price.')}
           <div class="co-methods">
-            ${bankAccounts.length ? `<label class="co-method"><input type="radio" name="payMethod" value="bank" checked><div><b>Manual bank transfer</b><p>Transfer to our verified dealership account and upload your receipt.</p></div></label>` : ''}
+            ${bankAccounts.length ? `<label class="co-method"><input type="radio" name="payMethod" value="bank" checked><div><b>Full payment by bank transfer</b><p>Pay the full price to our dealership account and upload your receipt.</p></div></label>` : ''}
+            <label class="co-method"><input type="radio" name="payMethod" value="financing"><div><b>Finance application</b><p>Apply for lender financing. A lender reviews every application — nothing is approved automatically, and you review the exact terms before accepting.</p></div></label>
             <label class="co-method" style="opacity:.7;cursor:not-allowed"><input type="radio" name="payMethod" value="paypal" disabled><div><b>PayPal <span style="color:var(--ink-faint);font-size:12px">· Coming soon</span></b><p>Online payments will be available soon.</p></div></label>
+          </div>
+          <div class="co-pay-panel" id="coFinPanel" hidden>
+            <div class="fgrid co-form">
+              <div><label>Down payment (${esc(cur)}) *</label><input name="finDown" id="coFinDown" type="number" min="1" step="0.01" placeholder="e.g. 5000"></div>
+              <div><label>Requested term</label><select name="finTerm" id="coFinTerm">${[36, 48, 60, 72].map((t) => `<option value="${t}" ${t === 60 ? 'selected' : ''}>${t} months</option>`).join('')}</select></div>
+              <div><label>Employment status</label><select name="finEmployment" id="coFinEmployment"><option value="">Select…</option><option>Employed</option><option>Self-employed</option><option>Retired</option><option>Other</option></select></div>
+              <div><label>Monthly income (${esc(cur)}, optional)</label><input name="finIncome" id="coFinIncome" type="number" min="0" step="1" placeholder="Optional"></div>
+            </div>
+            <p class="muted" style="margin-top:10px">Your down payment reserves the vehicle and is credited against the purchase price. If a lender approves terms, they appear in My Account → Financing for your review — no order is created and nothing is charged until you accept them. Never send bank passwords or card numbers through this form.</p>
           </div>
           ${bankAccounts.length ? `<div class="co-pay-panel" id="coBankPanel">
             <div class="co-pay-amount"><span>Exact amount to transfer</span><b>${fmtMoney(price, cur)}</b></div>
             <div class="co-pay-ref"><span>Payment reference</span><b>Generated when you place the order</b><small>Quote it with your transfer so we can match your payment. It is shown on the next screen together with the receipt upload.</small></div>
             ${bankAccounts.map(acctBlock).join('')}
           </div>` : ''}
-          ${!canPay ? '<div class="note">Checkout is not available right now. Please <a href="/contact">contact the dealership</a> to complete this purchase.</div>' : ''}
-          <button class="btn btn-gold wide checkout-submit" id="coSubmit" ${canPay ? '' : 'disabled'}>${bankAccounts.length ? 'Place order &amp; continue to payment' : 'Unavailable'}</button>
+          ${!canPay ? '<div class="note">Bank-transfer checkout needs an active receiving account for this currency. You can still submit a <b>finance application</b> below, or <a href="/contact">contact the dealership</a>.</div>' : ''}
+          <label style="display:flex;gap:10px;align-items:flex-start;margin:16px 0;font-size:13.5px;color:var(--ink-dim)"><input type="checkbox" id="coTerms" required style="margin-top:3px"> <span>I have read and accept the <a href="/terms" target="_blank" rel="noopener" style="color:var(--gold2)">Terms &amp; Conditions</a>, <a href="/refund" target="_blank" rel="noopener" style="color:var(--gold2)">Refund &amp; Payment Policy</a> and <a href="/delivery" target="_blank" rel="noopener" style="color:var(--gold2)">Delivery Information</a>.</span></label>
+          <button class="btn btn-gold wide checkout-submit" id="coSubmit">${bankAccounts.length ? 'Place order &amp; continue to payment' : 'Submit finance application'}</button>
         </section>
       </div>
 
@@ -2672,6 +2691,7 @@ async function viewCheckout(m) {
         <div class="co-line"><span>Year</span><b>${esc(yearText(v))}</b></div>
         <div class="co-line"><span>Vehicle price</span><b>${fmtMoney(price, cur)}</b></div>
         <div class="co-line"><span>Processing fees</span><b>${fmtMoney(0, cur)}</b></div>
+        <div class="co-line"><span>Delivery</span><b>Confirmed in writing<br>before dispatch</b></div>
         <div class="co-line total"><span>Total payable</span><b>${fmtMoney(price, cur)}</b></div>
         <p class="muted">The price above is taken from the vehicle record. No extra amount is added by this website.</p>
         <div id="coResult"></div>
@@ -2679,9 +2699,20 @@ async function viewCheckout(m) {
     </div>
   </div>`;
 
+  const syncPayPanels = () => {
+    const method = (document.querySelector('input[name=payMethod]:checked') || {}).value || 'bank';
+    const finPanel = $('#coFinPanel'), bankPanel = $('#coBankPanel'), submitBtn = $('#coSubmit');
+    if (finPanel) finPanel.hidden = method !== 'financing';
+    if (bankPanel) bankPanel.hidden = method === 'financing';
+    if (submitBtn) submitBtn.textContent = method === 'financing' ? 'Submit finance application' : (bankAccounts.length ? 'Place order & continue to payment' : 'Unavailable');
+  };
+  $$('input[name=payMethod]').forEach((r) => r.addEventListener('change', syncPayPanels));
+  syncPayPanels();
+
   $('#coSubmit').onclick = async () => {
     const form = $('#coForm');
     if (!form.reportValidity()) return;
+    if (!$('#coTerms').checked) { toast('Please accept the Terms & Conditions, Refund Policy and Delivery Information to continue.', true); return; }
     const fd = Object.fromEntries(new FormData(form));
     const name = String(fd.name || '').trim(), email = String(fd.email || '').trim().toLowerCase();
     if (!name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast('Please enter your name and a valid email address.', true); return; }
@@ -2689,9 +2720,16 @@ async function viewCheckout(m) {
     const btn = $('#coSubmit'); btn.disabled = true;
     const out = $('#coResult');
     out.innerHTML = '<div class="verdict">Creating your order…</div>';
-    const base = { vehicleId: v.id, slug: v.slug, name, email, phone: fd.phone || '', currency: cur, amount: price, address: fd.address || '', city: fd.city || '', state: fd.state || '', zip: fd.zip || '', country: fd.country || '', deliveryNotes: fd.deliveryNotes || '' };
+    const deliveryMethod = ($('#coDeliveryMethod') || {}).value || 'delivery_quoted';
+    const base = { vehicleId: v.id, slug: v.slug, name, email, phone: fd.phone || '', currency: cur, amount: price, address: fd.address || '', city: fd.city || '', state: fd.state || '', zip: fd.zip || '', country: fd.country || '', deliveryNotes: fd.deliveryNotes || '', deliveryMethod };
     try {
-      if (method === 'flutterwave') {
+      if (method === 'financing') {
+        const downPayment = Number(($('#coFinDown') || {}).value || 0);
+        if (!(downPayment > 0) || downPayment >= price) { out.innerHTML = `<div class="verdict bad">Enter a down payment greater than ${fmtMoney(0, cur)} and less than the vehicle price ${fmtMoney(price, cur)}.</div>`; btn.disabled = false; return; }
+        const r = await api('/api/financing/apply', { method: 'POST', body: { ...base, downPayment, termMonths: Number(($('#coFinTerm') || {}).value || 60), employmentStatus: ($('#coFinEmployment') || {}).value || '', monthlyIncome: Number(($('#coFinIncome') || {}).value || 0) || 0 } });
+        out.innerHTML = `<div class="verdict ok">Finance application <b>${esc(r.reference)}</b> received for ${fmtMoney(r.amountFinanced, cur)} over ${esc(r.termMonths)} requested months. This is not a loan approval — a lender reviews every application. Track it in <a href="/account?tab=financing" style="color:var(--gold2)">My Account → Financing</a>; if terms are offered, you review and accept them before any order is created.</div>`;
+        btn.disabled = false; btn.textContent = 'Application submitted';
+      } else if (method === 'flutterwave') {
         const r = await api('/api/payments/online', { method: 'POST', body: base });
         out.innerHTML = r.alreadyPaid
           ? `<div class="verdict ok">Order <b>${esc(r.reference)}</b> has already been paid and verified — no duplicate order was created.</div>`
@@ -4193,7 +4231,7 @@ async function viewAccount(_m, sp) {
   const tab = sp.get('tab') || (state.user ? 'overview' : 'signin');
   if (!state.user) return renderAuthPage(tab);
   const tabs = [['overview', 'My account', ''], ['orders', 'Orders & delivery', ''], ['reservations', 'Reservations', ''],
-    ['purchases', 'My Vehicle Purchases', ''], ['sourcing', 'Sourcing requests', ''], ['payments', 'Payments & invoices', ''], ['favourites', 'Favourites', state.favourites.size],
+    ['purchases', 'My Vehicle Purchases', ''], ['sourcing', 'Sourcing requests', ''], ['payments', 'Payments & invoices', ''], ['financing', 'Financing', ''], ['favourites', 'Favourites', state.favourites.size],
     ['enquiries', 'Enquiry history', ''], ['notifications', 'Notifications', state.unread], ['profile', 'Profile & security', '']];
   let body = '';
   const STAGE_LIST = [
@@ -4203,9 +4241,12 @@ async function viewAccount(_m, sp) {
     ['documentation', 'Documentation'], ['shipping', 'Shipping arranged'],
     ['in_transit', 'In transit'], ['delivered', 'Delivered'],
   ];
-  const timeline = (stage) => {
+  const timeline = (o) => {
+    const stage = o && o.stage;
     const idx = STAGE_LIST.findIndex((s) => s[0] === stage);
-    return `<ol class="track">${STAGE_LIST.map(([k, l], i) => `<li class="${i < idx ? 'done' : i === idx ? 'now' : ''}"><span>${i < idx ? '✓' : i + 1}</span><b>${l}</b></li>`).join('')}</ol>`;
+    const dates = {};
+    if (o && Array.isArray(o.tracking)) for (const t of o.tracking) if (t && t.at) dates[t.key] = String(t.at).slice(0, 10);
+    return `<ol class="track">${STAGE_LIST.map(([k, l], i) => `<li class="${i < idx ? 'done' : i === idx ? 'now' : ''}"><span>${i < idx ? '✓' : i + 1}</span><b>${l}${dates[k] ? `<small style="display:block;font-weight:400;color:var(--ink-faint)">${dates[k]}</small>` : ''}</b></li>`).join('')}</ol>`;
   };
   if (tab === 'overview') body = `
     <div class="panel"><h3 style="margin-bottom:14px">Welcome back, ${esc(state.user.name.split(' ')[0])}</h3>
@@ -4235,7 +4276,8 @@ async function viewAccount(_m, sp) {
           <span class="status-pill">${esc(o.stageLabel)}</span>
         </div>
         <div style="color:var(--ink-faint);font-size:12.5px;margin-top:6px">Order #${o.id} · ${esc(o.type)} · ${esc(o.currency)} ${Number(o.amount).toLocaleString()} · started ${esc(String(o.createdAt).slice(0, 10))}${o.stageUpdatedAt ? ` · stage updated ${esc(String(o.stageUpdatedAt).slice(0, 10))}` : ''}</div>
-        ${timeline(o.stage)}
+        ${timeline(o)}
+        ${o.deliveryMethod ? `<p style="color:var(--ink-faint);font-size:12.5px;margin-top:8px">Delivery: ${esc({ collection: 'Collection from our Texas dealership (arranged after payment confirmation)', delivery_quoted: 'Delivery arranged and quoted in writing before dispatch', international_shipping: 'International shipping arranged on request — quoted in writing before dispatch' }[o.deliveryMethod] || 'Delivery arranged and quoted in writing before dispatch')}</p>` : ''}
         ${o.payment ? `<p style="color:var(--ink-dim);font-size:13.5px;margin-top:10px">Payment reference <b>${esc(o.payment.reference || '')}</b> · ${esc(o.payment.statusLabel || '')}</p>` : ''}
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
           <a class="btn btn-ghost sm" href="/api/my/orders/${o.id}/invoice.pdf" target="_blank" rel="noopener">Download invoice</a>
@@ -4366,6 +4408,47 @@ async function viewAccount(_m, sp) {
           <button class="btn btn-ghost" id="pvGo">Check status</button>
         </div><div id="pvOut" style="margin-top:12px"></div></div>`;
   }
+  if (tab === 'financing') {
+    const fin = await api('/api/financing/mine').catch(() => ({ applications: [] }));
+    const apps = fin.applications || [];
+    body = apps.length ? apps.map((a) => {
+      const terms = a.lenderTerms || null;
+      const closed = ['order_created', 'declined'].includes(a.status);
+      return `
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline">
+          <b>${esc(a.vehicle.brand)} ${esc(a.vehicle.model)} ${esc(a.vehicle.year || '')}</b>
+          <span class="status-pill">${esc(a.statusLabel || a.status)}</span>
+        </div>
+        <div style="color:var(--ink-faint);font-size:12.5px;margin-top:6px">Application ${esc(a.ref)} · submitted ${esc(String(a.createdAt || '').slice(0, 10))}</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px;font-size:13.5px">
+          <div>Vehicle price<br><b>${fmtMoney(a.vehicle.price, a.vehicle.currency)}</b></div>
+          <div>Down payment<br><b>${fmtMoney(a.downPayment, a.vehicle.currency)}</b></div>
+          <div>Amount to finance<br><b>${fmtMoney(a.amountFinanced, a.vehicle.currency)}</b></div>
+          <div>Requested term<br><b>${esc(a.termMonths)} months</b></div>
+        </div>
+        ${a.reviewNote ? `<p style="color:var(--ink-dim);font-size:13.5px;margin-top:10px">${esc(a.reviewNote)}</p>` : ''}
+        ${terms ? `<div style="background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px">
+          <div style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-faint)">Lender terms offered by ${esc(terms.lenderName)}</div>
+          <div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:8px;font-size:14px">
+            <span>APR <b>${esc(terms.aprPercent)}%</b></span><span>Term <b>${esc(terms.termMonths)} months</b></span><span>Monthly payment <b>${fmtMoney(terms.monthlyPayment, a.vehicle.currency)}</b></span>
+          </div>
+          ${terms.note ? `<p style="color:var(--ink-dim);font-size:13.5px;margin-top:8px">${esc(terms.note)}</p>` : ''}
+          ${a.status === 'terms_offered' ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+            <button class="btn btn-gold sm" data-fin-accept="${esc(a.ref)}">Accept these terms</button>
+            <button class="btn btn-ghost sm" data-fin-decline="${esc(a.ref)}">Decline</button>
+          </div><div id="finOut-${esc(a.ref)}" style="margin-top:10px"></div>` : ''}
+        </div>` : `<p style="color:var(--ink-dim);font-size:13.5px;margin-top:10px">A lender reviews every application — this is not an approval. ${closed ? '' : 'If the lender approves, the exact terms will appear here for your review before anything is charged.'}</p>`}
+        ${a.orderReference ? `<p style="font-size:13.5px;margin-top:10px">Down-payment order <b>${esc(a.orderReference)}</b> created. <a href="/bank-transfer/${esc(a.orderReference)}" style="color:var(--gold2)">Transfer your down payment →</a></p>` : ''}
+        ${!closed ? `<div style="margin-top:14px">
+          <label style="font-size:12.5px;color:var(--ink-dim)">Upload a supporting document (ID, proof of income/address)</label>
+          <input type="file" data-fin-file="${esc(a.ref)}" accept="image/*,application/pdf" style="margin-top:6px">
+          <button class="btn btn-ghost sm" data-fin-upload="${esc(a.ref)}" style="margin-top:8px">Upload document</button>
+          <div id="finUp-${esc(a.ref)}" style="margin-top:8px;font-size:13px">${(a.documents || []).length ? `<span class="muted">${a.documents.length} document(s) on file: ${a.documents.map((d) => esc(d.name)).join(', ')}</span>` : ''}</div>
+        </div>` : ''}
+      </div>`;
+    }).join('') : `<div class="empty"><b>No finance applications yet</b>On any vehicle page, choose “Finance application” at checkout to apply. A lender reviews every application — nothing is approved automatically, and you review the exact terms before accepting.</div>`;
+  }
   if (tab === 'favourites') {
     const favs = await api('/api/favourites');
     body = `<div class="grid">${favs.map((v) => vCard(v)).join('') || `<div class="empty" style="grid-column:1/-1"><b>No favourites yet</b>Press ♡ on any vehicle to save it here.<a class="btn btn-gold" href="/vehicles">Browse the showroom</a></div>`}</div>`;
@@ -4414,6 +4497,47 @@ async function viewAccount(_m, sp) {
       if (!r.ok) { out.innerHTML = `<span class="muted">${esc(j.error || 'We could not find that reference.')}</span>`; return; }
       out.innerHTML = `<div class="panel" style="margin:0"><b>${esc(j.reference)}</b> · ${esc(j.statusLabel)}<br><span class="muted">${esc(j.currency)} ${Number(j.amount).toLocaleString()}</span>${j.reviewNote ? `<br><span class="muted">${esc(j.reviewNote)}</span>` : ''}</div>`;
     } catch (e) { out.innerHTML = '<span class="muted">We could not reach the server just now.</span>'; }
+  });
+  $$('#app [data-fin-upload]').forEach((b) => b.onclick = async () => {
+    const ref = b.dataset.finUpload;
+    const input = document.querySelector(`#app input[data-fin-file="${CSS.escape(ref)}"]`);
+    const out = document.getElementById('finUp-' + ref);
+    const file = input && input.files && input.files[0];
+    if (!file) { if (out) out.innerHTML = '<span class="muted">Choose a document file first.</span>'; return; }
+    if (file.size > 8 * 1024 * 1024) { if (out) out.innerHTML = '<span class="muted">The document must be 8 MB or smaller.</span>'; return; }
+    b.disabled = true; b.textContent = 'Uploading…';
+    try {
+      const res = await fetch(`/api/financing/${encodeURIComponent(ref)}/documents?email=${encodeURIComponent(state.user.email || '')}&fileName=${encodeURIComponent(file.name)}`, { method: 'POST', body: file, headers: { 'content-type': file.type || 'application/octet-stream' } });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error || 'The document could not be uploaded.');
+      if (out) out.innerHTML = '<span style="color:var(--green)">Document uploaded — our team will review it with your application.</span>';
+      b.textContent = 'Uploaded';
+    } catch (err2) {
+      if (out) out.innerHTML = `<span class="muted">${esc(err2.message)}</span>`;
+      b.disabled = false; b.textContent = 'Upload document';
+    }
+  });
+  $$('#app [data-fin-accept]').forEach((b) => b.onclick = async () => {
+    const ref = b.dataset.finAccept;
+    const out = document.getElementById('finOut-' + ref);
+    if (!confirm('Accept these lender terms? This creates your down-payment order. The vehicle balance is financed under the accepted terms.')) return;
+    b.disabled = true; b.textContent = 'Creating your order…';
+    try {
+      const r = await api(`/api/financing/${encodeURIComponent(ref)}/accept`, { method: 'POST', body: { email: state.user.email } });
+      if (out) out.innerHTML = `<div class="verdict ok">Terms accepted. Order <b>${esc(r.reference)}</b> created — transfer ${fmtMoney(r.amount, r.currency)} quoting that reference. <a href="/bank-transfer/${encodeURIComponent(r.reference)}" style="color:var(--gold2)">Go to bank transfer →</a></div>`;
+      toast('Terms accepted — your down-payment order is created.');
+    } catch (err2) {
+      if (out) out.innerHTML = `<div class="verdict bad">${esc(err2.message)}</div>`;
+      b.disabled = false; b.textContent = 'Accept these terms';
+    }
+  });
+  $$('#app [data-fin-decline]').forEach((b) => b.onclick = async () => {
+    const ref = b.dataset.finDecline;
+    if (!confirm('Decline these lender terms? No order will be created.')) return;
+    try {
+      await api(`/api/financing/${encodeURIComponent(ref)}/decline`, { method: 'POST', body: { email: state.user.email } });
+      toast('Terms declined.'); route('/account?tab=financing');
+    } catch (err2) { toast(err2.message, true); }
   });
   $('#profForm') && ($('#profForm').onsubmit = async (e) => {
     e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));

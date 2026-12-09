@@ -1392,17 +1392,47 @@ route('GET', '/api/my/orders', async ({ env, request }) => {
 function orderNotes(row) {
   try { return JSON.parse(row.notes || '{}'); } catch { return {}; }
 }
+/* Derive the honest current stage when staff have not set one explicitly.
+ * An explicit stage (n.order.stage) is only ever written by the guarded
+ * stage endpoint; otherwise the stage follows the real payment status —
+ * an order awaiting payment must never display "payment confirmed". */
+function deriveOrderStage(o, n) {
+  const pay = (n && n.payment) || null;
+  const explicit = n && n.order && n.order.stage;
+  if (explicit && ORDER_STAGES.some((s) => s.key === explicit)) return explicit;
+  if (pay) {
+    if (pay.status === 'confirmed') return 'payment_confirmed';
+    if (pay.status === 'payment_submitted' || pay.status === 'under_verification') return 'payment_awaiting';
+    if (pay.status === 'rejected' || pay.status === 'refunded') return 'invoice_issued';
+    return 'invoice_issued';
+  }
+  return o.status === 'completed' ? 'delivered' : 'enquiry_received';
+}
+function orderTracking(o, n, stage) {
+  const idx = stageIndex(stage);
+  const hist = {};
+  for (const h of ((n && n.order && n.order.history) || [])) if (h && h.key && !hist[h.key]) hist[h.key] = h.at || '';
+  const pay = (n && n.payment) || {};
+  if (!hist.enquiry_received && o.created_at) hist.enquiry_received = o.created_at;
+  if (!hist.payment_confirmed && pay.status === 'confirmed' && pay.reviewedAt) hist.payment_confirmed = pay.reviewedAt;
+  return ORDER_STAGES.map((s, i) => ({
+    key: s.key, label: s.label,
+    state: i < idx ? 'done' : i === idx ? 'current' : 'todo',
+    at: hist[s.key] || '',
+  }));
+}
 function orderOut(o) {
   const n = orderNotes(o);
   const pay = n.payment || null;
   const res = n.reservation || null;
-  const stage = (n.order && n.order.stage) || (pay ? 'payment_confirmed' : (o.status === 'completed' ? 'delivered' : 'enquiry_received'));
+  const stage = deriveOrderStage(o, n);
   return {
     id: o.id, type: o.type, status: o.status,
     amount: Number(o.amount || 0), currency: o.currency, createdAt: o.created_at,
     vehicleTitle: o.vehicles ? `${o.vehicles.brand} ${o.vehicles.model} ${o.vehicles.year}` : '',
     vehicleSlug: o.vehicles ? o.vehicles.slug : '',
     stage, stageLabel: stageByKey(stage).label, stageIndex: stageIndex(stage),
+    tracking: orderTracking(o, n, stage),
     stageUpdatedAt: (n.order && n.order.stageUpdatedAt) || '',
     reference: pay ? (pay.reference || '') : ((n.reservation && n.reservation.reference) || ''),
     paymentMethod: pay ? (pay.method || 'bank_transfer') : (n.reservation ? 'reservation' : ''),
@@ -1571,7 +1601,17 @@ route('PUT', '/api/admin/orders/:id/stage', async ({ env, request, g, ctx }) => 
   const key = String(b.stage || '');
   if (!ORDER_STAGES.some((s) => s.key === key)) throw L.err(400, 'Unknown order stage.');
   const n = orderNotes(row);
-  n.order = { ...(n.order || {}), stage: key, stageUpdatedAt: new Date().toISOString(), staffNote: String(b.note || '').slice(0, 1000) };
+  /* honesty guards: stages never move backwards, and nothing past payment
+   * may be claimed until the payment itself is confirmed */
+  const currentStage = deriveOrderStage(row, n);
+  if (stageIndex(key) < stageIndex(currentStage)) throw L.err(409, `This order is already at “${stageByKey(currentStage).label}” — stages cannot move backwards.`);
+  const payNow = n.payment || {};
+  if (stageIndex(key) >= stageIndex('payment_confirmed') && payNow.status !== 'confirmed') {
+    throw L.err(409, 'The payment has not been verified yet, so the order cannot move to “Payment confirmed” or beyond. Verify the payment in Payments first.');
+  }
+  const history = Array.isArray(n.order && n.order.history) ? n.order.history : [];
+  if (key !== currentStage) history.push({ key, at: new Date().toISOString(), by: u.email });
+  n.order = { ...(n.order || {}), stage: key, stageUpdatedAt: new Date().toISOString(), staffNote: String(b.note || '').slice(0, 1000), history: history.slice(-30) };
   const status = key === 'delivered' ? 'completed' : key === 'payment_confirmed' ? 'deposit_paid' : 'in_progress';
   await L.rest.update(env, 'orders', { id: row.id }, { status, notes: JSON.stringify(n) }, true);
   if (ctx) {
@@ -2799,8 +2839,11 @@ async function checkoutVehicle(env, input, { requirePrice = true } = {}) {
   if (requirePrice && !(Number(vehicle.price) > 0)) throw L.err(400, 'This vehicle has no confirmed selling price yet. Please contact the dealership rather than making a payment.');
   return vehicle;
 }
+const DELIVERY_METHODS = ['collection', 'delivery_quoted', 'international_shipping'];
 function deliveryInfo(b) {
+  const method = String((b && b.deliveryMethod) || '').trim();
   return {
+    deliveryMethod: DELIVERY_METHODS.includes(method) ? method : 'delivery_quoted',
     address: String(b.address || '').trim().slice(0, 300),
     city: String(b.city || '').trim().slice(0, 120),
     state: String(b.state || '').trim().slice(0, 120),
@@ -2890,6 +2933,7 @@ route('POST', '/api/payments', async ({ env, request, ip, ctx }) => {
     });
   }
   if (ctx) ctx.waitUntil(L.logActivity(env, 'customer', 'payment_created', `${reference} - ${vehicle.brand} ${vehicle.model}`));
+  if (ctx && u && u.id) ctx.waitUntil(L.sendNotification(env, u.id, 'Order received', `Order ${reference} for the ${vehicle.brand} ${vehicle.model} ${vehicle.year} is recorded. Transfer ${currency} ${Number(amount).toLocaleString()} quoting your reference, then upload your receipt.`, '/account'));
   if (ctx) ctx.waitUntil(paymentEmail(env, email,
     `Your bank transfer details for the ${vehicle.brand} ${vehicle.model}`,
     `Dear ${name},\n\nThank you. Here are the bank transfer details for the ${vehicle.brand} ${vehicle.model} ${vehicle.year}.\n\n`
@@ -2963,6 +3007,7 @@ route('POST', '/api/payments/:id/receipt', async ({ env, request, g, url, ctx })
     notes: JSON.stringify({ payment: next }),
   }, true);
   if (ctx) ctx.waitUntil(L.logActivity(env, 'customer', 'payment_receipt_uploaded', pay.reference));
+  if (ctx && row.user_id) ctx.waitUntil(L.sendNotification(env, row.user_id, 'Payment receipt received', `We received your transfer receipt for reference ${pay.reference}. Our accounts team will verify it against the bank account.`, '/account'));
   if (ctx) ctx.waitUntil((async () => {
     const dealer = await dealershipEmail(env);
     if (dealer) {
@@ -4137,16 +4182,27 @@ route('PUT', '/api/admin/payments/:id', async ({ env, request, g, ctx }) => {
   }, true);
   if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'payment_status_changed',
     `${pay.reference || ('order #' + row.id)}: ${row.status} -> ${b.status}`));
+  if (ctx && row.user_id) {
+    const notifCopy = {
+      confirmed: ['Payment verified', `Your payment of ${row.currency} ${Number(row.amount || 0).toLocaleString()} has been verified in our bank account.`],
+      rejected: ['Payment problem', 'We could not verify your payment. Please contact the dealership so we can help.'],
+      refunded: ['Refund update', 'A refund has been processed for your order.'],
+    }[b.status];
+    if (notifCopy) ctx.waitUntil(L.sendNotification(env, row.user_id, notifCopy[0], notifCopy[1], '/account'));
+  }
   if (ctx) ctx.waitUntil(paymentEmail(env, pay.customer && pay.customer.email,
     b.status === 'confirmed' ? 'Payment confirmed - ' + (pay.reference || '')
       : b.status === 'rejected' ? 'Payment not confirmed - ' + (pay.reference || '')
+      : b.status === 'refunded' ? 'Refund update - ' + (pay.reference || '')
       : 'Payment update - ' + (pay.reference || ''),
     `Dear ${(pay.customer && pay.customer.name) || 'customer'},\n\n`
     + (b.status === 'confirmed'
-      ? `We have verified your payment of ${row.currency} ${Number(row.amount || 0).toLocaleString()} and it is confirmed.${next.reviewNote ? ' ' + next.reviewNote : ''}\nOur team will contact you about delivery and paperwork.`
+      ? `We have verified your payment of ${row.currency} ${Number(row.amount || 0).toLocaleString()} and it is confirmed.${next.reviewNote ? ' ' + next.reviewNote : ''}\nYour purchase is confirmed. Delivery preparation begins next, and every step is shown in My Account.`
       : b.status === 'rejected'
-        ? `We were not able to verify your payment.${next.reviewNote ? ' ' + next.reviewNote : ''}\nPlease contact the dealership so we can help.`
-        : `Your payment is now: ${PAY_LABEL[b.status]}.${next.reviewNote ? ' ' + next.reviewNote : ''}`)
+        ? `We were not able to verify your payment.${next.reviewNote ? ' ' + next.reviewNote : ''}\nPlease check the reference and amount on your transfer, then contact the dealership so we can help.`
+        : b.status === 'refunded'
+          ? `A refund of ${row.currency} ${Number(row.amount || 0).toLocaleString()} has been processed for this order.${next.reviewNote ? ' ' + next.reviewNote : ''}\nPlease allow your bank's processing time for the funds to arrive. If anything looks wrong, contact the dealership.`
+          : `Your payment is now: ${PAY_LABEL[b.status]}.${next.reviewNote ? ' ' + next.reviewNote : ''}`)
     + `\n\nReference: ${pay.reference || ''}\n\nKind regards,\nDM Motor Group`));
   return L.json({ ok: true, status: b.status, statusLabel: PAY_LABEL[b.status] });
 });
@@ -4161,6 +4217,275 @@ route('GET', '/api/admin/payments/:id/receipt', async ({ env, request, g }) => {
   const url = await L.storageSignedUrl(env, 'payment-receipts', pay.receiptPath, 300);
   if (!url) throw L.err(404, 'The receipt file could not be opened.');
   return L.json({ ok: true, url, expiresIn: 300, name: pay.receiptName || 'receipt' });
+});
+
+
+/* =====================================================================
+   FINANCE APPLICATIONS
+   Customers apply online, upload documents and track the application.
+   No approval is ever automatic: a lender decides outside this system,
+   and staff only record the lender's actual terms (PUT .../terms) for
+   the customer to review and accept. Accepting creates a normal
+   purchase order for the down payment, payable by bank transfer under
+   the same admin-verification rules as every other payment.
+   Records live in the settings table as JSON (same durable pattern as
+   sourcing requests), so no schema change is required.
+   ===================================================================== */
+const FIN_PREFIX = 'financing_application:';
+const FIN_STATUSES = ['submitted', 'under_review', 'documents_requested', 'terms_offered', 'accepted', 'order_created', 'declined'];
+const FIN_STATUS_LABEL = {
+  submitted: 'Application received', under_review: 'Under review', documents_requested: 'Documents requested',
+  terms_offered: 'Lender terms offered', accepted: 'Terms accepted', order_created: 'Order created — down payment awaited', declined: 'Application declined',
+};
+const finStatusLabel = (s) => FIN_STATUS_LABEL[s] || (s || '').replace(/_/g, ' ');
+const financingAllProd = async (env) => {
+  const rows = await L.rest.get(env, 'settings', { key: `like.${FIN_PREFIX}%`, select: 'key,value', limit: '2000' }).catch(() => []);
+  return (rows || []).map((r) => { try { return JSON.parse(r.value); } catch { return null; } }).filter(Boolean)
+    .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+};
+const financingGetProd = async (env, ref) => {
+  const rows = await L.rest.get(env, 'settings', { key: `eq.${FIN_PREFIX}${String(ref || '').toLowerCase()}`, select: 'value' }).catch(() => []);
+  try { return rows && rows[0] ? JSON.parse(rows[0].value) : null; } catch { return null; }
+};
+async function financingSaveProd(env, app) {
+  app.updatedAt = new Date().toISOString();
+  await L.rest.rpc(env, 'set_settings', { p: { [FIN_PREFIX + String(app.ref).toLowerCase()]: JSON.stringify(app).slice(0, 400000) } });
+}
+function financingTouch(app, by, note) {
+  app.history = Array.isArray(app.history) ? app.history : [];
+  app.history.push({ at: new Date().toISOString(), by: by || 'system', status: app.status, note: String(note || '').slice(0, 300) });
+  app.history = app.history.slice(-40);
+}
+function financingIsOwner(app, u, email) {
+  if (u && app.userId && String(app.userId) === String(u.id)) return true;
+  if (u && u.email && String(u.email).toLowerCase() === String(app.customer.email || '').toLowerCase()) return true;
+  return !!email && String(email).trim().toLowerCase() === String(app.customer.email || '').toLowerCase();
+}
+async function financingNotify(env, ctx, app, subject, text, notifTitle, notifBody) {
+  if (app.customer && app.customer.email) {
+    const send = paymentEmail(env, app.customer.email, subject, text);
+    if (ctx) ctx.waitUntil(send); else await send.catch(() => {});
+  }
+  if (ctx && app.userId) ctx.waitUntil(L.sendNotification(env, app.userId, notifTitle || subject, notifBody || text.slice(0, 200), '/account'));
+}
+route('POST', '/api/financing/apply', async ({ env, request, ctx }) => {
+  const b = await readJson(request);
+  const vehicle = await checkoutVehicle(env, b);
+  const name = String(b.name || '').trim().slice(0, 120);
+  const email = String(b.email || '').trim().slice(0, 160).toLowerCase();
+  if (!name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw L.err(400, 'Please give your full name and a valid email address for your finance application.');
+  const price = Number(vehicle.price || 0);
+  const downPayment = Math.round(Number(b.downPayment || 0) * 100) / 100;
+  if (!(downPayment > 0) || downPayment >= price) throw L.err(400, 'Enter a down payment greater than $0 and less than the vehicle price. The down payment reserves the vehicle and is credited against the purchase price.');
+  let termMonths = Math.floor(Number(b.termMonths || 60));
+  if (!(termMonths >= 6 && termMonths <= 96)) termMonths = 60;
+  const u = await L.authUser(env, request).catch(() => null);
+  const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  const ref = `fin-${stamp}-${(crypto.randomUUID() || '').replace(/-/g, '').slice(0, 8)}`;
+  const app = {
+    ref, status: 'submitted', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+    userId: u ? u.id : null,
+    customer: { name, email, phone: String(b.phone || '').trim().slice(0, 60), ...deliveryInfo(b) },
+    vehicle: { id: vehicle.id, slug: vehicle.slug, brand: vehicle.brand, model: vehicle.model, year: vehicle.year, price, currency: vehicle.currency || 'USD' },
+    downPayment, amountFinanced: Math.round((price - downPayment) * 100) / 100, termMonths,
+    employmentStatus: String(b.employmentStatus || '').trim().slice(0, 60),
+    monthlyIncome: Number(b.monthlyIncome) > 0 ? Number(b.monthlyIncome) : 0,
+    lenderTerms: null, reviewNote: '', documents: [], orderReference: '', orderId: null, history: [],
+  };
+  financingTouch(app, email, 'Finance application submitted online');
+  await financingSaveProd(env, app);
+  if (ctx) {
+    ctx.waitUntil(L.logActivity(env, email, 'financing_application_submitted', `${ref} - ${vehicle.brand} ${vehicle.model}`));
+    ctx.waitUntil((async () => {
+      const dealer = await dealershipEmail(env);
+      if (dealer) await paymentEmail(env, dealer, `Finance application received - ${ref}`,
+        `A finance application was submitted for the ${vehicle.brand} ${vehicle.model} ${vehicle.year}.\n\nReference: ${ref}\nCustomer: ${name} <${email}>\nVehicle price: ${vehicle.currency} ${price.toLocaleString()}\nDown payment: ${vehicle.currency} ${downPayment.toLocaleString()}\nAmount to finance: ${vehicle.currency} ${app.amountFinanced.toLocaleString()} over ${termMonths} months (requested)\n\nReview it in Admin → Financing applications. No approval exists until a lender provides one.`);
+    })());
+  }
+  return L.json({
+    ok: true, reference: ref, status: app.status, statusLabel: finStatusLabel(app.status),
+    vehicle: app.vehicle, downPayment, amountFinanced: app.amountFinanced, termMonths,
+    message: 'Your finance application has been received. This is not a loan approval — a lender reviews every application, and you will see the status and any lender terms in your account.',
+  });
+});
+route('GET', '/api/financing/mine', async ({ env, request }) => {
+  const u = await L.authUser(env, request).catch(() => null);
+  if (!u) throw L.err(401, 'Please sign in to view your finance applications.');
+  const mine = (await financingAllProd(env)).filter((a) => String(a.userId || '') === String(u.id) || String(a.customer.email || '').toLowerCase() === String(u.email || '').toLowerCase());
+  return L.json({ ok: true, applications: mine.map((a) => ({ ...a, statusLabel: finStatusLabel(a.status) })) });
+});
+route('GET', '/api/financing/:ref', async ({ env, request, g }) => {
+  const u = await L.authUser(env, request).catch(() => null);
+  const app = await financingGetProd(env, g.ref);
+  if (!app) throw L.err(404, 'Finance application not found.');
+  const staffRole = u && ['admin', 'manager', 'viewer'].includes(u.role);
+  if (!staffRole && !financingIsOwner(app, u, '')) throw L.err(403, 'This application belongs to another customer.');
+  return L.json({ ok: true, application: { ...app, statusLabel: finStatusLabel(app.status) } });
+});
+route('POST', '/api/financing/:ref/documents', async ({ env, request, g, url, ctx }) => {
+  const app = await financingGetProd(env, g.ref);
+  if (!app) throw L.err(404, 'Finance application not found.');
+  if (['order_created', 'declined'].includes(app.status)) throw L.err(409, 'This application is closed and can no longer accept documents.');
+  const u = await L.authUser(env, request).catch(() => null);
+  const email = String(url.searchParams.get('email') || '').trim();
+  if (!financingIsOwner(app, u, email)) throw L.err(403, 'Verify your email address to upload documents for this application.');
+  const fileName = String(url.searchParams.get('fileName') || 'document.jpg').slice(0, 120);
+  const ext = (fileName.toLowerCase().match(/\.([a-z0-9]+)$/i) || [])[1] || 'jpg';
+  if (!['jpg', 'jpeg', 'png', 'webp', 'pdf'].includes(ext)) throw L.err(400, 'Upload a JPG, JPEG, PNG, WebP or PDF document.');
+  const declared = +(request.headers.get('content-length') || 0);
+  if (declared > 8 * 1024 * 1024) throw L.err(413, 'The document must be 8 MB or smaller.');
+  if (declared <= 0) throw L.err(400, 'Please choose your document file.');
+  await L.storageEnsureBucket(env, 'financing-documents', false, 8);
+  const objectPath = `${String(app.ref).replace(/[^A-Z0-9-]/gi, '')}-${Date.now().toString(36)}.${ext}`;
+  const contentType = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', pdf: 'application/pdf' }[ext];
+  await L.storageUpload(env, 'financing-documents', objectPath, request.body, contentType, true);
+  app.documents = Array.isArray(app.documents) ? app.documents : [];
+  app.documents.push({ name: fileName, path: objectPath, ext, size: declared, uploadedAt: new Date().toISOString() });
+  financingTouch(app, app.customer.email, `Document uploaded: ${fileName}`);
+  await financingSaveProd(env, app);
+  if (ctx) {
+    ctx.waitUntil(L.logActivity(env, app.customer.email, 'financing_document_uploaded', `${app.ref} - ${fileName}`));
+    ctx.waitUntil((async () => {
+      const dealer = await dealershipEmail(env);
+      if (dealer) await paymentEmail(env, dealer, `Finance document uploaded - ${app.ref}`, `The customer uploaded a supporting document for finance application ${app.ref} (${fileName}). Review it in Admin → Financing applications.`);
+    })());
+  }
+  return L.json({ ok: true, reference: app.ref, documents: app.documents });
+});
+route('POST', '/api/financing/:ref/accept', async ({ env, request, g, ctx }) => {
+  const b = await readJson(request);
+  const app = await financingGetProd(env, g.ref);
+  if (!app) throw L.err(404, 'Finance application not found.');
+  const u = await L.authUser(env, request).catch(() => null);
+  if (!financingIsOwner(app, u, String(b.email || ''))) throw L.err(403, 'Only the applicant can accept these terms.');
+  if (app.status !== 'terms_offered' || !app.lenderTerms) throw L.err(409, 'There are no lender terms awaiting your acceptance yet. Your application status is: ' + finStatusLabel(app.status) + '.');
+  const currency = String(app.vehicle.currency || 'USD').toUpperCase();
+  const accounts = await readBankAccounts(env, true).catch(() => []);
+  const chosen = (accounts || []).find((a) => String(a.currency || '').toUpperCase() === currency);
+  if (!chosen) throw Object.assign(L.err(503, 'No active receiving bank account is configured for ' + currency + ' yet. Please contact the dealership to complete your purchase.'), { expose: true });
+  const reference = newReference();
+  const notes = JSON.stringify({
+    payment: {
+      method: 'financing', reference, status: 'awaiting_payment',
+      bankAccountId: chosen.id, bankName: chosen.bankName, accountName: chosen.accountName,
+      accountNumber: chosen.accountNumber, routingNumber: chosen.routingNumber || '',
+      accountType: chosen.accountType, bankCurrency: chosen.currency, country: chosen.country,
+      branch: chosen.branch, swift: chosen.swift, iban: chosen.iban, instructions: chosen.instructions,
+      customer: app.customer,
+      vehicle: app.vehicle,
+      paidAmount: app.downPayment, downPayment: app.downPayment, amountFinanced: app.amountFinanced,
+      lenderTerms: app.lenderTerms, financingRef: app.ref,
+      submittedAt: '', receiptUrl: '', receiptPath: '', receiptName: '', reviewedAt: '', reviewedBy: '', reviewNote: '',
+    },
+  });
+  const row = await L.rest.insert(env, 'orders', {
+    vehicle_id: app.vehicle.id, user_id: app.userId || (u ? u.id : null), type: 'purchase',
+    amount: app.downPayment, currency, status: ORDER_STATUS_FOR_PAYMENT.awaiting_payment, notes,
+  });
+  app.status = 'order_created'; app.orderReference = reference; app.orderId = row && row.id ? row.id : null;
+  financingTouch(app, app.customer.email, 'Customer accepted lender terms; down-payment order created');
+  await financingSaveProd(env, app);
+  if (ctx) {
+    ctx.waitUntil(L.logActivity(env, app.customer.email, 'financing_terms_accepted', `${app.ref} -> order ${reference}`));
+    ctx.waitUntil((async () => {
+      await paymentEmail(env, app.customer.email, `Vehicle reserved - down payment details ${reference}`,
+        `Dear ${app.customer.name || 'customer'},\n\nThank you for accepting the lender terms. Your order ${reference} is created for the ${app.vehicle.brand} ${app.vehicle.model} ${app.vehicle.year}.\n\n`
+        + `The balance of ${currency} ${Number(app.amountFinanced).toLocaleString()} is financed under the accepted lender terms. To reserve the vehicle, please transfer the down payment:\n\n`
+        + `Amount to transfer: ${currency} ${Number(app.downPayment).toLocaleString()}\nBank: ${chosen.bankName}${chosen.branch ? ' - ' + chosen.branch : ''}\nAccount name: ${chosen.accountName}\nAccount number: ${chosen.accountNumber}\n`
+        + (chosen.iban ? `IBAN: ${chosen.iban}\n` : '') + (chosen.swift ? `SWIFT / BIC: ${chosen.swift}\n` : '')
+        + `Reference to quote: ${reference}\n\n`
+        + (chosen.instructions ? chosen.instructions + '\n\n' : '')
+        + `Our accounts team verifies every transfer in the bank account by hand before confirming. Upload your receipt on the bank transfer page using reference ${reference}.\n\nKind regards,\nDM Motor Group`);
+      const dealer = await dealershipEmail(env);
+      if (dealer) await paymentEmail(env, dealer, `Finance terms accepted - down payment awaited ${reference}`, `Finance application ${app.ref} was accepted by the customer. Down-payment order ${reference} (${currency} ${Number(app.downPayment).toLocaleString()}) awaits transfer and admin verification.`);
+    })());
+    if (app.userId) ctx.waitUntil(L.sendNotification(env, app.userId, 'Finance terms accepted', `Order ${reference} created. Transfer your down payment quoting the reference to reserve the vehicle.`, '/account'));
+  }
+  return L.json({
+    ok: true, reference, financingRef: app.ref, amount: app.downPayment, currency,
+    account: publicBankAccount(chosen),
+    message: 'Terms accepted. Transfer the down payment quoting your reference, then upload your receipt.',
+  });
+});
+route('POST', '/api/financing/:ref/decline', async ({ env, request, g, ctx }) => {
+  const b = await readJson(request).catch(() => ({}));
+  const app = await financingGetProd(env, g.ref);
+  if (!app) throw L.err(404, 'Finance application not found.');
+  const u = await L.authUser(env, request).catch(() => null);
+  if (!financingIsOwner(app, u, String(b.email || ''))) throw L.err(403, 'Only the applicant can decline these terms.');
+  if (!['terms_offered', 'submitted', 'under_review', 'documents_requested'].includes(app.status)) throw L.err(409, 'This application can no longer be declined online.');
+  app.status = 'declined';
+  financingTouch(app, app.customer.email, 'Customer declined the offered terms');
+  await financingSaveProd(env, app);
+  if (ctx) ctx.waitUntil(L.logActivity(env, app.customer.email, 'financing_declined_by_customer', app.ref));
+  return L.json({ ok: true, reference: app.ref, status: app.status, statusLabel: finStatusLabel(app.status) });
+});
+route('GET', '/api/admin/financing', async ({ env, request }) => {
+  await L.staff(env, request);
+  const items = await financingAllProd(env);
+  return L.json({ ok: true, applications: items.map((a) => ({ ...a, statusLabel: finStatusLabel(a.status) })) });
+});
+route('PUT', '/api/admin/financing/:ref/review', async ({ env, request, g, ctx }) => {
+  const u = await L.writeStaff(env, request);
+  const b = await readJson(request);
+  const app = await financingGetProd(env, g.ref);
+  if (!app) throw L.err(404, 'Finance application not found.');
+  const status = String(b.status || '');
+  if (!['under_review', 'documents_requested', 'declined'].includes(status)) throw L.err(400, 'Invalid review status. Use under_review, documents_requested or declined.');
+  if (['order_created', 'accepted'].includes(app.status)) throw L.err(409, 'This application has already been accepted by the customer.');
+  app.status = status;
+  if (b.note !== undefined) app.reviewNote = String(b.note || '').slice(0, 1000);
+  financingTouch(app, u.email, String(b.note || ''));
+  await financingSaveProd(env, app);
+  if (ctx) {
+    ctx.waitUntil(L.logActivity(env, u.email, 'financing_review', `${app.ref} -> ${status}`));
+    ctx.waitUntil(financingNotify(env, ctx, app,
+      `Finance application update - ${app.ref}`,
+      `Dear ${app.customer.name || 'customer'},\n\nYour finance application ${app.ref} for the ${app.vehicle.brand} ${app.vehicle.model} is now: ${finStatusLabel(status)}.${app.reviewNote ? '\n\n' + app.reviewNote : ''}\n\nYou can follow your application in My Account. Kind regards,\nDM Motor Group`,
+      'Finance application update', `Your finance application ${app.ref} is now: ${finStatusLabel(status)}.`));
+  }
+  return L.json({ ok: true, application: { ...app, statusLabel: finStatusLabel(app.status) } });
+});
+route('PUT', '/api/admin/financing/:ref/terms', async ({ env, request, g, ctx }) => {
+  const u = await L.writeStaff(env, request);
+  const b = await readJson(request);
+  const app = await financingGetProd(env, g.ref);
+  if (!app) throw L.err(404, 'Finance application not found.');
+  if (['order_created', 'accepted', 'declined', 'terms_offered'].includes(app.status)) throw L.err(409, 'Terms can only be offered once, while the application is being reviewed.');
+  const lenderName = String(b.lenderName || '').trim().slice(0, 120);
+  if (!lenderName) throw L.err(400, 'Enter the lender name exactly as it appears on the lender decision.');
+  const aprPercent = Number(b.aprPercent);
+  const termMonths = Math.floor(Number(b.termMonths || app.termMonths || 60));
+  const monthlyPayment = Number(b.monthlyPayment);
+  if (!(aprPercent >= 0 && aprPercent <= 100)) throw L.err(400, 'Enter the lender APR percent from the decision letter.');
+  if (!(monthlyPayment > 0)) throw L.err(400, 'Enter the lender monthly payment from the decision letter.');
+  if (!(termMonths >= 6 && termMonths <= 96)) throw L.err(400, 'Enter a term between 6 and 96 months.');
+  app.lenderTerms = {
+    lenderName, aprPercent, termMonths, monthlyPayment,
+    note: String(b.note || '').trim().slice(0, 1000),
+    offeredAt: new Date().toISOString(), offeredBy: u.email,
+  };
+  app.status = 'terms_offered';
+  financingTouch(app, u.email, `Lender terms offered by ${lenderName}`);
+  await financingSaveProd(env, app);
+  if (ctx) {
+    ctx.waitUntil(L.logActivity(env, u.email, 'financing_terms_offered', `${app.ref} - ${lenderName}`));
+    ctx.waitUntil(financingNotify(env, ctx, app,
+      `Lender terms offered - ${app.ref}`,
+      `Dear ${app.customer.name || 'customer'},\n\nGood news: ${lenderName} has provided terms for your finance application ${app.ref} (${app.vehicle.brand} ${app.vehicle.model}).\n\nAmount financed: ${app.vehicle.currency} ${Number(app.amountFinanced).toLocaleString()}\nAPR: ${aprPercent}%\nTerm: ${termMonths} months\nMonthly payment: ${app.vehicle.currency} ${Number(monthlyPayment).toLocaleString()}${app.lenderTerms.note ? '\n\n' + app.lenderTerms.note : ''}\n\nPlease review these terms in My Account. Nothing is charged and no order is created until you accept them.\n\nKind regards,\nDM Motor Group`,
+      'Lender terms offered', `Lender terms for ${app.ref} are ready to review in My Account.`));
+  }
+  return L.json({ ok: true, application: { ...app, statusLabel: finStatusLabel(app.status) } });
+});
+route('GET', '/api/admin/financing/:ref/documents/:idx', async ({ env, request, g }) => {
+  await L.staff(env, request);
+  const app = await financingGetProd(env, g.ref);
+  if (!app) throw L.err(404, 'Finance application not found.');
+  const doc = (app.documents || [])[+g.idx || 0];
+  if (!doc || !doc.path) throw L.err(404, 'Document not found.');
+  const url = await L.storageSignedUrl(env, 'financing-documents', doc.path, 300);
+  if (!url) throw L.err(404, 'The document file could not be opened.');
+  return L.json({ ok: true, url, expiresIn: 300, name: doc.name || 'document' });
 });
 
 /* ---------------- settings & activity ----------------
