@@ -667,6 +667,17 @@ table.cmp td{text-align:left}
   .hero-dots{display:none}
 }
 @media(min-width:861px){#bottomNav{display:none}}
+/* end-of-page clearance: the fixed mobile bottom navigation (and the
+ * sticky purchase bar on vehicle pages) must never cover the footer,
+ * flags or copyright. The extra space lives INSIDE the navy footer so
+ * the page background stays seamless when scrolled to the very end. */
+#footer{padding-bottom:28px}
+@media(max-width:860px){
+  /* one clearance covering the bottom navigation (~60px) plus, on vehicle
+   * pages, the sticky purchase bar (~66px) — applied inside the navy
+   * footer so the last flags/copyright lines always end above both bars */
+  #footer{padding-bottom:calc(168px + var(--safe-b))}
+}
 
 /* admin link in footer */
 .admin-link{color:var(--ink-faint) !important;opacity:.65}
