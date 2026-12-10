@@ -1774,10 +1774,26 @@ async function youtubeAutomation() {
         ${conn.connected
           ? '<button class="btn btn-ghost" id="ytDisconnect">Disconnect YouTube</button>'
           : '<button class="btn btn-gold" id="ytConnect">Connect YouTube Channel</button>'}
+      </div>
+      <div style="margin-top:18px;border-top:1px solid var(--line);padding-top:14px">
+        <b style="font-size:13.5px">Google OAuth client (server-side only)</b>
+        <p class="muted" style="margin:5px 0 10px">One-time setup: (1) Google Cloud Console → enable <b>YouTube Data API v3</b> on this project; (2) in the OAuth client, add redirect URI <b>https://dmmotorgroup.com/api/youtube/callback</b>; (3) paste the Client ID + Client Secret here and save; (4) Connect your channel and approve. The secret is stored only on the server — never in the browser.</p>
+        <div class="fgrid">
+          <div><label>Google Client ID ${st.google && st.google.clientIdConfigured ? `<span style="color:var(--gold2)">· saved ${esc(st.google.clientIdMasked || '')}</span>` : '<span style="color:var(--faint)">· not set</span>'}</label><input id="ytClientId" type="text" autocomplete="off" placeholder="123456789012-….apps.googleusercontent.com"></div>
+          <div><label>Google Client Secret ${st.google && st.google.clientSecretConfigured ? '<span style="color:var(--gold2)">· saved</span>' : '<span style="color:var(--faint)">· not set</span>'}</label><input id="ytClientSecret" type="password" autocomplete="new-password" placeholder="Paste secret to save / replace"></div>
+        </div>
+        <button class="btn btn-ghost sm" id="ytSaveCreds" style="margin-top:10px">Save Google credentials</button>
       </div>`;
     $('#ytConnect') && ($('#ytConnect').onclick = async () => {
       try { const r = await api('/api/admin/youtube/connect'); location.href = r.url; }
       catch (e) { toast(e.message, true); }
+    });
+    $('#ytSaveCreds') && ($('#ytSaveCreds').onclick = async () => {
+      try {
+        const r = await api('/api/admin/youtube/credentials', { method: 'PUT', body: { clientId: $('#ytClientId').value.trim(), clientSecret: $('#ytClientSecret').value.trim() } });
+        toast(r.clientIdConfigured && r.clientSecretConfigured ? 'Google credentials saved — now tap Connect YouTube Channel.' : 'Saved. Both Client ID and Client Secret are required before connecting.');
+        load();
+      } catch (e) { toast(e.message, true); }
     });
     $('#ytDisconnect') && ($('#ytDisconnect').onclick = async () => {
       if (!confirm('Disconnect the YouTube channel? Automated publishing will stop. The Google client keys are kept.')) return;

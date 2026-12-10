@@ -453,7 +453,32 @@ route('GET', '/api/admin/youtube/status', async ({ env, request }) => {
     const elig = await youtubeAutomation.eligibleVehicles(env, (s && s.frequencyDays) || 30, 8);
     queue = elig.map((v) => ({ id: v.id, slug: v.slug, brand: v.brand, model: v.model, year: v.year, price: v.price, currency: v.currency, featured: !!v.is_featured }));
   } catch { queue = []; }
-  return L.json({ ok: true, connection: conn, settings: s, queue });
+  const secrets = await youtubeAutomation.getSecrets(env).catch(() => ({}));
+  const cid = secrets.google_client_id || env.GOOGLE_CLIENT_ID || '';
+  return L.json({
+    ok: true, connection: conn, settings: s, queue,
+    google: {
+      clientIdConfigured: !!cid,
+      clientIdMasked: cid ? cid.slice(0, 6) + '…' + cid.slice(-12) : '',
+      clientSecretConfigured: !!(secrets.google_client_secret || env.GOOGLE_CLIENT_SECRET),
+    },
+  });
+});
+
+/* PUT /api/admin/youtube/credentials — save Google OAuth client id/secret (server-only store) */
+route('PUT', '/api/admin/youtube/credentials', async ({ env, request, ctx }) => {
+  const u = await L.requireAuth(env, request, ['admin']);
+  const b = await readJson(request, 16 * 1024);
+  const clientId = String(b.clientId || '').trim();
+  const clientSecret = String(b.clientSecret || '').trim();
+  if (clientId) {
+    if (!/^[a-z0-9-]+\.apps\.googleusercontent\.com$/i.test(clientId)) throw L.err(400, 'That does not look like a Google OAuth Client ID (it should end with .apps.googleusercontent.com).');
+    await youtubeAutomation.setSecret(env, 'google_client_id', clientId);
+  }
+  if (clientSecret) await youtubeAutomation.setSecret(env, 'google_client_secret', clientSecret);
+  if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'youtube_credentials_updated', `clientId=${clientId ? 'updated' : 'unchanged'} secret=${clientSecret ? 'updated' : 'unchanged'}`));
+  const secrets = await youtubeAutomation.getSecrets(env).catch(() => ({}));
+  return L.json({ ok: true, clientIdConfigured: !!(secrets.google_client_id || env.GOOGLE_CLIENT_ID), clientSecretConfigured: !!(secrets.google_client_secret || env.GOOGLE_CLIENT_SECRET) });
 });
 
 /* GET /api/admin/youtube/connect — Google OAuth consent URL (staff only) */
