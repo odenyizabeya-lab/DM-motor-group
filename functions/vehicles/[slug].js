@@ -10,7 +10,7 @@ const esc = (s) => String(s == null ? '' : s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 function inject(html, map) {
-  return html.replace(/__(TITLE|DESC|URL|IMG|TYPE|LD|OGVIDEO)__/g, (m, k) => map[k] || '');
+  return html.replace(/__(TITLE|DESC|URL|IMG|TYPE|LD|OGVIDEO|TWCARD)__/g, (m, k) => map[k] || '');
 }
 function absUrl(base, u) {
   const s = String(u || '').trim();
@@ -74,7 +74,7 @@ export async function onRequest({ request, env, params, siteurl }) {
   const rawDesc = String(v.description || `${v.year} ${v.brand} ${v.model} — ${priceText}`).replace(/\bnot verified\s*:?[^.]*/gi, '').replace(/\s+/g, ' ').trim();
   const desc = (rawDesc.includes(priceText) ? rawDesc : `${v.brand} ${v.model} ${v.year} · ${priceText} — ${rawDesc}`).slice(0, 300);
   const ogVideo = videoUrl && /\.mp4($|\?)/i.test(videoUrl)
-    ? `<meta property="og:video" content="${esc(videoUrl)}">\n<meta property="og:video:secure_url" content="${esc(videoUrl)}">\n<meta property="og:video:type" content="video/mp4">`
+    ? `<meta property="og:video" content="${esc(videoUrl)}">\n<meta property="og:video:secure_url" content="${esc(videoUrl)}">\n<meta property="og:video:type" content="video/mp4">\n<meta name="twitter:player" content="${esc(base + '/embed/' + v.slug)}">\n<meta name="twitter:player:width" content="1280">\n<meta name="twitter:player:height" content="720">`
     : '';
 
   const ld = {
@@ -110,6 +110,7 @@ export async function onRequest({ request, env, params, siteurl }) {
     IMG: esc(img),
     TYPE: esc('product'),
     OGVIDEO: ogVideo,
+    TWCARD: esc(ogVideo ? 'player' : 'summary_large_image'),
     LD: JSON.stringify(ld).replace(/</g, '\\u003c'),
   };
 

@@ -322,6 +322,46 @@ async function shareVehicle(v) {
   const url = location.origin + '/vehicles/' + v.slug + '?shared=1';
   const title = `${v.brand} ${v.model} ${yearText(v)} — DM Motor Group`;
   const text = `${v.brand} ${v.model} ${yearText(v)} · ${priceText(v.price, v.currency)} at DM Motor Group — watch the full video presentation:`;
+  /* 1) VIDEO FILE share where the device supports it (Android Chrome):
+   * WhatsApp/Messenger/Telegram receive the actual car video attached,
+   * not just a link. iOS Safari and desktops skip gracefully to (2). */
+  try {
+    if (navigator.canShare) {
+      let videoUrl = v.mainVideo || '';
+      if (!videoUrl) {
+        try {
+          const det = await api('/api/vehicles/' + encodeURIComponent(v.slug));
+          videoUrl = det.mainVideo || ((det.media || []).find((m) => m.type === 'video') || {}).url || '';
+        } catch {}
+      }
+      if (videoUrl) {
+        const sig = (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) ? AbortSignal.timeout(25000) : undefined;
+        let blob = null;
+        try {
+          const res = await fetch(videoUrl, sig ? { signal: sig } : undefined);
+          if (res.ok) blob = await res.blob();
+        } catch {}
+        if (!blob) {
+          /* some storage hosts answer <video> but not CORS fetch — an opaque
+           * response still carries the bytes, enough to build the File */
+          try {
+            const res2 = await fetch(videoUrl, { mode: 'no-cors' });
+            blob = await res2.blob();
+          } catch {}
+        }
+        if (blob && blob.size > 0 && blob.size < 100 * 1024 * 1024) {
+          const type = (blob.type && blob.type.includes('video')) ? blob.type : 'video/mp4';
+          const file = new File([blob], v.slug + '.mp4', { type });
+          if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title, text, url }); return; }
+        }
+      }
+    }
+  } catch (e) {
+    if (e && e.name === 'AbortError') return; /* user dismissed the sheet */
+    /* any file-share failure falls through to the rich link share */
+  }
+  /* 2) Rich link share: platforms that support og:video (WhatsApp, Facebook,
+   * Telegram) preview and play the actual vehicle video from the link. */
   try {
     if (navigator.share) { await navigator.share({ title, text, url }); return; }
     throw new Error('no-web-share');
@@ -1287,6 +1327,7 @@ async function doRoute(path, initial = false, fromPopState = false) {
   const url = new URL(path, location.origin);
   const match = routes.find((r) => r.re.test(url.pathname));
   markNav();
+  document.body.classList.remove('shared-landing');
   if (match) {
     match.re.test(url.pathname); const m = url.pathname.match(match.re);
     match.title && title(match.title);
@@ -4003,6 +4044,8 @@ async function viewSourcingDeposit(m) {
 
 async function viewVehicle(m) {
   return (async () => {
+    /* shared-link landing (?shared=1): cinematic full-screen video first */
+    if (new URLSearchParams(location.search).has('shared')) document.body.classList.add('shared-landing');
     const [v, all] = await Promise.all([api(`/api/vehicles/${m[1]}`), fetchAllVehicles()]);
     currentDetailVehicle = v;
     const others = all.filter((x) => x.id !== v.id && x.slug !== v.slug);

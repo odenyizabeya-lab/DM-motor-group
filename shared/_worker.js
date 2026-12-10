@@ -9,6 +9,7 @@
  * ========================================================================== */
 import { onRequest as apiOnRequest } from '../functions/api/[[path]].js';
 import { onRequest as vehicleOnRequest } from '../functions/vehicles/[slug].js';
+import { onRequest as embedOnRequest } from '../functions/embed/[slug].js';
 import { onRequest as sitemapOnRequest } from '../functions/sitemap.xml.js';
 import { HTML_HEADERS } from './security.js';
 
@@ -48,7 +49,7 @@ function renderHtml(html, pathname, base, notFound = false) {
   const title = notFound
     ? 'Page not found — DM Motor Group'
     : (SPA_TITLES.get(pathname) || (/^\/promotion\//.test(pathname) ? 'Featured Vehicle — DM Motor Group' : (/^\/sourcing-deposit\//.test(pathname) ? 'Vehicle Sourcing Deposit — DM Motor Group' : (/^\/checkout\//.test(pathname) ? 'Secure Checkout — DM Motor Group' : 'DM Motor Group — United States Automobile Dealership'))));
-  return String(html).replace(/__(TITLE|DESC|URL|IMG|TYPE|LD|OGVIDEO)__/g, (m, k) => ({
+  return String(html).replace(/__(TITLE|DESC|URL|IMG|TYPE|LD|OGVIDEO|TWCARD)__/g, (m, k) => ({
     TITLE: esc(title),
     DESC: esc(SPA_DESC),
     URL: esc(base + pathname),
@@ -56,6 +57,7 @@ function renderHtml(html, pathname, base, notFound = false) {
     TYPE: esc('website'),
     LD: '',
     OGVIDEO: '',
+    TWCARD: esc('summary_large_image'),
   }[k] || ''));
 }
 
@@ -272,6 +274,12 @@ export default {
       if (p === '/company' || p === '/verification') {
         const base = String(env.SITE_URL || `${url.protocol}//${url.hostname}`).replace(/\/+$/, '');
         return new Response(companyTrustHtml(base), { status: 200, headers: HTML });
+      }
+
+      /* embed player page (Twitter/X player card + video-first landing) */
+      const em = p.match(/^\/embed\/([^/]+)\/?$/);
+      if (em) {
+        return await embedOnRequest({ request, env, params: { slug: em[1] }, ctx });
       }
 
       /* per-vehicle SEO page */
