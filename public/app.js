@@ -1770,10 +1770,10 @@ async function viewHome() {
     </div>
   </section></div>
 
-  <div class="wrap"><section class="section">
+  ${testimonials.length ? `<div class="wrap"><section class="section">
     ${secHead('What our customers say', 'collected by the dealership')}
-    <div class="tcards">${testimonials.map((t) => `<div class="tcard reveal"><div class="stars">${'★'.repeat(t.rating)}${'☆'.repeat(5 - t.rating)}</div><p>“${esc(t.text)}”</p><b>${esc(t.name)}</b><span>${esc(t.location)}</span></div>`).join('') || '<div class="empty" style="grid-column:1/-1"><b>No published testimonials yet</b>Reviews appear here only after the dealership adds verified customer feedback.</div>'}</div>
-  </section></div>
+    <div class="tcards">${testimonials.map((t) => `<div class="tcard reveal"><div class="stars">${'★'.repeat(t.rating)}${'☆'.repeat(5 - t.rating)}</div><p>“${esc(t.text)}”</p><b>${esc(t.name)}</b><span>${esc(t.location)}</span></div>`).join('')}</div>
+  </section></div>` : ''}
 
   <div class="wrap"><section class="section" id="about">
     ${secHead('About DM Motor Group', 'who we are')}

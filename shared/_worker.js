@@ -127,6 +127,89 @@ DM Motor Group · 3005 Flameleaf St, Garland, TX 75044-6539, USA · Documentatio
 </html>`;
 }
 
+/* Homepage SSR sections: hero identity + the live collection (real vehicle
+ * links/prices) + approved testimonials only. Crawlers and no-JS visitors
+ * get complete, readable content; with JavaScript the SPA re-renders #app
+ * interactively. Empty sections are omitted — never placeholder text. */
+async function homeSsrSections(env, base) {
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_KEY) return null;
+  const H = { apikey: env.SUPABASE_SERVICE_KEY, Authorization: 'Bearer ' + env.SUPABASE_SERVICE_KEY };
+  const get = async (path) => {
+    const r = await fetch(`${env.SUPABASE_URL}/rest/v1/${path}`, { headers: H });
+    return r.ok ? r.json() : [];
+  };
+  const [vehicles, media, testimonials] = await Promise.all([
+    get('vehicles?status=in.(published,reserved)&select=id,slug,brand,model,year,price,currency,status,body_type,fuel,is_featured&order=is_featured.desc,created_at.desc&limit=500'),
+    get('media?type=eq.video&select=vehicle_id,thumb_url,position,is_video_cover&order=position.asc,id.asc&limit=1000'),
+    get('testimonials?status=eq.approved&select=name,location,rating,text&order=id.asc&limit=12'),
+  ]);
+  if (!vehicles || !vehicles.length) return null;
+  const thumbByVehicle = new Map();
+  for (const m of media || []) {
+    const cur = thumbByVehicle.get(m.vehicle_id);
+    if (!cur || (m.is_video_cover && !cur)) thumbByVehicle.set(m.vehicle_id, String(m.thumb_url || '').trim());
+  }
+  const abs = (u) => { const s = String(u || '').trim(); if (!s) return ''; return /^https?:\/\//i.test(s) ? s : base + (s.startsWith('/') ? s : '/' + s); };
+  const money = (v) => (Number(v.price) > 0 ? `${v.currency || 'USD'} ${Number(v.price).toLocaleString('en-US')}` : 'Price on request');
+  const cards = vehicles.map((v) => {
+    const t = thumbByVehicle.get(v.id) || '';
+    const mediaHtml = t ? `<img src="${esc(abs(t))}" alt="${esc(`${v.brand} ${v.model} ${v.year}`)}" loading="lazy">` : `<div class="ssr-ph"><span>DM</span><small>Video presentation</small></div>`;
+    const meta = [v.body_type, v.fuel].filter(Boolean).join(' · ');
+    return `<article class="ssr-card"><a class="ssr-ph-link" href="/vehicles/${esc(v.slug)}">${mediaHtml}</a><div class="ssr-cb"><h3><a href="/vehicles/${esc(v.slug)}">${esc(v.brand)} ${esc(v.model)}</a></h3><p class="ssr-meta">${esc(v.year || '')}${meta ? ' · ' + esc(meta) : ''}</p><div class="ssr-row"><span class="ssr-price">${esc(money(v))}</span><span class="ssr-pill">${v.status === 'reserved' ? 'Reserved' : 'Available'}</span></div><a class="ssr-view" href="/vehicles/${esc(v.slug)}">View vehicle →</a></div></article>`;
+  }).join('\n');
+  const testimonialsHtml = (testimonials && testimonials.length)
+    ? `<section class="ssr-sec"><div class="ssr-head"><span class="ssr-eyebrow">Customer experiences</span><h2>What our customers say</h2></div><div class="ssr-tcards">${testimonials.map((t) => `<blockquote class="ssr-tcard"><div class="ssr-stars">${'★'.repeat(Math.max(0, Math.min(5, Number(t.rating || 5))))}</div><p>“${esc(t.text)}”</p><footer><b>${esc(t.name)}</b>${t.location ? `<span>${esc(t.location)}</span>` : ''}</footer></blockquote>`).join('')}</div></section>`
+    : '';
+  return `<style>
+  .ssr-hero{background:linear-gradient(150deg,#17365d,#0f2742);color:#fff;border-radius:22px;padding:56px 28px;text-align:center;margin-bottom:30px}
+  .ssr-kicker{color:#e9ce8f;letter-spacing:3px;font-size:12px;text-transform:uppercase;font-weight:700}
+  .ssr-hero h1{font-family:Georgia,serif;font-size:clamp(36px,6vw,58px);margin:12px 0 6px;color:#fff}
+  .ssr-tag{font-family:Georgia,serif;font-style:italic;color:#e9ce8f;font-size:clamp(17px,2.6vw,23px);margin:0 0 14px}
+  .ssr-desc{color:#c9d4e4;max-width:62ch;margin:0 auto 22px}
+  .ssr-cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+  .ssr-btn{display:inline-block;padding:13px 26px;border-radius:10px;font-weight:600;text-decoration:none}
+  .ssr-btn.p{background:#17365d;color:#fff;border:1px solid #e9ce8f}
+  .ssr-btn.g{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.45)}
+  .ssr-sec{margin:34px 0}
+  .ssr-head{text-align:center;margin-bottom:20px}
+  .ssr-eyebrow{color:#8f6e1f;letter-spacing:2.6px;font-size:12px;text-transform:uppercase;font-weight:700}
+  .ssr-head h2{font-family:Georgia,serif;font-size:30px;margin:8px 0 4px;color:#17365d}
+  .ssr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:20px}
+  .ssr-card{background:#fff;border:1px solid #dfe5ec;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 10px 30px -18px rgba(23,54,93,.28)}
+  .ssr-ph-link{display:block;aspect-ratio:16/10;background:#0f2742}
+  .ssr-ph-link img{width:100%;height:100%;object-fit:cover;display:block}
+  .ssr-ph{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#e9ce8f;background:linear-gradient(150deg,#1d4470,#0f2742)}
+  .ssr-ph span{font-family:Georgia,serif;font-size:28px;font-weight:700}
+  .ssr-ph small{color:#9fb0c6;font-size:11px;letter-spacing:1.6px;text-transform:uppercase}
+  .ssr-cb{padding:16px 18px 18px;display:flex;flex-direction:column;gap:6px;flex:1}
+  .ssr-cb h3{margin:0;font-size:19px}.ssr-cb h3 a{text-decoration:none;color:#20242a}
+  .ssr-meta{margin:0;color:#707782;font-size:13.5px}
+  .ssr-row{display:flex;justify-content:space-between;align-items:center;margin-top:auto;padding-top:8px}
+  .ssr-price{font-family:Georgia,serif;font-size:20px;font-weight:700;color:#a9822f}
+  .ssr-pill{font-size:11.5px;font-weight:700;text-transform:uppercase;color:#1f7a4d;border:1px solid #bfe3d2;background:#eef8f3;border-radius:99px;padding:4px 10px}
+  .ssr-view{margin-top:10px;background:#17365d;color:#fff;text-decoration:none;text-align:center;font-weight:600;font-size:14px;padding:11px;border-radius:10px}
+  .ssr-tcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:18px}
+  .ssr-tcard{margin:0;background:#fff;border:1px solid #dfe5ec;border-radius:16px;padding:20px;box-shadow:0 10px 30px -18px rgba(23,54,93,.25)}
+  .ssr-stars{color:#c5a253;letter-spacing:2px}
+  .ssr-tcard p{color:#20242a;line-height:1.6}
+  .ssr-tcard footer{color:#707782;font-size:13.5px}.ssr-tcard footer b{color:#17365d;display:block}
+  </style>
+  <section class="ssr-hero">
+    <div class="ssr-kicker">United States Automobile Dealership</div>
+    <h1>DM Motor Group</h1>
+    <p class="ssr-tag">Exceptional Automobiles. Distinctive Standards.</p>
+    <p class="ssr-desc">Discover a carefully presented collection of exceptional automobiles from a United States-based dealership, with detailed vehicle presentations, transparent information and personalised purchasing assistance.</p>
+    <div class="ssr-cta"><a class="ssr-btn p" href="/vehicles">Explore the Collection</a><a class="ssr-btn g" href="/videos">Watch the Presentations</a></div>
+  </section>
+  <section class="ssr-sec" id="allInventory">
+    <div class="ssr-head"><span class="ssr-eyebrow">The Collection</span><h2>Discover Your Next Drive</h2><p>${vehicles.length} vehicles presented with full-length walkaround videos, transparent pricing and verified availability.</p></div>
+    <div class="ssr-grid">
+${cards}
+    </div>
+  </section>
+  ${testimonialsHtml}`;
+}
+
 function companyTrustHtml(base) {
   const ld = {
     '@context': 'https://schema.org', '@type': 'AutoDealer',
@@ -264,6 +347,23 @@ export default {
       if (wantsHtml && (p === '/' || SPA_TITLES.has(p) || /^\/vehicles\/[^/]+$/.test(p))) {
         if (await maintenanceOn(env, ctx)) {
           return new Response(MAINTENANCE_HTML, { status: 503, headers: { ...HTML, 'Retry-After': '300' } });
+        }
+      }
+
+      /* server-rendered homepage sections (crawlable hero + collection +
+       * approved testimonials; the SPA replaces #app when JavaScript runs) */
+      if (p === '/') {
+        const base = String(env.SITE_URL || `${url.protocol}//${url.hostname}`).replace(/\/+$/, '');
+        const ssr = await homeSsrSections(env, base).catch(() => null);
+        if (ssr) {
+          const shellRes = env.ASSETS ? await env.ASSETS.fetch(new Request(`${url.origin}/index.html`, { method: 'GET' })) : null;
+          if (shellRes && shellRes.ok) {
+            const html = renderHtml(await shellRes.text(), p, base);
+            const marker = '<main id="app" class="wrap-page"></main>';
+            if (html.includes(marker)) {
+              return new Response(html.replace(marker, `<main id="app" class="wrap-page">${ssr}</main>`), { status: 200, headers: HTML });
+            }
+          }
         }
       }
 

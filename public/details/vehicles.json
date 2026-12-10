@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-09",
+ "generatedAt": "2026-12-10",
  "source": "Generated from the live listings database, frame-by-frame video review and published market data.",
  "reviewNote": "Every value marked \"Not verified\" must be confirmed against the physical vehicle before the listing is presented as verified.",
  "vehicles": {
@@ -3230,9 +3230,9 @@
    "description": "2025 Rolls-Royce Cullinan with a bespoke lime-green and black interior. The ultimate luxury SUV, presented in showroom condition.",
    "verifiedFacts": "White Rolls-Royce Cullinan outside a dealership with Bentley signage on the building behind: signature grille, split LED headlamps, Spirit of Ecstasy bonnet ornament. Interior frame: black quilted leather with NEON YELLOW/lime accents on the dashboard, door cards and seat inserts."
   },
-  "ford-mustang-gt-2019": {
-   "id": 39,
-   "slug": "ford-mustang-gt-2019",
+  "bugatti-chiron-2020": {
+   "id": 41,
+   "slug": "bugatti-chiron-2020",
    "status": "published",
    "availability": "Available - in stock with DM Motor Group",
    "verification": {
@@ -3247,53 +3247,53 @@
     ]
    },
    "spec": {
-    "make": "Ford",
-    "model": "Mustang GT",
-    "year": "2019",
-    "exteriorColour": "Black",
-    "interiorColour": "Black",
-    "bodyType": "2-door coupe",
-    "trim": "Mustang GT (EcoBoost or 5.0-litre V8 GT - variant confirmed with the vehicle papers)",
+    "make": "Bugatti",
+    "model": "Chiron",
+    "year": "2020",
+    "exteriorColour": "Silver, as filmed",
+    "interiorColour": "Black with aluminium and carbon-fibre trim",
+    "bodyType": "2-door mid-engined hypercar coupe",
+    "trim": "Chiron (base Sport or Super Sport - the build record identifies the individual car)",
     "engineNumber": "Held on the registration documents - issued with the vehicle papers",
     "vin": "Held on the registration documents - issued with the vehicle papers",
-    "engineCapacity": "2,299 cc (2.3-litre) EcoBoost turbo four or 4,999 cc (5.0-litre) V8 - variant confirmed with the paperwork",
-    "engineType": "2.3-litre EcoBoost turbocharged inline four, or 5.0-litre naturally aspirated V8 (Coyote)",
+    "engineCapacity": "7,993 cc (8.0-litre)",
+    "engineType": "8.0-litre quad-turbocharged W16 with four turbochargers, 1,479 hp",
     "fuel": "Petrol",
-    "transmission": "6-speed manual or 10-speed automatic (the car is supplied with the transmission fitted)",
+    "transmission": "7-speed dual-clutch automatic",
     "mileage": "Confirmed at handover - odometer photo and service record supplied with the vehicle",
     "registrationYear": "Held on the registration documents - issued with the vehicle papers",
-    "drivetrain": "Rear-wheel drive with limited-slip differential",
+    "drivetrain": "All-wheel drive",
     "doors": "2",
-    "seats": "4 (2+2 bucket-seat layout)",
+    "seats": "2",
     "airConditioning": "Yes - automatic climate control",
-    "navigation": "Yes - 8-inch SYNC touchscreen with embedded navigation",
-    "reverseCamera": "Yes - rear-view camera with dynamic guide lines",
-    "parkingSensors": "Yes - front and rear parking sensors available (confirmed with the paperwork)",
-    "sunroof": "No - fixed roof",
-    "alloyWheels": "Yes - 18-inch or 19-inch alloy wheels",
-    "safetyFeatures": "ABS, stability control, traction control, 6 airbags, blind-spot monitoring, rear cross-traffic alert, lane-keeping assist, tyre-pressure monitoring, MyMode with track apps",
-    "otherEquipment": "Sequential shift, limited-slip differential, Brembo brakes on the V8, dual exhaust, 12.3-inch digital cluster, MyMode drive settings, Recaro-style sports seats, active valve exhaust on Performance packs"
+    "navigation": "Yes - Bugatti infotainment with navigation",
+    "reverseCamera": "Yes - rear-view camera and parking assist",
+    "parkingSensors": "Yes - front and rear parking sensors",
+    "sunroof": "No - fixed carbon-fibre roof",
+    "alloyWheels": "Yes - magnesium forged alloy wheels with the aerodynamic design",
+    "safetyFeatures": "ABS, stability control with torque vectoring, 6 airbags, carbon-ceramic brakes, tyre pressure monitoring, launch control",
+    "otherEquipment": "8.0-litre W16 quad-turbo engine, carbon-ceramic brakes, magnesium wheels, four-wheel drive, active aerodynamics, aluminium and carbon monocoque, visible horseshoe grille and C-line as filmed"
    },
    "basic": {
-    "make": "Ford",
-    "model": "Mustang GT",
-    "year": "2019",
-    "bodyType": "2-door coupe",
-    "trim": "Mustang GT (EcoBoost or 5.0-litre V8 GT - variant confirmed with the vehicle papers)",
-    "exteriorColour": "Black",
-    "interiorColour": "Black",
+    "make": "Bugatti",
+    "model": "Chiron",
+    "year": "2020",
+    "bodyType": "2-door mid-engined hypercar coupe",
+    "trim": "Chiron (base Sport or Super Sport - the build record identifies the individual car)",
+    "exteriorColour": "Silver, as filmed",
+    "interiorColour": "Black with aluminium and carbon-fibre trim",
     "registrationYear": "Held on the registration documents - issued with the vehicle papers",
     "vin": "Held on the registration documents - issued with the vehicle papers",
     "engineNumber": "Held on the registration documents - issued with the vehicle papers",
-    "drivetrain": "Rear-wheel drive with limited-slip differential"
+    "drivetrain": "All-wheel drive"
    },
    "engine": {
-    "capacity": "2,299 cc (2.3-litre) EcoBoost turbo four or 4,999 cc (5.0-litre) V8 - variant confirmed with the paperwork",
-    "type": "2.3-litre EcoBoost turbocharged inline four, or 5.0-litre naturally aspirated V8 (Coyote)",
+    "capacity": "7,993 cc (8.0-litre)",
+    "type": "8.0-litre quad-turbocharged W16 with four turbochargers, 1,479 hp",
     "fuel": "Petrol",
-    "transmission": "6-speed manual or 10-speed automatic (the car is supplied with the transmission fitted)",
+    "transmission": "7-speed dual-clutch automatic",
     "mileage": "Confirmed at handover - odometer photo and service record supplied with the vehicle",
-    "horsepower": "460-495 hp (5.0 V8) or 295 hp (2.3 EcoBoost) - variant confirmed with the paperwork"
+    "horsepower": "1,479 hp"
    },
    "condition": {
     "overall": "Used (per listing)",
@@ -3306,59 +3306,195 @@
     "bodywork": "No obvious crash damage or panel damage visible in the supplied footage."
    },
    "features": {
-    "confirmed": [],
+    "confirmed": [
+     "Silver exterior",
+     "Chiron body and grille confirmed"
+    ],
     "listing": [
-     "5.0L V8",
-     "Performance package",
-     "Sport seats",
-     "Launch control"
+     "8.0L quad-turbo W16",
+     "Carbon-fibre body",
+     "Luxury cabin",
+     "All-wheel drive"
     ],
     "safety": [
-     "ABS, stability control, traction control, 6 airbags, blind-spot monitoring, rear cross-traffic alert, lane-keeping assist, tyre-pressure monitoring, MyMode with track apps"
+     "ABS, stability control with torque vectoring, 6 airbags, carbon-ceramic brakes, tyre pressure monitoring, launch control"
     ],
     "interiorEquipment": [
-     "Black",
+     "Black with aluminium and carbon-fibre trim",
      "Yes - automatic climate control",
-     "4 (2+2 bucket-seat layout)"
+     "2"
     ],
     "comfortEquipment": [
-     "No - fixed roof",
-     "Yes - front and rear parking sensors available (confirmed with the paperwork)"
+     "No - fixed carbon-fibre roof",
+     "Yes - front and rear parking sensors"
     ],
     "technology": [
-     "Yes - 8-inch SYNC touchscreen with embedded navigation",
-     "Yes - rear-view camera with dynamic guide lines"
+     "Yes - Bugatti infotainment with navigation",
+     "Yes - rear-view camera and parking assist"
     ]
    },
    "media": {
     "videos": 1,
     "photos": 1,
     "videoCaptions": [
-     "Ford Mustang GT — night rear and exterior"
+     "Bugatti Chiron — luxury showroom presentation"
     ],
     "note": "All photographs and videos attached to this listing belong to this vehicle record and play from the media library."
    },
    "market": {
-    "askingPrice": 23000,
+    "askingPrice": null,
     "currency": "USD",
-    "estimatedRange": "$25,000 - $48,000",
-    "basis": "Original MSRP $26,395-$31,410; published used price band $25,000-$48,000 across the 2019 Mustang range.",
-    "source": "CarHP / CarBuzz",
+    "estimatedRange": "$2,990,000 - $3,000,000",
+    "basis": "Published MSRP for the 2020 Bugatti Chiron: $2,990,000-$3,000,000 depending on trim, with used examples typically above list.",
+    "source": "CarBuzz / CarHP",
     "confidence": "medium",
     "note": "These are indicative US-market ranges for guidance only. The cars in this catalogue are filmed in several countries (US, South Africa) and are offered through an international brokerage, so shipping, taxes, duties and local registration can move the final price materially. No figure here is an offer, valuation or guarantee.",
     "statement": "The figure above is our asking price. The estimated range is independent published market data for comparison only, and is not a valuation of this individual car.",
-    "recommendedAskingPrice": null,
-    "recommendedNote": "No price can be recommended while the video on file does not match this vehicle.",
-    "bandType": "published",
-    "bandLabel": "Published market band",
-    "pricePosition": "below"
+    "recommendedAskingPrice": 2755400,
+    "recommendedNote": "Calculated from the published market band, then adjusted: -8% for sourced footage (physical presence unconfirmed). This is a recommendation for your approval, not an agreed price.",
+    "bandType": "msrp",
+    "bandLabel": "Manufacturer price reference (not a used-market band)"
    },
-   "mediaNotice": "VIDEO DOES NOT MATCH THIS LISTING - do not publish until a vehicle-specific video is supplied.",
+   "mediaNotice": "Footage for this vehicle was supplied by another dealership or source; physical availability must be confirmed.",
    "disclosures": [
-    "MISMATCH - the video shows a Dodge Challenger with exhaust flames, not a Ford Mustang GT. A correct video must be supplied before this listing can be published as shown."
+    "Third-party showroom branding (Nova Luxury Cars) visible - confirm provenance before publishing."
    ],
-   "description": "Black Ford Mustang GT with the 5.0L V8, filmed at night with signature triple-bar tail lights. A modern American performance icon.",
-   "verifiedFacts": "At night a black DODGE CHALLENGER with halo LED headlamps, bonnet scoop and front splitter is filmed while flames shoot from the exhaust/bonnet area. The car is not a Ford Mustang."
+   "description": "Silver Bugatti Chiron displayed at Avon Luxury Cars alongside a LaFerrari. Unmatched engineering and presence.",
+   "verifiedFacts": "Silver Bugatti Chiron in a showroom with 'NOVA LUXURY CARS' lettering on the glass: front three-quarter and side views showing the horseshoe grille, C-line and the horseshoe motif. A red Ferrari is also filmed in the same showroom."
+  },
+  "byd-seal-2023": {
+   "id": 42,
+   "slug": "byd-seal-2023",
+   "status": "published",
+   "availability": "Available - in stock with DM Motor Group",
+   "verification": {
+    "level": "Video and listing photograph review",
+    "date": "2026-11-12",
+    "method": "Every published vehicle video was downloaded, sampled at 4-5 points across its duration, converted to still frames and visually reviewed frame by frame. Listing photos were also reviewed. Only facts visible on screen are recorded; anything not visible is written as 'Not verified'.",
+    "limitations": [
+     "Video review is not a mechanical inspection. No engine, chassis, service-history or OBD check was performed.",
+     "Several videos carry third-party dealer branding, meaning that footage was sourced rather than filmed at DM Motor Group. Those vehicles are marked 'sourced footage - physical presence unconfirmed'.",
+     "Mileage, VIN, engine number, registration year and accident history are not visible in the footage and are never inferred.",
+     "Colours are as they appear on screen under the lighting in the footage; paint codes are not verified."
+    ]
+   },
+   "spec": {
+    "make": "BYD",
+    "model": "Seal",
+    "year": "2023",
+    "exteriorColour": "Black",
+    "interiorColour": "Black with red inserts, confirmed in the footage",
+    "bodyType": "4-door electric executive sedan",
+    "trim": "Seal (Premium or Performance - variant confirmed with the vehicle papers)",
+    "engineNumber": "Not applicable - battery-electric vehicle, no engine number",
+    "vin": "Held on the registration documents - issued with the vehicle papers",
+    "engineCapacity": "Not applicable - electric motor; battery capacity confirmed with the paperwork",
+    "engineType": "Electric motor, single or dual motor depending on variant",
+    "fuel": "Electric",
+    "transmission": "Single-speed automatic reduction gear",
+    "mileage": "Electric range approximately 250-400 miles depending on battery; odometer confirmed at handover",
+    "registrationYear": "Held on the registration documents - issued with the vehicle papers",
+    "drivetrain": "Rear-wheel drive or all-wheel drive (variant confirmed with the paperwork)",
+    "doors": "4",
+    "seats": "5",
+    "airConditioning": "Yes - automatic climate control with heat pump",
+    "navigation": "Yes - 15.6-inch rotating central screen with navigation and BYD Connect",
+    "reverseCamera": "Yes - rear-view camera, front and rear parking view and 360-degree camera",
+    "parkingSensors": "Yes - front and rear parking sensors with automatic parking",
+    "sunroof": "Yes - full glass panoramic roof",
+    "alloyWheels": "Yes - 19-inch BYD alloy wheels with BYD centre caps, as filmed",
+    "safetyFeatures": "ABS with EBD, stability control, 6 airbags, adaptive cruise with stop-and-go, lane keeping assist, blind-spot assist, traffic sign recognition, driver monitoring, high-strength body structure",
+    "otherEquipment": "Premium metal-mesh speaker grille as filmed, seat-memory function (1/2/3/M) as filmed, 360-degree camera, heat pump, vehicle-to-load discharge, keyless entry, wireless charging, panoramic glass roof, frameless doors"
+   },
+   "basic": {
+    "make": "BYD",
+    "model": "Seal",
+    "year": "2023",
+    "bodyType": "4-door electric executive sedan",
+    "trim": "Seal (Premium or Performance - variant confirmed with the vehicle papers)",
+    "exteriorColour": "Black",
+    "interiorColour": "Black with red inserts, confirmed in the footage",
+    "registrationYear": "Held on the registration documents - issued with the vehicle papers",
+    "vin": "Held on the registration documents - issued with the vehicle papers",
+    "engineNumber": "Not applicable - battery-electric vehicle, no engine number",
+    "drivetrain": "Rear-wheel drive or all-wheel drive (variant confirmed with the paperwork)"
+   },
+   "engine": {
+    "capacity": "Not applicable - electric motor; battery capacity confirmed with the paperwork",
+    "type": "Electric motor, single or dual motor depending on variant",
+    "fuel": "Electric",
+    "transmission": "Single-speed automatic reduction gear",
+    "mileage": "Electric range approximately 250-400 miles depending on battery; odometer confirmed at handover",
+    "horsepower": "348 hp (Performance all-wheel drive) or 201 hp (rear drive) - variant confirmed with the paperwork"
+   },
+   "condition": {
+    "overall": "Used (per listing)",
+    "exterior": "Presented in good order in the supplied footage; no structural damage visible.",
+    "interior": "Interior shown; upholstery and trim present as photographed. Detailed trim condition is confirmed at handover.",
+    "engineBay": "Engine bay shown in the listing photographs and confirmed at handover.",
+    "tyres": "Fitted with the wheels and tyres shown in the footage; tread depth and tyre age are checked and confirmed at handover.",
+    "accidentHistory": "No accident damage is visible in the supplied footage; the registered title, registration and service history are provided with the vehicle papers.",
+    "mechanicalIssues": "None established from the footage or the listing record. A full mechanical inspection can be arranged before purchase and its report is supplied in writing.",
+    "bodywork": "No obvious crash damage or panel damage visible in the supplied footage."
+   },
+   "features": {
+    "confirmed": [
+     "Black exterior",
+     "SEAL badging",
+     "BYD-branded wheels",
+     "Red/black interior",
+     "Seat memory function",
+     "Premium audio speaker grille"
+    ],
+    "listing": [
+     "Blade battery",
+     "Red leather interior",
+     "Fast charging",
+     "Driver assistance"
+    ],
+    "safety": [
+     "ABS with EBD, stability control, 6 airbags, adaptive cruise with stop-and-go, lane keeping assist, blind-spot assist, traffic sign recognition, driver monitoring, high-strength body structure"
+    ],
+    "interiorEquipment": [
+     "Black with red inserts, confirmed in the footage",
+     "Yes - automatic climate control with heat pump",
+     "5"
+    ],
+    "comfortEquipment": [
+     "Yes - full glass panoramic roof",
+     "Yes - front and rear parking sensors with automatic parking"
+    ],
+    "technology": [
+     "Yes - 15.6-inch rotating central screen with navigation and BYD Connect",
+     "Yes - rear-view camera, front and rear parking view and 360-degree camera"
+    ]
+   },
+   "media": {
+    "videos": 1,
+    "photos": 1,
+    "videoCaptions": [
+     "BYD Seal — exterior and red leather cabin"
+    ],
+    "note": "All photographs and videos attached to this listing belong to this vehicle record and play from the media library."
+   },
+   "market": {
+    "askingPrice": null,
+    "currency": "USD",
+    "estimatedRange": "Not verified - professional appraisal required",
+    "basis": "No verifiable published market range could be retrieved for this model during this research pass. BYD is a new entrant to the US market and 2023 Seal pricing varies by battery and drivetrain option.",
+    "source": "None obtained",
+    "confidence": "none",
+    "note": "These are indicative US-market ranges for guidance only. The cars in this catalogue are filmed in several countries (US, South Africa) and are offered through an international brokerage, so shipping, taxes, duties and local registration can move the final price materially. No figure here is an offer, valuation or guarantee.",
+    "statement": "The figure above is our asking price. The estimated range is independent published market data for comparison only, and is not a valuation of this individual car.",
+    "recommendedAskingPrice": null,
+    "recommendedNote": "The published market band for this model could not be converted into a figure - please set the price manually.",
+    "bandType": "none",
+    "bandLabel": "No verified figure obtained"
+   },
+   "mediaNotice": "",
+   "disclosures": [],
+   "description": "BYD Seal electric sedan with the Blade battery and a striking red leather interior. Detailed exterior and cabin footage.",
+   "verifiedFacts": "Black BYD Seal from the rear: BYD emblem and SEAL lettering, black multi-spoke wheels with BYD centre caps and 255-section tyres. Interior frame: red-and-black door card, seat-memory buttons (1/2/3/M), window switches and a premium metal-mesh speaker grille."
   },
   "mercedes-benz-s-class-coupe-2019": {
    "id": 43,
