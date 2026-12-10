@@ -318,6 +318,52 @@ function privacyTrustHtml(base) {
   return trustShell('Privacy Policy — DM Motor Group', 'Privacy policy of DM Motor Group, a Texas-licensed motor vehicle dealer: what we collect, payment processing by PayPal, document protection, retention and your privacy rights.', '/privacy', body, base, ld);
 }
 
+/* Server-rendered Terms of Service (public, no login, no JavaScript needed).
+ * Text mirrors the in-app terms page; admin-editable legal settings are read
+ * live so the two never drift apart on the figures that can be edited. */
+async function termsTrustHtml(env, base) {
+  const ld = { '@context': 'https://schema.org', '@type': 'WebPage', name: 'Terms and Conditions of Sale — DM Motor Group', url: base + '/terms' };
+  let st = {};
+  try {
+    const r = await fetch(`${env.SUPABASE_URL}/rest/v1/settings?select=key,value&key=like.policy_%25`, {
+      headers: { apikey: env.SUPABASE_SERVICE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_KEY}` },
+    });
+    if (r.ok) { const rows = await r.json(); for (const row of rows || []) st[row.key] = String(row.value || ''); }
+  } catch {}
+  const depositPct = st.policy_deposit_percent || '10';
+  const body = `
+  <div class="crumb"><a href="/">Home</a> → Terms and Conditions</div>
+  <h1 class="info-title">Terms and conditions of sale</h1>
+  <p class="info-lede">These terms apply to every vehicle listed by DM Motor Group.</p>
+  <h2 class="info-h2">1. Who you are contracting with</h2>
+  <p class="info-p">The seller is DM Motor Group. These terms govern the sale of vehicles and the use of this website. Registered business details are available from our contact page before you enter into a sale.</p>
+  <h2 class="info-h2">2. Vehicle information and video</h2>
+  <p class="info-p">Each listing describes one vehicle. The video attached to a listing is supplied with it. Information is drawn from the video, manufacturer data and any supplied documents. Details that cannot be established are omitted, and vehicles with unresolved essential details are not published. Photographs are not used in place of video. We may correct a listing at any time, and a correction is not a change to these terms.</p>
+  <h2 class="info-h2">3. Prices, currency and taxes</h2>
+  <p class="info-p">The asking price is shown in the currency stated on the listing. Where you pay in a currency other than the listing currency, the amount you must transfer is calculated at the rate confirmed to you in writing. Registration, import duty, taxes, transport, insurance and any third-party inspection costs are not included unless we say so in writing.</p>
+  <h2 class="info-h2">4. Reservations and deposits</h2>
+  <p class="info-p">A reservation holds a vehicle once we have accepted the reservation terms in writing and received the agreed deposit (normally ${esc(depositPct)}% of the purchase price). The deposit is held against the purchase price and is refundable in the circumstances described in our refund and cancellation policy. A vehicle may carry only one live reservation.</p>
+  <h2 class="info-h2">5. Confirmation and records</h2>
+  <p class="info-p">Your order, reservation and enquiry history are recorded in your account. The agreed price, vehicle details and any deposit terms are confirmed in writing before the sale proceeds. We never ask you to send card numbers or passwords through messages.</p>
+  <h2 class="info-h2">6. Delivery, risk and insurance</h2>
+  <p class="info-p">Delivery or transport is arranged by agreement in writing. Risk passes to you when the vehicle is handed over or, where the vehicle is shipped, when it is loaded for carriage unless the parties agree otherwise in writing. Insurance during transit is arranged for the vehicle's value unless we agree a different amount with you.</p>
+  <h2 class="info-h2">7. Title, documents and condition</h2>
+  <p class="info-p">The vehicle is sold with the documents listed on the invoice. Ownership history, service records and inspection reports are provided where they are held and are marked as verified or unverified. Where a document has not been independently verified we say so. Vehicles are sold in the condition shown in the video and at handover, not as a representation of a condition we have not inspected.</p>
+  <h2 class="info-h2">8. Warranties and liability</h2>
+  <p class="info-p">No warranty is given as to the condition, suitability or fitness of a vehicle except as required by law or as expressly set out in the purchase agreement. Nothing in these terms limits your statutory rights or our liability for fraud or for anything that cannot lawfully be limited.</p>
+  <h2 class="info-h2">9. Your account and the website</h2>
+  <p class="info-p">You are responsible for keeping your account credentials confidential. You may not use the website to upload unlawful content, to interfere with its operation, or to scrape vehicle data for commercial republication.</p>
+  <h2 class="info-h2">10. Governing law</h2>
+  <p class="info-p">These terms are governed by the law of the place where the seller is established. If any part of these terms is found to be unenforceable, the rest continues to apply.</p>
+  <h2 class="info-h2">11. Changes</h2>
+  <p class="info-p">We may update these terms. The version in force at the time of your purchase is the version that applies to that purchase.</p>
+  <h2 class="info-h2">12. Social media publishing</h2>
+  <p class="info-p">Vehicle videos may be published to DM Motor Group's own YouTube and TikTok accounts through their official APIs after the account holder authorizes the connection. Videos are published only after a staff preview and explicit confirmation in our admin dashboard. Until TikTok approves our app for public posting, TikTok restricts API posts to private visibility and our admin interface says so. Vehicle information in social posts is drawn from the same listing record shown on this website; the listing page is the authoritative description and price.</p>
+  <h2 class="info-h2">13. How to contact us</h2>
+  <p class="info-p">Enquiries about these terms: <a href="mailto:sales@dmmotorgroup.com">sales@dmmotorgroup.com</a> or the <a href="/contact">contact page</a>.</p>`;
+  return trustShell('Terms and Conditions of Sale — DM Motor Group', 'Terms and conditions of sale of DM Motor Group, a United States automobile dealership: vehicle information, prices, reservations and deposits, delivery, title documents, warranties and social media publishing.', '/terms', body, base, ld);
+}
+
 const MAINTENANCE_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <title>Scheduled maintenance — DM Motor Group</title>
@@ -374,6 +420,10 @@ export default {
       if (p === '/privacy') {
         const base = String(env.SITE_URL || `${url.protocol}//${url.hostname}`).replace(/\/+$/, '');
         return new Response(privacyTrustHtml(base), { status: 200, headers: HTML });
+      }
+      if (p === '/terms') {
+        const base = String(env.SITE_URL || `${url.protocol}//${url.hostname}`).replace(/\/+$/, '');
+        return new Response(await termsTrustHtml(env, base), { status: 200, headers: HTML });
       }
       if (p === '/company' || p === '/verification') {
         const base = String(env.SITE_URL || `${url.protocol}//${url.hostname}`).replace(/\/+$/, '');
