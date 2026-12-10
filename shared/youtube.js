@@ -339,6 +339,7 @@ async function uploadChunk(env, pub, accessToken, totalBytes, buffer, start, end
 
 /** Upload the video for a claimed publication row, with resume support. */
 async function uploadVideo(env, pub, videoUrl, sizeBytes, meta) {
+  if (!sizeBytes || sizeBytes <= 0) throw err(502, 'The video file size could not be determined, so the upload was not started.');
   const accessToken = await getAccessToken(env);
   const contentType = 'video/mp4';
   let session = await ensureSession(env, accessToken, pub, meta, videoUrl, sizeBytes, contentType);
@@ -370,20 +371,25 @@ async function uploadVideo(env, pub, videoUrl, sizeBytes, meta) {
   throw err(502, 'The upload did not finish -------- YouTube still reports pending bytes.');
 }
 
-/** Set the thumbnail from the vehicle's stored frames (skipped if none). */
-export async function setThumbnailFromFrames(env, videoId) {
+/** Set the thumbnail from the vehicle's stored frames (skipped if none).
+ * `mediaId` is OUR media row (to find the vehicle); `youtubeVideoId` is the
+ * id YouTube assigned — thumbnails/set must target the YouTube id. */
+export async function setThumbnailFromFrames(env, mediaId, youtubeVideoId) {
   try {
     const accessToken = await getAccessToken(env);
-    const vids = await rest.get(env, 'media', { id: `eq.${videoId}`, select: 'vehicle_id' }).catch(() => []);
-    /* thumbnail frame: prefer the vehicle_frames table when available */
-    const rows = await rest.get(env, 'vehicle_frames', { vehicle_id: `eq.${vids[0] ? vids[0].vehicle_id : 0}`, select: 'url', order: 'position.asc', limit: '1' }).catch(() => []);
-    const url = rows && rows[0] && rows[0].url;
+    const vids = await rest.get(env, 'media', { id: `eq.${mediaId}`, select: 'vehicle_id,thumb_url' }).catch(() => []);
+    const thumbUrl = vids && vids[0] && vids[0].thumb_url;
+    let url = thumbUrl || '';
+    if (!url) {
+      const rows = await rest.get(env, 'vehicle_frames', { vehicle_id: `eq.${vids[0] ? vids[0].vehicle_id : 0}`, select: 'url', order: 'position.asc', limit: '1' }).catch(() => []);
+      url = (rows && rows[0] && rows[0].url) || '';
+    }
     if (!url) return { set: false, reason: 'no stored frames' };
     const img = await fetch(url);
     if (!img.ok) return { set: false, reason: 'frame not reachable' };
     const type = (img.headers.get('content-type') || 'image/jpeg').split(';')[0].trim().toLowerCase();
     const body = await img.arrayBuffer();
-    const r = await ytFetch(`thumbnails/set?uploadType=media&videoId=${encodeURIComponent(videoId)}`, accessToken, {
+    const r = await ytFetch(`thumbnails/set?uploadType=media&videoId=${encodeURIComponent(youtubeVideoId)}`, accessToken, {
       method: 'POST', headers: { 'content-type': /webp/.test(type) ? 'image/webp' : 'image/jpeg' }, body,
     });
     if (!r.ok) return { set: false, reason: `YouTube thumbnail rejected (HTTP ${r.status})` };
@@ -458,7 +464,7 @@ export async function publishOne(env, vehicle, { force = false } = {}) {
     }, true);
     await rest.update(env, 'youtube_settings', { id: 1 }, { last_run_at: nowIso(), last_error: null, updated_at: nowIso() }, true);
     let thumb = null;
-    if (s && s.auto_thumbnail !== false) thumb = await setThumbnailFromFrames(env, video.id).catch(() => null);
+    if (s && s.auto_thumbnail !== false) thumb = await setThumbnailFromFrames(env, video.id, videoId).catch(() => null);
     await logActivity(env, 'system', 'youtube_published', `#${vehicle.id} ${vehicle.brand} ${vehicle.model} -------- ${videoId}`).catch(() => {});
     return { ok: true, published: true, videoId, url: `https://youtu.be/${videoId}`, vehicleId: vehicle.id, thumbnail: thumb };
   } catch (e) {
@@ -471,8 +477,15 @@ export async function publishOne(env, vehicle, { force = false } = {}) {
   }
 }
 const videoSize = async (url) => {
-  const r = await fetch(url, { method: 'HEAD' });
-  const len = +(r.headers.get('content-length') || 0);
+  try {
+    const r = await fetch(url, { method: 'HEAD' });
+    const len = +(r.headers.get('content-length') || 0);
+    if (len) return len;
+  } catch {}
+  /* fallback: a 1-byte range request reveals the total in content-range */
+  const r = await fetch(url, { headers: { Range: 'bytes=0-0' } });
+  const m = String(r.headers.get('content-range') || '').match(/\/(\d+)$/);
+  const len = m ? +m[1] : 0;
   if (!len) throw new Error('size unknown');
   return len;
 };
