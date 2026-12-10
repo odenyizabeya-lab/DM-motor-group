@@ -1746,6 +1746,11 @@ async function youtubeAutomation() {
       <div id="ytQueue" class="muted">Loading queue…</div>
     </div>
 
+    <div class="panel" style="margin-top:16px"><h3>International marketing</h3>
+      <p class="muted">Every upload is optimized for buyers in the United States (New York, Los Angeles, Miami, Houston, Dallas, Atlanta, Chicago, Washington DC, San Francisco, Las Vegas), Europe (United Kingdom, Germany, France, Switzerland, Netherlands, Belgium, Italy, Spain, Sweden, Norway) and Asia-Pacific / Middle East (Singapore, Japan, South Korea, UAE, Qatar, Saudi Arabia, Hong Kong, Australia, Canada) — with your website link first in every description and UTM-tagged listing links.</p>
+      <div id="ytAnalytics" class="muted" style="margin-top:10px">Loading audience data…</div>
+    </div>
+
     <div class="panel" style="margin-top:16px"><h3>Publishing history</h3>
       <div id="ytHistory" class="muted">Loading history…</div>
     </div>`;
@@ -1821,11 +1826,20 @@ async function youtubeAutomation() {
     /* history */
     let hist = [];
     try { hist = await api('/api/admin/youtube/history'); } catch { hist = []; }
+    /* international audience (views by country when Analytics scope is connected) */
+    try {
+      const an = await api('/api/admin/youtube/analytics');
+      const box = $('#ytAnalytics');
+      if (box) box.innerHTML = an.enabled && an.rows && an.rows.length
+        ? `<div style="font-size:13.5px;margin-bottom:6px"><b>Views by country (last 28 days): ${Number(an.totals && an.totals.views || 0).toLocaleString()} total</b></div>` + an.rows.map((r) => `<div style="display:flex;justify-content:space-between;font-size:13.5px;padding:3px 0;border-bottom:1px solid var(--line)"><span>${esc(r.country || '—')}</span><b>${Number(r.views).toLocaleString()}</b></div>`).join('')
+        : `<span>${esc(an.reason || 'Connect YouTube again (approve the Analytics permission) to see views by country here. Twitter/website clicks are tracked via the UTM-tagged listing links in every description.')}</span>`;
+    } catch (e) { const box = $('#ytAnalytics'); if (box) box.innerHTML = `<span>${esc(e.message || 'Audience data unavailable.')}</span>`; }
     $('#ytHistory').innerHTML = hist.length
-      ? `<table class="table"><thead><tr><th>Vehicle</th><th>Video title</th><th>Published</th><th>Status</th><th></th></tr></thead><tbody>${hist.map((h) => `<tr>
+      ? `<table class="table"><thead><tr><th>Vehicle</th><th>Video title</th><th>Published</th><th>Website link</th><th>Status</th><th></th></tr></thead><tbody>${hist.map((h) => `<tr>
           <td>${esc((h.vehicle && h.vehicle.brand) || '')} ${esc((h.vehicle && h.vehicle.model) || '')} ${esc((h.vehicle && h.vehicle.year) || '')}</td>
           <td style="max-width:280px">${esc(h.videoTitle || '').slice(0, 120)}</td>
           <td>${fmtDate(h.publishedAt || h.createdAt)}</td>
+          <td>${h.linkVerified === true ? '<span class="badge-verified">✓ Verified</span>' : h.linkVerified === false ? '<span style="color:#e0705e">Missing</span>' : '<span class="muted">—</span>'}</td>
           <td>${h.status === 'published' ? `<span class="badge-verified">Published</span>` : h.status === 'failed' ? `<span style="color:#e0705e">Failed</span>` : `<span class="muted">${esc(h.status || 'queued')}</span>`}${h.error ? `<br><span class="muted" style="font-size:12.5px">${esc(h.error)}</span>` : ''}</td>
           <td class="num">${h.status === 'published' && h.youtubeUrl ? `<a class="btn btn-ghost sm" href="${escAttr(h.youtubeUrl)}" target="_blank" rel="noopener">Open</a>` : h.status === 'failed' ? `<button class="btn btn-ghost sm" data-retry="${h.id}">Retry</button>` : ''}</td>
         </tr>`).join('')}</tbody></table>`

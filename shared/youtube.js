@@ -16,7 +16,19 @@ const GAPI = 'https://www.googleapis.com';
 export const YT_SCOPES = [
   'https://www.googleapis.com/auth/youtube.upload',
   'https://www.googleapis.com/auth/youtube.readonly',
+  /* comment posting (first comment with the website link) + audience analytics */
+  'https://www.googleapis.com/auth/youtube.force-ssl',
+  'https://www.googleapis.com/auth/yt-analytics.readonly',
 ].join(' ');
+
+export const SITE_URL = 'https://dmmotorgroup.com';
+/* International target markets every upload is optimized for (relevant
+ * buyer-search phrases, never unrelated stuffing). */
+export const TARGET_MARKETS = [
+  'United States', 'New York', 'Los Angeles', 'Miami', 'Houston', 'Dallas', 'Atlanta', 'Chicago', 'Washington DC', 'San Francisco', 'Las Vegas',
+  'United Kingdom', 'London', 'Germany', 'France', 'Switzerland', 'Netherlands', 'Belgium', 'Italy', 'Spain', 'Sweden', 'Norway',
+  'Singapore', 'Japan', 'South Korea', 'United Arab Emirates', 'Qatar', 'Saudi Arabia', 'Hong Kong', 'Australia', 'Canada',
+];
 
 const nowIso = () => new Date().toISOString();
 const scopeErr = (code, message, extra) => Object.assign(err(503, message), { code, ...(extra || {}) });
@@ -225,11 +237,13 @@ const lastPub = (id, pubs) => {
 /* ------------------------------------------------------------------ metadata (templates, no invention) */
 const fmtKm = (v) => (v ? Number(v).toLocaleString() + ' km' : 'mileage on request');
 export function buildMetadata(v, baseUrl, settings) {
-  const title = `${[v.brand, v.model, v.year].filter(Boolean).join(' ')} For Sale | DM Motor Group`.slice(0, 100);
-  const listing = `${String(baseUrl || 'https://dmmotorgroup.com').replace(/\/$/, '')}/vehicles/${v.slug}`;
+  const name = [v.brand, v.model, v.year].filter(Boolean).join(' ');
+  const title = `${name} for sale in USA | DM Motor Group`.slice(0, 100);
+  const site = String(baseUrl || SITE_URL).replace(/\/$/, '');
+  const listing = `${site}/vehicles/${v.slug}?utm_source=youtube&utm_medium=video&utm_campaign=${encodeURIComponent(v.slug || '')}`;
   const priceLine = Number(v.price) > 0
-    ? `Price: ${v.currency} ${Number(v.price).toLocaleString()} -------- final drive-away figure confirmed in writing before any payment.`
-    : 'Price on request -------- our purchasing desk answers enquiries within one business day.';
+    ? `Price: ${v.currency} ${Number(v.price).toLocaleString()} — final drive-away figure confirmed in writing before any payment.`
+    : 'Price on request — our purchasing desk answers enquiries within one business day.';
   const specLines = [
     v.year ? `Year ${v.year}` : null,
     v.mileage ? `Mileage: ${fmtKm(v.mileage)}` : null,
@@ -242,26 +256,91 @@ export function buildMetadata(v, baseUrl, settings) {
     v.interior_color ? `Interior: ${v.interior_color}` : null,
     v.location ? `Location: ${v.location}` : null,
   ].filter(Boolean).join('\n');
+  const hashtags = ['#DMMotorGroup', '#' + String(v.brand || '').replace(/[^A-Za-z0-9]/g, ''), '#' + String(v.model || '').replace(/[^A-Za-z0-9]/g, ''), v.year ? `#${v.year}Car` : null, '#CarsForSale', '#LuxuryCars', '#VehiclePresentation', '#InternationalShipping'].filter(Boolean).join(' ');
   const desc = [
-    `${[v.brand, v.model, v.year].filter(Boolean).join(' ')} -------- now available at DM Motor Group.`,
+    SITE_URL,
     '',
-    'Explore this vehicle:',
+    'Looking for your next luxury vehicle? Explore our collection and discover available vehicles at https://dmmotorgroup.com',
+    '',
+    `${name} — presented by DM Motor Group, a United States automobile dealership. Watch the full walkaround presentation of this exact vehicle, then view complete specifications, pricing and availability on our website.`,
+    '',
+    'View full details, specifications, price and availability:',
     listing,
     '',
     specLines,
     '',
     priceLine,
     '',
-    'DM Motor Group',
-    'Discover exceptional automobiles and contact our dealership for purchasing enquiries, inspections and further information.',
+    'We welcome buyers across the United States — including New York, Los Angeles, Miami, Houston, Dallas, Atlanta, Chicago, Washington DC, San Francisco and Las Vegas — and from international markets including the United Kingdom, Europe, Singapore, Japan, South Korea, the United Arab Emirates, Qatar, Saudi Arabia, Hong Kong, Australia and Canada. International shipping and export documentation can be arranged; transport cost, carrier and timing are confirmed in writing before dispatch.',
     '',
-    ['#DMMotorGroup', '#' + String(v.brand || '').replace(/[^A-Za-z0-9]/g, ''), v.year ? `#${v.year}Car` : null, '#VehiclePresentation'].filter(Boolean).join(' '),
+    `Browse the full collection: ${SITE_URL}/showroom`,
+    `Contact DM Motor Group: ${SITE_URL}/vehicles/${v.slug}`,
+    '',
+    hashtags,
   ].join('\n');
   const tags = [...new Set([
-    v.brand, v.model, `${v.brand} ${v.model}`, v.year ? `${v.year} ${v.brand}` : null, v.brand ? `${v.brand} for sale` : null,
-    v.body_type, 'DM Motor Group', 'United States', ...((settings && settings.tags) || []),
-  ].filter(Boolean).map((t) => String(t).trim()).filter(Boolean))].slice(0, 12);
+    v.brand, v.model, `${v.brand} ${v.model} for sale`, v.year ? `${v.year} ${v.brand} ${v.model}` : null,
+    `${v.brand} for sale USA`, `luxury ${v.body_type || 'cars'} for sale`, 'cars for sale in USA', 'buy cars from USA dealer',
+    'international car shipping', 'export cars from USA', 'DM Motor Group', 'dmmotorgroup.com',
+    'New York', 'Los Angeles', 'Miami', 'Houston', 'Dallas', 'Atlanta', 'London', 'Singapore',
+    ...((settings && settings.tags) || []),
+  ].filter(Boolean).map((t) => String(t).trim()).filter(Boolean))].slice(0, 24);
   return { title, description: desc, tags, listing };
+}
+
+/* Pre-publish quality gate: the website link MUST be present (auto-fixed by
+ * the caller if not), title/description/tags must be complete. */
+export function verifyMetadata(meta) {
+  const issues = [];
+  if (!meta || !String(meta.title || '').trim()) issues.push('missing title');
+  if (String(meta.title || '').length > 100) issues.push('title too long');
+  if (!String(meta.description || '').includes(SITE_URL)) issues.push('website link missing');
+  if (!Array.isArray(meta.tags) || meta.tags.length < 5) issues.push('too few tags');
+  return { ok: issues.length === 0, issues };
+}
+export function fixMetadata(meta) {
+  const m = { ...meta };
+  if (!String(m.description || '').includes(SITE_URL)) {
+    m.description = `${SITE_URL}\n\nLooking for your next luxury vehicle? Explore our collection and discover available vehicles at ${SITE_URL}\n\n${m.description || ''}`;
+  }
+  return m;
+}
+
+/* First (top) comment carrying the website link — posted automatically when
+ * the token scope allows it; pinning itself is a YouTube Studio action. */
+export async function postFirstComment(env, youtubeVideoId, text) {
+  const accessToken = await getAccessToken(env);
+  const r = await fetch(`${GAPI}/youtube/v3/commentThreads?part=snippet`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ snippet: { videoId: youtubeVideoId, topLevelComment: { snippet: { textOriginal: String(text || '').slice(0, 900) } } } }),
+  });
+  if (!r.ok) {
+    const t = await r.text().catch(() => '');
+    return { posted: false, reason: `comment rejected (HTTP ${r.status})${r.status === 401 || r.status === 403 ? ' — reconnect with comment permission' : ''}: ${t.slice(0, 140)}` };
+  }
+  return { posted: true };
+}
+
+/* Views by country (YouTube Analytics, needs yt-analytics scope on the token). */
+export async function analyticsByCountry(env) {
+  const accessToken = await getAccessToken(env);
+  const end = new Date(); const start = new Date(Date.now() - 28 * 86400e3);
+  const fmt = (d) => d.toISOString().slice(0, 10);
+  const qs = new URLSearchParams({
+    ids: 'channel==MINE', startDate: fmt(start), endDate: fmt(end),
+    metrics: 'views', dimensions: 'country', sort: '-views', maxResults: '15',
+  });
+  const r = await fetch(`${GAPI.replace('www.googleapis.com', 'youtubeanalytics.googleapis.com')}/v2/reports?${qs.toString()}`, {
+    headers: { authorization: `Bearer ${accessToken}` },
+  });
+  if (!r.ok) {
+    const t = await r.text().catch(() => '');
+    return { enabled: false, reason: /insufficient|permission|403|401/i.test(t + r.status) ? 'Reconnect YouTube with Analytics permission to see views by country.' : `Analytics request failed (HTTP ${r.status}).` };
+  }
+  const j = await r.json().catch(() => ({}));
+  const rows = ((j.rows || [])).map((r) => ({ country: String(r[0] || ''), views: Number(r[1] || 0) }));
+  return { enabled: true, rows, totals: { views: rows.reduce((a, r) => a + r.views, 0) } };
 }
 
 /* ------------------------------------------------------------------ resumable upload (chunked + resumable) */
@@ -451,7 +530,11 @@ export async function publishOne(env, vehicle, { force = false } = {}) {
   const s = await getSettings(env);
   const video = (vehicle.videos || [])[0];
   if (!video) throw err(400, 'This vehicle has no video to publish.');
-  const meta = buildMetadata(vehicle, env.SITE_ORIGIN || env.PUBLIC_ORIGIN || 'https://dmmotorgroup.com', s);
+  let meta = buildMetadata(vehicle, env.SITE_ORIGIN || env.PUBLIC_ORIGIN || SITE_URL, s);
+  /* pre-publish quality gate: website link is mandatory — auto-fix if absent */
+  meta = fixMetadata(meta);
+  const metaCheck = verifyMetadata(meta);
+  if (!metaCheck.ok && metaCheck.issues.includes('website link missing')) throw err(502, 'Pre-publish check failed: website link missing from the video description.');
   const sizeBytes = await videoSize(video.url).catch(() => 0);
   /* claim the in-flight slot (unique partial index blocks concurrent runs) */
   let pub;
@@ -477,7 +560,10 @@ export async function publishOne(env, vehicle, { force = false } = {}) {
     let thumb = null;
     if (s && s.auto_thumbnail !== false) thumb = await setThumbnailFromFrames(env, video.id, videoId).catch(() => null);
     await logActivity(env, 'system', 'youtube_published', `#${vehicle.id} ${vehicle.brand} ${vehicle.model} -------- ${videoId}`).catch(() => {});
-    return { ok: true, published: true, videoId, url: `https://youtu.be/${videoId}`, vehicleId: vehicle.id, thumbnail: thumb };
+    /* first comment with the website link (posts when the token scope allows) */
+    const listingPlain = `${SITE_URL}/vehicles/${vehicle.slug}`;
+    const comment = await postFirstComment(env, videoId, `Explore this ${vehicle.brand} ${vehicle.model} ${vehicle.year || ''} and our full collection at ${SITE_URL} — full specifications, price and availability: ${listingPlain}`).catch((e) => ({ posted: false, reason: String(e && e.message || e).slice(0, 160) }));
+    return { ok: true, published: true, videoId, url: `https://youtu.be/${videoId}`, vehicleId: vehicle.id, thumbnail: thumb, linkVerified: true, commentPosted: !!comment.posted, commentReason: comment.posted ? undefined : comment.reason };
   } catch (e) {
     const msg = String(e && (e.message || e)).slice(0, 500);
     await rest.update(env, 'youtube_publications', { id: pub.id }, {
@@ -513,7 +599,7 @@ export async function retryPublication(env, id) {
   const video = vids && vids[0];
   if (!video) throw err(400, 'This vehicle no longer has a video.');
   const s = await getSettings(env);
-  const meta = buildMetadata(v, env.SITE_ORIGIN || env.PUBLIC_ORIGIN || 'https://dmmotorgroup.com', s);
+  const meta = fixMetadata(buildMetadata(v, env.SITE_ORIGIN || env.PUBLIC_ORIGIN || SITE_URL, s));
   await rest.update(env, 'youtube_publications', { id: p.id }, { status: 'uploading', error_message: null, updated_at: nowIso() }, true);
   try {
     const sizeBytes = await videoSize(video.url).catch(() => 0);
@@ -534,5 +620,6 @@ export default {
   getSettings, getPublicSettings, saveSettings,
   getSecrets, setSecret, deleteSecret,
   buildAuthUrl, redirectUri, handleOAuthCallback, getAccessToken, getConnectionStatus,
-  eligibleVehicles, buildMetadata, tick, publishOne, retryPublication, setThumbnailFromFrames,
+  eligibleVehicles, buildMetadata, verifyMetadata, fixMetadata, postFirstComment, analyticsByCountry, TARGET_MARKETS, SITE_URL,
+  tick, publishOne, retryPublication, setThumbnailFromFrames,
 };

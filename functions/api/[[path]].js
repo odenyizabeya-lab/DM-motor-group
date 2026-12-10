@@ -550,15 +550,36 @@ route('GET', '/api/admin/youtube/history', async ({ env, request }) => {
     ? await L.rest.get(env, 'vehicles', { id: `in.(${ids.join(',')})`, select: 'id,brand,model,year,slug' }).catch(() => [])
     : [];
   const vmap = new Map((vehicles || []).map((v) => [v.id, v]));
+  /* website-link verification against the live YouTube descriptions */
+  const linkOk = new Map();
+  try {
+    const ids = (rows || []).filter((p) => p.youtube_video_id && p.status === 'published').map((p) => p.youtube_video_id);
+    if (ids.length) {
+      const tok = await youtubeAutomation.getAccessToken(env);
+      const r = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${ids.join(',')}`, { headers: { authorization: `Bearer ${tok}` } });
+      if (r.ok) {
+        const j = await r.json().catch(() => ({}));
+        for (const it of (j.items || [])) linkOk.set(it.id, String((it.snippet && it.snippet.description) || '').includes('dmmotorgroup.com'));
+      }
+    }
+  } catch {}
   return L.json((rows || []).map((p) => ({
     id: p.id, vehicleId: p.vehicle_id,
     vehicle: (vmap.get(p.vehicle_id) || {}),
     slug: p.slug, videoTitle: p.video_title,
     status: p.status, privacyStatus: p.privacy_status,
     youtubeUrl: p.youtube_url, youtubeVideoId: p.youtube_video_id,
+    linkVerified: p.youtube_video_id ? (linkOk.has(p.youtube_video_id) ? linkOk.get(p.youtube_video_id) : null) : null,
     error: p.error_message, attempts: p.attempts,
     publishedAt: p.published_at, createdAt: p.created_at,
   })));
+});
+
+/* GET /api/admin/youtube/analytics — views by country (needs Analytics scope on the token) */
+route('GET', '/api/admin/youtube/analytics', async ({ env, request }) => {
+  await L.staff(env, request);
+  const out = await youtubeAutomation.analyticsByCountry(env).catch((e) => ({ enabled: false, reason: String((e && e.message) || e).slice(0, 200) }));
+  return L.json({ ok: true, ...out, markets: youtubeAutomation.TARGET_MARKETS });
 });
 
 /* GET /api/admin/youtube/queue — upcoming candidates (least recently promoted first) */
