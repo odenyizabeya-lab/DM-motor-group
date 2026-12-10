@@ -491,7 +491,7 @@ route('GET', '/api/admin/youtube/connect', async ({ env, request }) => {
   }
   const state = crypto.randomUUID();
   await youtubeAutomation.setSecret(env, 'youtube_oauth_state', state);
-  return L.json({ ok: true, url: youtubeAutomation.buildAuthUrl(env, clientId, state) });
+  return L.json({ ok: true, url: youtubeAutomation.buildAuthUrl(env, clientId, state, request.url) });
 });
 
 /* GET /api/youtube/callback — Google OAuth redirect target (public, state-guarded) */
@@ -509,7 +509,7 @@ route('GET', '/api/youtube/callback', async ({ env, request, url }) => {
       return redirect('error=invalid-state');
     }
     await youtubeAutomation.setSecret(env, 'youtube_oauth_state', ''); /* one-time */
-    const out = await youtubeAutomation.handleOAuthCallback(env, code);
+    const out = await youtubeAutomation.handleOAuthCallback(env, code, request.url);
     return redirect('connected=1&channel=' + encodeURIComponent(out.channelTitle || ''));
   } catch (e) {
     return redirect('error=' + encodeURIComponent(YT_JSON_ERR(e)).slice(0, 240));

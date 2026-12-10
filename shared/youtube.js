@@ -88,10 +88,10 @@ export async function deleteSecret(env, key) {
 }
 
 /* ------------------------------------------------------------------ OAuth 2.0 (authorization code) */
-export function buildAuthUrl(env, clientId, state) {
+export function buildAuthUrl(env, clientId, state, requestUrl) {
   const params = new URLSearchParams({
     client_id: clientId,
-    redirect_uri: redirectUri(env),
+    redirect_uri: redirectUri(env, requestUrl),
     response_type: 'code',
     scope: YT_SCOPES,
     access_type: 'offline',
@@ -100,7 +100,18 @@ export function buildAuthUrl(env, clientId, state) {
   });
   return `${GAPI.replace('www.googleapis.com', 'accounts.google.com')}/o/oauth2/v2/auth?${params.toString()}`;
 }
-export const redirectUri = (env) => `${env.SITE_ORIGIN || env.PUBLIC_ORIGIN || 'https://dmmotorgroup.com'}/api/youtube/callback`;
+/* The redirect URI sent to Google and the one exchanged at the callback
+ * MUST be byte-identical. Deriving it from the actual request origin (when
+ * it is our own domain) guarantees that; env values are only a fallback. */
+export const redirectUri = (env, requestUrl) => {
+  try {
+    if (requestUrl) {
+      const u = new URL(requestUrl);
+      if (/(^|\.)dmmotorgroup\.com$/i.test(u.hostname)) return `${u.origin}/api/youtube/callback`;
+    }
+  } catch {}
+  return `${env.SITE_ORIGIN || env.PUBLIC_ORIGIN || 'https://dmmotorgroup.com'}/api/youtube/callback`;
+};
 
 async function oauthTokenRequest(env, clientId, clientSecret, params) {
   const r = await fetch(`${GAPI.replace('www.googleapis.com', 'oauth2.googleapis.com')}/token`, {
@@ -113,13 +124,13 @@ async function oauthTokenRequest(env, clientId, clientSecret, params) {
 }
 
 /** Exchange the callback authorization code for tokens; store refresh token + channel identity. */
-export async function handleOAuthCallback(env, code) {
+export async function handleOAuthCallback(env, code, requestUrl) {
   const secrets = await getSecrets(env);
   const clientId = secrets.google_client_id || env.GOOGLE_CLIENT_ID || '';
   const clientSecret = secrets.google_client_secret || env.GOOGLE_CLIENT_SECRET || '';
   need(clientId, 'Google client id'); need(clientSecret, 'Google client secret');
   const tokens = await oauthTokenRequest(env, clientId, clientSecret, {
-    code, grant_type: 'authorization_code', redirect_uri: redirectUri(env),
+    code, grant_type: 'authorization_code', redirect_uri: redirectUri(env, requestUrl),
   });
   if (!tokens.refresh_token) {
     throw err(400, 'Google did not return a refresh token. Disconnect the channel and connect again (the consent screen must include offline access).');
