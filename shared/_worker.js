@@ -96,6 +96,7 @@ function trustShell(title, desc, path, bodyHtml, base, ld) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="tiktok-developers-site-verification" content="V7NSEG4gTaXiMtHzSBs020IR9no18Hs5">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${esc(base + path)}">

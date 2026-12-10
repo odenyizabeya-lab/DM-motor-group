@@ -49,6 +49,7 @@ export async function onRequest({ request, env, params }) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="tiktok-developers-site-verification" content="V7NSEG4gTaXiMtHzSBs020IR9no18Hs5">
 <title>${esc(name)} — DM Motor Group</title>
 <meta name="robots" content="noindex">
 <style>

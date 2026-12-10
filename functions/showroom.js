@@ -86,6 +86,7 @@ export async function onRequest({ request, env }) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="tiktok-developers-site-verification" content="V7NSEG4gTaXiMtHzSBs020IR9no18Hs5">
 <title>Vehicle Showroom — DM Motor Group | United States Automobile Dealership</title>
 <meta name="description" content="Browse ${vehicles.length} vehicles at the DM Motor Group showroom — luxury, SUV, sports and electric automobiles with full-length video presentations, transparent pricing and verified availability.">
 <link rel="canonical" href="${base}/showroom">
