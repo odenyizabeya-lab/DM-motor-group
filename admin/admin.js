@@ -1745,6 +1745,18 @@ async function tiktokAutomationPage() {
       <div id="ttQueue" class="muted">Loading queue…</div>
     </div>
 
+    <div class="panel" style="margin-top:16px"><h3>Demo &amp; sandbox checklist</h3>
+      <p class="muted">TikTok's "sandbox" for Content Posting is the unaudited mode: Inbox drafts work fully today; Direct Posts stay private (SELF_ONLY) until TikTok audits the app. This checklist updates live as you complete each step — record your demonstration in this order:</p>
+      <ol style="margin:12px 0 0 20px;line-height:2;font-size:14.5px">
+        <li id="ttDemo1">Client Key + Secret saved (server-side)</li>
+        <li id="ttDemo2">TikTok account connected via official consent screen</li>
+        <li id="ttDemo3">Caption preview generated and edited</li>
+        <li id="ttDemo4">Test video sent (Inbox draft appears in the TikTok app / Direct post recorded in history)</li>
+        <li id="ttDemo5">Disconnect works (tokens deleted immediately)</li>
+      </ol>
+      <p class="muted" style="margin-top:10px">Recording script: ① Admin → TikTok shows Not connected → ② paste credentials → Save → ③ Connect TikTok Account → consent screen (scopes visible) → Allow → Connected + display name → ④ Preview caption → edit a word → Publish → ⑤ open TikTok app → Inbox/Drafts shows the vehicle video → ⑥ back in Admin, history shows Uploaded ✓ Website link → ⑦ Disconnect → Not connected.</p>
+    </div>
+
     <div class="panel" style="margin-top:16px"><h3>Audience &amp; analytics</h3>
       <div id="ttAnalytics" class="muted">Loading…</div>
     </div>
@@ -1790,6 +1802,7 @@ video.list — show view/like/comment/share totals for published videos in the a
   if (hp.get('connected')) toast('✅ TikTok connected: ' + (hp.get('channel') || ''));
   else if (hp.get('error')) toast('TikTok connection failed: ' + hp.get('error'), true);
 
+  const setDemo = (id, done, label) => { const el = $(id); if (el) el.innerHTML = `${done ? '✅' : '⬜'} ${esc(label)}`; };
   const load = async () => {
     let st = null;
     try { st = await api('/api/admin/tiktok/status'); } catch (e) { $('#ttConnBody').innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
@@ -1831,6 +1844,9 @@ video.list — show view/like/comment/share totals for published videos in the a
         load();
       } catch (e) { toast(e.message, true); }
     });
+    /* demo checklist (live states) */
+    setDemo('#ttDemo1', !!(conn.clientConfigured && conn.clientSecretConfigured), 'Client Key + Secret saved (server-side)');
+    setDemo('#ttDemo2', !!conn.connected, 'TikTok account connected via official consent screen');
     /* settings form */
     const setVal = (id, v) => { const el = $(id); if (el) el.value = String(v); };
     setVal('#ttEnabled', s.enabled ? 'true' : 'false');
@@ -1869,6 +1885,7 @@ video.list — show view/like/comment/share totals for published videos in the a
           <td>${h.status === 'uploaded' ? `<span class="badge-verified">Uploaded</span>${h.publishId ? `<br><span class="muted" style="font-size:12px">ID ${esc(h.publishId)}</span>` : ''}` : h.status === 'failed' ? `<span style="color:#e0705e">Failed</span>${h.error ? `<br><span class="muted" style="font-size:12.5px">${esc(h.error)}</span>` : ''}` : `<span class="muted">${esc(h.status || 'queued')}</span>`}</td>
         </tr>`).join('')}</tbody></table>`
       : '<p class="muted">Nothing published yet. Preview a caption first, then Publish next video — or enable automation.</p>';
+    setDemo('#ttDemo4', hist.some((h) => h.status === 'uploaded' || h.status === 'published'), 'Test video sent (Inbox draft appears in the TikTok app / Direct post recorded in history)');
   };
 
   const publishNow = async (vehicleId, dryRun, captionOverride) => {
@@ -1879,6 +1896,7 @@ video.list — show view/like/comment/share totals for published videos in the a
       if (captionOverride) body.caption = captionOverride;
       const r = await api('/api/admin/tiktok/publish-now', { method: 'POST', body });
       if (dryRun) {
+        setDemo('#ttDemo3', true, 'Caption preview generated and edited');
         if (box) box.innerHTML = `<div class="panel" style="margin:0"><b>Caption preview — edit before publishing</b> <span class="muted">(${esc(r.mode || '')}${r.linkVerified ? ' · website link ✓' : ' · website link MISSING'})</span>
           <textarea id="ttCaptionEdit" rows="7" style="width:100%;margin-top:10px;font-family:inherit;font-size:13.5px">${esc(r.caption || '')}</textarea>
           <div class="rowbtns" style="margin-top:10px"><button class="btn btn-gold sm" id="ttPublishEdited">▶ Publish to TikTok with this caption</button></div>
