@@ -10,6 +10,7 @@
 import { onRequest as apiOnRequest } from '../functions/api/[[path]].js';
 import { onRequest as vehicleOnRequest } from '../functions/vehicles/[slug].js';
 import { onRequest as embedOnRequest } from '../functions/embed/[slug].js';
+import { onRequest as showroomOnRequest } from '../functions/showroom.js';
 import { onRequest as sitemapOnRequest } from '../functions/sitemap.xml.js';
 import { HTML_HEADERS } from './security.js';
 
@@ -274,6 +275,11 @@ export default {
       if (p === '/company' || p === '/verification') {
         const base = String(env.SITE_URL || `${url.protocol}//${url.hostname}`).replace(/\/+$/, '');
         return new Response(companyTrustHtml(base), { status: 200, headers: HTML });
+      }
+
+      /* server-rendered showroom (indexable vehicle listings for crawlers) */
+      if (p === '/showroom' || p === '/showroom/') {
+        return await showroomOnRequest({ request, env, params: {}, ctx });
       }
 
       /* embed player page (Twitter/X player card + video-first landing) */

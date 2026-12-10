@@ -23,6 +23,7 @@ export async function onRequest({ request, env }) {
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>${base}/</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>
   <url><loc>${base}/vehicles</loc><changefreq>daily</changefreq><priority>0.9</priority></url>
+  <url><loc>${base}/showroom</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq><priority>0.95</priority></url>
   <url><loc>${base}/videos</loc><changefreq>daily</changefreq><priority>0.8</priority></url>
   <url><loc>${base}/contact</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
   <url><loc>${base}/company</loc><lastmod>${today}</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
