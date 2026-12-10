@@ -824,12 +824,13 @@ const INFO_PAGES = {
       h2('9. Your account and the website') + p('You are responsible for keeping your account credentials confidential. You may not use the website to upload unlawful content, to interfere with its operation, or to scrape vehicle data for commercial republication.'),
       h2('10. Governing law') + p('These terms are governed by the law of the place where the seller is established. If any part of these terms is found to be unenforceable, the rest continues to apply.'),
       h2('11. Changes') + p('We may update these terms. The version in force at the time of your purchase is the version that applies to that purchase.'),
-      h2('12. How to contact us') + p(`Enquiries about these terms: ${esc(state.settings?.email_sales || 'sales@dmmotorgroup.com')} or the <a href="/contact">contact page</a>.`),
+      h2('12. Social media publishing') + p('Vehicle videos may be published to DM Motor Group\'s own YouTube and TikTok accounts through their official APIs after the account holder authorizes the connection. Videos are published only after a staff preview and explicit confirmation in our admin dashboard. Until TikTok approves our app for public posting, TikTok restricts API posts to private visibility and our admin interface says so. Vehicle information in social posts is drawn from the same listing record shown on this website; the listing page is the authoritative description and price.'),
+      h2('13. How to contact us') + p(`Enquiries about these terms: ${esc(state.settings?.email_sales || 'sales@dmmotorgroup.com')} or the <a href="/contact">contact page</a>.`),
     ],
   },
   privacy: {
     title: 'Privacy policy',
-    lede: 'How DM Motor Group collects, uses, protects and shares personal information. Effective December 8, 2026 · Version 1.2.',
+    lede: 'How DM Motor Group collects, uses, protects and shares personal information. Effective December 10, 2026 · Version 1.3.',
     blocks: [
       h2('1. Data controller') + p('This website and our vehicle sales, sourcing and export services are operated by <b>DM Motor Group</b> ("we", "us"), a United States motor vehicle dealer licensed in Texas (Dealer License P171725). Our principal office is <b>3005 Flameleaf St, Garland, TX 75044-6539, USA</b>. Our documentation and title office is <b>1325 Money St, Apt 23A, Augusta, KS 67010-1664, USA</b>. Entity registration and dealer licence details are stated in your purchase documents and can be verified with the relevant state dealer licensing authority. Privacy contact: <a href="mailto:privacy@dmmotorgroup.com">privacy@dmmotorgroup.com</a>.'),
       h2('2. What we collect') + ul([
@@ -850,13 +851,15 @@ const INFO_PAGES = {
       h2('7. Your privacy rights') + p('You may ask what personal information we hold about you, request a copy, ask us to correct it, or ask us to delete it where we are not required to keep it. You may also object to certain uses. Write to <a href="mailto:privacy@dmmotorgroup.com">privacy@dmmotorgroup.com</a> or to either office address above. We respond within 30 days and honour rights available under applicable United States state privacy laws, including California, Texas, Virginia, Colorado, Connecticut and Utah. We will not discriminate against you for exercising a privacy right. Where we cannot verify your identity, we may ask for reasonable proof before disclosing or deleting data.'),
       h2('8. Children') + p('Our services are for adults. We do not knowingly collect personal information from anyone under 16. If you believe a minor has given us information, contact us and we will delete it.'),
       h2('9. International customers') + p('If you contact us from outside the United States, your information is processed in the United States, where data protection rules may differ from those in your country. We rely on the necessity of processing to perform a contract or respond to your request, and we apply the safeguards described in this policy.'),
-      h2('10. Cookies and local storage') + p('Essential cookies and local storage entries keep you signed in, hold your comparison list and remember a vehicle you were viewing. You can clear them in your browser at any time; clearing them may sign you out.'),
-      h2('11. Version history') + ul([
+      h2('10. TikTok account connection') + p('Our administrator may connect the dealership\'s own TikTok account using TikTok Login Kit (OAuth). When connected, TikTok provides an account identifier (open ID), display name and avatar URL, plus OAuth access and refresh tokens. Tokens are stored only on our server in access-restricted storage, are refreshed automatically server-side, and are never exposed to your browser. We use this connection solely to upload and publish DM Motor Group vehicle videos (to drafts or directly, subject to TikTok\'s app approval) and to read basic statistics for our own posts (views, likes, comments, shares). We do not sell TikTok account data. You can disconnect at any time in TikTok → Settings → Security → Apps, or ask us at <a href="mailto:privacy@dmmotorgroup.com">privacy@dmmotorgroup.com</a> to delete the stored tokens and any remaining TikTok account data we hold; disconnecting in our Admin deletes the stored tokens immediately.'),
+      h2('11. Cookies and local storage') + p('Essential cookies and local storage entries keep you signed in, hold your comparison list and remember a vehicle you were viewing. You can clear them in your browser at any time; clearing them may sign you out.'),
+      h2('12. Version history') + ul([
+        '<b>v1.3 (December 10, 2026)</b> — Added TikTok account connection disclosure (OAuth data, token storage, disconnection and deletion).',
         '<b>v1.2 (December 8, 2026)</b> — Payment provider disclosure updated to PayPal.',
         '<b>v1.1 (December 8, 2026)</b> — Updated to the United States operating entity and offices, document security and access rules, and retention periods.',
         '<b>v1.0</b> — Initial policy.',
       ]),
-      h2('12. Contact') + p('Privacy questions or requests: <a href="mailto:privacy@dmmotorgroup.com">privacy@dmmotorgroup.com</a> · General enquiries: <a href="mailto:sales@dmmotorgroup.com">sales@dmmotorgroup.com</a> · Monday–Saturday, 09:00–19:00 Central Time.'),
+      h2('13. Contact') + p('Privacy questions or requests: <a href="mailto:privacy@dmmotorgroup.com">privacy@dmmotorgroup.com</a> · General enquiries: <a href="mailto:sales@dmmotorgroup.com">sales@dmmotorgroup.com</a> · Monday–Saturday, 09:00–19:00 Central Time.'),
     ],
   },
   refund: {

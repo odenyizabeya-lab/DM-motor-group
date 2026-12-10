@@ -1755,6 +1755,34 @@ async function tiktokAutomationPage() {
 
     <div class="panel" style="margin-top:16px"><h3>TikTok audit readiness</h3>
       <p class="muted" style="line-height:1.7">Until TikTok audits this app, Direct posts are forced private (SELF_ONLY) and the account must be private at posting time — Inbox drafts are the supported workflow today. For audit approval TikTok requires: the in-app posting UX below, a privacy policy URL (yours: /privacy), domain/URL verification if using PULL_FROM_URL (we use FILE_UPLOAD, so not required), and app review with screenshots/video. When the audit passes, set “App audited by TikTok?” above to Yes and choose Public privacy. Target markets optimized in every caption: United States (New York, Los Angeles, Miami, Houston, Dallas, Atlanta, Chicago, Washington DC, San Francisco, Las Vegas), United Kingdom, Germany, France, Switzerland, Netherlands, Belgium, Italy, Spain, Sweden, Norway, Singapore, Japan, South Korea, UAE, Qatar, Saudi Arabia, Hong Kong, Australia, Canada. Links in TikTok captions are not clickable — the website address is included as text and should also be added to your TikTok profile bio link.</p>
+    </div>
+
+    <div class="panel" style="margin-top:16px"><h3>App review preparation (paste-ready)</h3>
+      <p class="muted">Everything TikTok reviewers needmost is below. Full text is also saved in the project as <b>docs/TIKTOK-APP-REVIEW.md</b>.</p>
+      <details style="margin-top:10px"><summary><b>App description for review</b></summary>
+      <pre style="white-space:pre-wrap;font-family:inherit;font-size:13px;margin-top:8px">DM Motor Group (dmmotorgroup.com) is a US automobile dealership. This app publishes the dealership's own vehicle walkaround videos to its own TikTok account. An admin signs in with TikTok Login Kit, previews/edits the auto-generated caption, confirms, and the video is uploaded via the Content Posting API — either to the account's drafts (Inbox, video.upload scope) or as a direct post (video.publish scope). Every caption includes our website link for viewers to book viewings and enquiries. No user data is sold or shared.</pre></details>
+      <details style="margin-top:8px"><summary><b>Why each permission is requested</b></summary>
+      <pre style="white-space:pre-wrap;font-family:inherit;font-size:13px;margin-top:8px">user.info.basic — show the connected account's display name in our admin dashboard and identify the authorized account.
+video.upload — upload vehicle videos to the authorized account's inbox/drafts (Inbox mode).
+video.publish — Direct Post of the dealership's own vehicle videos after the admin previews and confirms the exact caption and privacy level in our dashboard.
+video.list — show view/like/comment/share totals for published videos in the admin dashboard.</pre></details>
+      <details style="margin-top:8px"><summary><b>Demonstration workflow (record this)</b></summary>
+      <pre style="white-space:pre-wrap;font-family:inherit;font-size:13px;margin-top:8px">1. Register/login at dmmotorgroup.com admin → TikTok Automation shows Not connected.
+2. Paste Client Key/Secret in the credentials fields → Save.
+3. Click Connect TikTok Account → TikTok consent screen (scopes shown) → Allow.
+4. Back in Admin: Connected + display name shown.
+5. Publishing controls → Preview caption → edit text → Publish to TikTok.
+6. History shows Uploading → Uploaded with publish ID; Inbox mode: open TikTok app → Inbox/drafts → video ready to post with caption.
+7. Disconnect → status returns to Not connected (tokens deleted server-side).</pre></details>
+      <details style="margin-top:8px"><summary><b>Submission checklist</b></summary>
+      <pre style="white-space:pre-wrap;font-family:inherit;font-size:13px;margin-top:8px">☑ Redirect URI registered: https://dmmotorgroup.com/api/tiktok/callback
+☑ Privacy Policy live: https://dmmotorgroup.com/privacy (includes TikTok data section)
+☑ Terms live: https://dmmotorgroup.com/terms
+☑ Website live with working preview→confirm→publish flow in Admin → TikTok Automation
+☑ Demo video recorded following the workflow above
+☑ App icon, category and support email (sales@dmmotorgroup.com) set in the TikTok app record
+☐ Domain verification (only needed for PULL_FROM_URL — this integration uses FILE_UPLOAD)
+☐ Submit for review; unaudited Direct Posts remain SELF_ONLY until TikTok approves</pre></details>
     </div>`;
 
   const hashQ = (location.hash.split('?')[1] || '');
@@ -1770,6 +1798,7 @@ async function tiktokAutomationPage() {
         <div><label>Connection status</label><div>${conn.connected ? '<span class="badge-verified">Connected</span>' : '<span class="badge-verified" style="border-color:#7a3b3b">Not connected</span>'}</div></div>
         <div><label>Display name</label><div>${esc(conn.displayName || '—')}</div></div>
         <div><label>Client configured</label><div>${conn.clientConfigured && conn.clientSecretConfigured ? 'Yes' : '<span style="color:#e0705e">No — add Client Key + Secret below</span>'}</div></div>
+        <div><label>Access token</label><div>${conn.connected ? (conn.tokenExpiresAt ? `${esc(fmtDate(conn.tokenExpiresAt))} ${conn.tokenValid ? '<span class="badge-verified">Valid</span>' : '<span class="muted">(refreshes automatically on next use)</span>'}` : 'Stored (refresh on use)') : '—'}</div></div>
         <div><label>Last error</label><div>${esc(s.last_error || '—')}</div></div>
       </div>
       <div class="rowbtns" style="margin-top:12px">
@@ -1842,13 +1871,25 @@ async function tiktokAutomationPage() {
       : '<p class="muted">Nothing published yet. Preview a caption first, then Publish next video — or enable automation.</p>';
   };
 
-  const publishNow = async (vehicleId, dryRun) => {
+  const publishNow = async (vehicleId, dryRun, captionOverride) => {
     const box = $('#ttPreviewBox');
     if (box && !dryRun) box.innerHTML = '<p class="muted">Uploading to TikTok… keep this tab open.</p>';
     try {
-      const r = await api('/api/admin/tiktok/publish-now', { method: 'POST', body: vehicleId ? { vehicleId, dryRun } : { dryRun } });
+      const body = vehicleId ? { vehicleId, dryRun } : { dryRun };
+      if (captionOverride) body.caption = captionOverride;
+      const r = await api('/api/admin/tiktok/publish-now', { method: 'POST', body });
       if (dryRun) {
-        if (box) box.innerHTML = `<div class="panel" style="margin:0"><b>Caption preview</b> <span class="muted">(${esc(r.mode || '')}${r.linkVerified ? ' · website link ✓' : ' · website link MISSING'})</span><pre style="white-space:pre-wrap;margin:10px 0 0;font-family:inherit;font-size:13.5px">${esc(r.caption || '')}</pre></div>`;
+        if (box) box.innerHTML = `<div class="panel" style="margin:0"><b>Caption preview — edit before publishing</b> <span class="muted">(${esc(r.mode || '')}${r.linkVerified ? ' · website link ✓' : ' · website link MISSING'})</span>
+          <textarea id="ttCaptionEdit" rows="7" style="width:100%;margin-top:10px;font-family:inherit;font-size:13.5px">${esc(r.caption || '')}</textarea>
+          <div class="rowbtns" style="margin-top:10px"><button class="btn btn-gold sm" id="ttPublishEdited">▶ Publish to TikTok with this caption</button></div>
+          <p class="muted" style="margin-top:8px">Nothing is published until you press the button above. In Inbox mode the video arrives as a draft in your TikTok inbox with this caption ready to paste.</p></div>`;
+        const pb = $('#ttPublishEdited');
+        if (pb) pb.onclick = async () => {
+          const cap = ($('#ttCaptionEdit') || {}).value || '';
+          if (!cap.includes('dmmotorgroup.com')) { toast('The caption must include your website link https://dmmotorgroup.com', true); return; }
+          if (!confirm('Publish this video to TikTok with the edited caption?')) return;
+          publishNow(r.vehicleId, false, cap);
+        }
       } else if (r.skipped) {
         toast(r.reason || 'Nothing to publish right now.', true);
       } else if (r.published || r.ok) {

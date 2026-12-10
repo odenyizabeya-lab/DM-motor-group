@@ -164,6 +164,7 @@ export async function getConnectionStatus(env) {
   const secrets = await getSecrets(env);
   const clientKey = secrets.tiktok_client_key || env.TIKTOK_CLIENT_KEY || '';
   const hasSecret = !!(secrets.tiktok_client_secret || env.TIKTOK_CLIENT_SECRET || '');
+  const expiresAt = Number(secrets.tiktok_expires_at || 0);
   return {
     connected: !!secrets.tiktok_refresh_token,
     displayName: secrets.tiktok_display_name || '',
@@ -171,6 +172,8 @@ export async function getConnectionStatus(env) {
     clientConfigured: !!clientKey,
     clientSecretConfigured: hasSecret,
     clientKeyMasked: clientKey ? clientKey.slice(0, 6) + '…' + clientKey.slice(-6) : '',
+    tokenExpiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
+    tokenValid: !!secrets.tiktok_access_token && expiresAt > Date.now(),
   };
 }
 export async function creatorInfo(env) {
@@ -297,13 +300,45 @@ async function uploadVideoFile(env, accessToken, mode, vehicle, video, caption, 
   return { publishId };
 }
 
+/* ---------------- direct-post status checks ---------------- */
+export async function checkStatus(env, pub) {
+  if (!pub || pub.mode !== 'direct' || !pub.publishId) return pub;
+  try {
+    const accessToken = await getAccessToken(env);
+    const r = await fetch(`${apiBase(env)}/v2/post/publish/status/fetch/`, {
+      method: 'POST', headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ publish_id: pub.publishId }), signal: AbortSignal.timeout(20000),
+    });
+    const j = await r.json().catch(() => ({}));
+    const d = (j.data || {});
+    const st = String(d.status || '').toUpperCase();
+    if (st === 'PUBLISH_COMPLETE') {
+      pub.status = 'published';
+      if (d.public_video_url) pub.publicUrl = d.public_video_url;
+      pub.error = null;
+    } else if (st.startsWith('FAILED')) {
+      pub.status = 'failed';
+      pub.error = String(d.fail_reason || st).slice(0, 300);
+    } else if (st) {
+      pub.status = 'processing';
+    }
+    await savePublication(env, pub);
+  } catch {}
+  return pub;
+}
+export async function refreshStatuses(env, pubs) {
+  const pending = (pubs || []).filter((p) => p.mode === 'direct' && p.publishId && (p.status === 'uploaded' || p.status === 'processing')).slice(0, 10);
+  for (const p of pending) await checkStatus(env, p).catch(() => {});
+  return pubs;
+}
+
 /* ---------------- publish one vehicle ---------------- */
-export async function publishOne(env, vehicle, { mode } = {}) {
+export async function publishOne(env, vehicle, { mode, captionOverride } = {}) {
   const s = await getSettings(env);
   const useMode = mode === 'direct' || mode === 'inbox' ? mode : (s.mode || 'inbox');
   const video = (vehicle.videos || [])[0];
   if (!video) throw err(400, 'This vehicle has no video to publish.');
-  let caption = fixCaption(buildCaption(vehicle));
+  let caption = fixCaption(String(captionOverride || '').trim() || buildCaption(vehicle));
   const check = verifyCaption(caption);
   if (!check.ok) caption = fixCaption(caption);
   const ref = 'tt' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -380,6 +415,6 @@ export async function analytics(env) {
 export default {
   getSecrets, setSecret, deleteSecret, getSettings, saveSettings, listPublications,
   buildAuthUrl, redirectUri, handleOAuthCallback, getAccessToken, getConnectionStatus, creatorInfo,
-  buildCaption, verifyCaption, fixCaption, eligibleVehicles, publishOne, tick, analytics,
+  buildCaption, verifyCaption, fixCaption, eligibleVehicles, publishOne, checkStatus, refreshStatuses, tick, analytics,
   TARGET_MARKETS, SITE_URL, TIKTOK_SCOPES,
 };

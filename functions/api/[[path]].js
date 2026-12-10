@@ -733,7 +733,9 @@ route('PUT', '/api/admin/tiktok/settings', async ({ env, request, ctx }) => {
 });
 route('GET', '/api/admin/tiktok/history', async ({ env, request }) => {
   await L.staff(env, request);
-  const rows = await tiktokAutomation.listPublications(env).catch(() => []);
+  let rows = await tiktokAutomation.listPublications(env).catch(() => []);
+  /* refresh Processing → Published/Failed from TikTok before showing */
+  rows = await tiktokAutomation.refreshStatuses(env, rows).catch(() => rows);
   const ids = [...new Set(rows.map((r) => r.vehicleId).filter(Boolean))];
   const vehicles = ids.length
     ? await L.rest.get(env, 'vehicles', { id: `in.(${ids.join(',')})`, select: 'id,brand,model,year,slug' }).catch(() => [])
@@ -770,7 +772,7 @@ route('POST', '/api/admin/tiktok/publish-now', async ({ env, request, ctx }) => 
   const elig = await tiktokAutomation.eligibleVehicles(env, s.frequency_days || 30, 200);
   const target = elig.find((x) => x.id === vehicleId);
   if (!target) throw L.err(409, 'This vehicle is not eligible right now (already sent recently, or not published/available). Use the queue to pick another vehicle.');
-  const out = await tiktokAutomation.publishOne(env, target, { mode: String(b.mode || '') || undefined });
+  const out = await tiktokAutomation.publishOne(env, target, { mode: String(b.mode || '') || undefined, captionOverride: String(b.caption || '').slice(0, 2200) });
   if (u) L.logActivity(env, u.email, 'tiktok_publish_now', `#${vehicleId} → ${out.published ? out.publishId : (out.error || 'not published')}`).catch(() => {});
   return L.json(out);
 });

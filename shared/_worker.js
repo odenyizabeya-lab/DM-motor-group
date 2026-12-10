@@ -273,7 +273,7 @@ function privacyTrustHtml(base) {
   const body = `
   <div class="crumb"><a href="/">Home</a> → Privacy Policy</div>
   <h1 class="info-title">Privacy policy</h1>
-  <p class="info-lede">How DM Motor Group collects, uses, protects and shares personal information. Effective December 8, 2026 · Version 1.2.</p>
+  <p class="info-lede">How DM Motor Group collects, uses, protects and shares personal information. Effective December 10, 2026 · Version 1.3.</p>
   <h2 class="info-h2">1. Data controller</h2>
   <p class="info-p">This website and our vehicle sales, sourcing and export services are operated by <b>DM Motor Group</b> ("we", "us"), a United States motor vehicle dealer licensed in Texas (Dealer License P171725). Our principal office is <b>3005 Flameleaf St, Garland, TX 75044-6539, USA</b>. Our documentation and title office is <b>1325 Money St, Apt 23A, Augusta, KS 67010-1664, USA</b>. Privacy contact: <a href="mailto:privacy@dmmotorgroup.com">privacy@dmmotorgroup.com</a>.</p>
   <h2 class="info-h2">2. What we collect</h2>
@@ -302,15 +302,18 @@ function privacyTrustHtml(base) {
   <p class="info-p">Our services are for adults. We do not knowingly collect personal information from anyone under 16. If you believe a minor has given us information, contact us and we will delete it.</p>
   <h2 class="info-h2">9. International customers</h2>
   <p class="info-p">If you contact us from outside the United States, your information is processed in the United States, where data protection rules may differ from those in your country. We rely on the necessity of processing to perform a contract or respond to your request, and we apply the safeguards described in this policy.</p>
-  <h2 class="info-h2">10. Cookies and local storage</h2>
+  <h2 class="info-h2">10. TikTok account connection</h2>
+  <p class="info-p">Our administrator may connect the dealership's own TikTok account using TikTok Login Kit (OAuth). When connected, TikTok provides an account identifier (open ID), display name and avatar URL, plus OAuth access and refresh tokens. Tokens are stored only on our server in access-restricted storage, are refreshed automatically server-side, and are never exposed to your browser. We use this connection solely to upload and publish DM Motor Group vehicle videos (to drafts or directly, subject to TikTok's app approval) and to read basic statistics for our own posts (views, likes, comments, shares). We do not sell TikTok account data. You can disconnect at any time in TikTok → Settings → Security → Apps, or ask us at <a href="mailto:privacy@dmmotorgroup.com">privacy@dmmotorgroup.com</a> to delete the stored tokens and any remaining TikTok account data we hold; disconnecting in our Admin deletes the stored tokens immediately.</p>
+  <h2 class="info-h2">11. Cookies and local storage</h2>
   <p class="info-p">Essential cookies and local storage entries keep you signed in, hold your comparison list and remember a vehicle you were viewing. You can clear them in your browser at any time; clearing them may sign you out.</p>
-  <h2 class="info-h2">11. Version history</h2>
+  <h2 class="info-h2">12. Version history</h2>
   <ul class="info-ul">
+    <li><b>v1.3 (December 10, 2026)</b> — Added TikTok account connection disclosure (OAuth data, token storage, disconnection and deletion).</li>
     <li><b>v1.2 (December 8, 2026)</b> — Payment provider disclosure updated to PayPal.</li>
     <li><b>v1.1 (December 8, 2026)</b> — Updated to the United States operating entity and offices, document security and access rules, and retention periods.</li>
     <li><b>v1.0</b> — Initial policy.</li>
   </ul>
-  <h2 class="info-h2">12. Contact</h2>
+  <h2 class="info-h2">13. Contact</h2>
   <p class="info-p">Privacy questions or requests: <a href="mailto:privacy@dmmotorgroup.com">privacy@dmmotorgroup.com</a> · General enquiries: <a href="mailto:sales@dmmotorgroup.com">sales@dmmotorgroup.com</a> · Monday–Saturday, 09:00–19:00 Central Time.</p>`;
   return trustShell('Privacy Policy — DM Motor Group', 'Privacy policy of DM Motor Group, a Texas-licensed motor vehicle dealer: what we collect, payment processing by PayPal, document protection, retention and your privacy rights.', '/privacy', body, base, ld);
 }
