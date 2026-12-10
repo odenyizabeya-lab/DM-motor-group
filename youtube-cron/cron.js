@@ -16,25 +16,28 @@ export default {
 };
 
 async function run(env) {
-  const url = env.TICK_URL || 'https://dmmotorgroup.com/api/internal/youtube/tick';
   const key = env.INTERNAL_KEY;
   if (!key) {
-    console.log('[dm-youtube-cron] INTERNAL_KEY is not set — nothing to do. Add it with: wrangler secret put INTERNAL_KEY');
+    console.log('[dm-cron] INTERNAL_KEY is not set — nothing to do. Add it with: wrangler secret put INTERNAL_KEY');
     return;
   }
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 55_000);
-  try {
-    const r = await fetch(url, {
-      method: 'POST',
-      headers: { 'x-internal-key': key },
-      signal: controller.signal,
-    });
-    const body = await r.text();
-    console.log('[dm-youtube-cron] tick', r.status, body.slice(0, 400));
-  } catch (e) {
-    console.log('[dm-youtube-cron] tick failed:', String((e && e.message) || e));
-  } finally {
-    clearTimeout(timeout);
+  /* one worker drives both YouTube and TikTok scheduling ticks */
+  for (const [label, path] of [['youtube', '/api/internal/youtube/tick'], ['tiktok', '/api/internal/tiktok/tick']]) {
+    const url = label === 'youtube' ? (env.TICK_URL || `https://dmmotorgroup.com${path}`) : `https://dmmotorgroup.com${path}`;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 55_000);
+    try {
+      const r = await fetch(url, {
+        method: 'POST',
+        headers: { 'x-internal-key': key },
+        signal: controller.signal,
+      });
+      const body = await r.text();
+      console.log(`[dm-cron] ${label} tick`, r.status, body.slice(0, 400));
+    } catch (e) {
+      console.log(`[dm-cron] ${label} tick failed:`, String((e && e.message) || e));
+    } finally {
+      clearTimeout(timeout);
+    }
   }
 }

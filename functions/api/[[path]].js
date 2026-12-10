@@ -9,6 +9,7 @@ import emailService from '../../shared/email-service.js';
 import { ORDER_STAGES, RESERVATION_STAGES, RESERVATION_TERMS, stageByKey, stageIndex, reservationStageByKey, buildPdf, invoiceNumber } from '../../shared/order-stages.js';
 import aiService from '../../shared/ai-service.js';
 import youtubeAutomation, { getConnectionStatus as youtubeConnectionStatus } from '../../shared/youtube.js';
+import tiktokAutomation from '../../shared/tiktok.js';
 import { normalizeSettings, toDbSettingsPatch, publicSettings } from '../../shared/settings.js';
 import aiChat from '../../lib/ai-chat.cjs';
 
@@ -654,6 +655,141 @@ route('POST', '/api/internal/youtube/tick', async ({ env, request, url }) => {
   if (diff !== 0) throw L.err(403, 'Forbidden.');
   const force = url.searchParams.get('force') === '1';
   return L.json(await youtubeAutomation.tick(env, { force }));
+});
+
+/* ================= TikTok Automation ================= */
+route('GET', '/api/admin/tiktok/status', async ({ env, request }) => {
+  await L.staff(env, request);
+  const [conn, s] = await Promise.all([
+    tiktokAutomation.getConnectionStatus(env),
+    tiktokAutomation.getSettings(env),
+  ]);
+  let queue = [];
+  try {
+    const elig = await tiktokAutomation.eligibleVehicles(env, s.frequency_days || 30, 8);
+    queue = elig.map((v) => ({ id: v.id, slug: v.slug, brand: v.brand, model: v.model, year: v.year, price: v.price, currency: v.currency, featured: !!v.is_featured }));
+  } catch { queue = []; }
+  return L.json({ ok: true, connection: conn, settings: s, queue, markets: tiktokAutomation.TARGET_MARKETS });
+});
+route('GET', '/api/admin/tiktok/connect', async ({ env, request }) => {
+  await L.staff(env, request);
+  const secrets = await tiktokAutomation.getSecrets(env);
+  const clientKey = secrets.tiktok_client_key || env.TIKTOK_CLIENT_KEY || '';
+  const clientSecret = secrets.tiktok_client_secret || env.TIKTOK_CLIENT_SECRET || '';
+  if (!clientKey || !clientSecret) {
+    throw Object.assign(L.err(503, 'TikTok is not configured yet. Add the TikTok Client Key and Client Secret in Admin → TikTok Automation (server-side only).'), { expose: true });
+  }
+  const state = crypto.randomUUID();
+  await tiktokAutomation.setSecret(env, 'tiktok_oauth_state', state);
+  return L.json({ ok: true, url: tiktokAutomation.buildAuthUrl(env, clientKey, state, request.url) });
+});
+route('GET', '/api/tiktok/callback', async ({ env, request, url }) => {
+  const q = url.searchParams;
+  const errParam = q.get('error');
+  const code = q.get('code') || '';
+  const state = q.get('state') || '';
+  const redirect = (hash) => new Response(null, { status: 302, headers: { location: '/admin#/tiktok?' + hash } });
+  try {
+    if (errParam) return redirect('error=' + encodeURIComponent(String(errParam)));
+    if (!code || !state) return redirect('error=missing-code');
+    const secrets = await tiktokAutomation.getSecrets(env);
+    if (!secrets.tiktok_oauth_state || secrets.tiktok_oauth_state !== state) return redirect('error=invalid-state');
+    await tiktokAutomation.setSecret(env, 'tiktok_oauth_state', '');
+    const out = await tiktokAutomation.handleOAuthCallback(env, code, request.url);
+    return redirect('connected=1&channel=' + encodeURIComponent(out.displayName || ''));
+  } catch (e) {
+    return redirect('error=' + encodeURIComponent(String((e && e.message) || e)).slice(0, 240));
+  }
+});
+route('POST', '/api/admin/tiktok/disconnect', async ({ env, request }) => {
+  const u = await L.staff(env, request);
+  for (const k of ['tiktok_refresh_token', 'tiktok_access_token', 'tiktok_expires_at', 'tiktok_open_id', 'tiktok_display_name']) {
+    await tiktokAutomation.deleteSecret(env, k).catch(() => {});
+  }
+  if (u) L.logActivity(env, u.email, 'tiktok_disconnected', 'account disconnected').catch(() => {});
+  return L.json({ ok: true });
+});
+route('PUT', '/api/admin/tiktok/credentials', async ({ env, request, ctx }) => {
+  const u = await L.requireAuth(env, request, ['admin']);
+  const b = await readJson(request, 16 * 1024);
+  const clientKey = String(b.clientKey || '').trim();
+  const clientSecret = String(b.clientSecret || '').trim();
+  if (clientKey) await tiktokAutomation.setSecret(env, 'tiktok_client_key', clientKey.slice(0, 120));
+  if (clientSecret) await tiktokAutomation.setSecret(env, 'tiktok_client_secret', clientSecret.slice(0, 300));
+  if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'tiktok_credentials_updated', `clientKey=${clientKey ? 'updated' : 'unchanged'} secret=${clientSecret ? 'updated' : 'unchanged'}`));
+  const conn = await tiktokAutomation.getConnectionStatus(env);
+  return L.json({ ok: true, clientConfigured: conn.clientConfigured, clientSecretConfigured: conn.clientSecretConfigured });
+});
+route('PUT', '/api/admin/tiktok/settings', async ({ env, request, ctx }) => {
+  const u = await L.staff(env, request);
+  const b = await readJson(request, 64 * 1024);
+  const out = await tiktokAutomation.saveSettings(env, {
+    enabled: b.enabled, paused: b.paused, mode: b.mode, privacy: b.privacy, audited: b.audited,
+    publish_hour: b.publish_hour, publish_minute: b.publish_minute, timezone: b.timezone,
+    videos_per_day: b.videos_per_day, frequency_days: b.frequency_days,
+  });
+  if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'tiktok_settings', `mode=${out.mode} privacy=${out.privacy} enabled=${out.enabled}`));
+  return L.json({ ok: true, settings: out });
+});
+route('GET', '/api/admin/tiktok/history', async ({ env, request }) => {
+  await L.staff(env, request);
+  const rows = await tiktokAutomation.listPublications(env).catch(() => []);
+  const ids = [...new Set(rows.map((r) => r.vehicleId).filter(Boolean))];
+  const vehicles = ids.length
+    ? await L.rest.get(env, 'vehicles', { id: `in.(${ids.join(',')})`, select: 'id,brand,model,year,slug' }).catch(() => [])
+    : [];
+  const vmap = new Map((vehicles || []).map((v) => [v.id, v]));
+  return L.json(rows.slice(0, 50).map((p) => ({
+    ref: p.ref, vehicleId: p.vehicleId, vehicle: vmap.get(p.vehicleId) || null, slug: p.slug,
+    mode: p.mode, privacy: p.privacy, status: p.status, publishId: p.publishId || '',
+    caption: p.caption || '', linkVerified: !!p.linkVerified, error: p.error || null,
+    createdAt: p.createdAt, updatedAt: p.updatedAt,
+  })));
+});
+route('POST', '/api/admin/tiktok/publish-now', async ({ env, request, ctx }) => {
+  const u = await L.staff(env, request);
+  const b = await readJson(request, 64 * 1024);
+  const dryRun = !!b.dryRun;
+  const s = await tiktokAutomation.getSettings(env);
+  let vehicleId = +b.vehicleId || 0;
+  if (!vehicleId) {
+    const elig = await tiktokAutomation.eligibleVehicles(env, s.frequency_days || 30, 1);
+    if (!elig.length) return L.json({ ok: true, skipped: true, reason: 'No eligible vehicles right now (all were sent recently, or none have a video).' });
+    vehicleId = elig[0].id;
+  }
+  const vrows = await L.rest.get(env, 'vehicles', { id: `eq.${vehicleId}`, select: '*' });
+  const v = vrows && vrows[0];
+  if (!v) throw L.err(404, 'Vehicle not found.');
+  const vids = await L.rest.get(env, 'media', { vehicle_id: `eq.${v.id}`, type: 'eq.video', select: 'id,url,caption', order: 'position.asc,id.asc' });
+  v.videos = vids || [];
+  if (!v.videos.length) throw L.err(400, 'This vehicle has no video to publish.');
+  if (dryRun) {
+    const caption = tiktokAutomation.fixCaption(tiktokAutomation.buildCaption(v));
+    return L.json({ ok: true, dryRun: true, vehicleId, caption, linkVerified: tiktokAutomation.verifyCaption(caption).ok, mode: String(b.mode || s.mode || 'inbox') });
+  }
+  const elig = await tiktokAutomation.eligibleVehicles(env, s.frequency_days || 30, 200);
+  const target = elig.find((x) => x.id === vehicleId);
+  if (!target) throw L.err(409, 'This vehicle is not eligible right now (already sent recently, or not published/available). Use the queue to pick another vehicle.');
+  const out = await tiktokAutomation.publishOne(env, target, { mode: String(b.mode || '') || undefined });
+  if (u) L.logActivity(env, u.email, 'tiktok_publish_now', `#${vehicleId} → ${out.published ? out.publishId : (out.error || 'not published')}`).catch(() => {});
+  return L.json(out);
+});
+route('GET', '/api/admin/tiktok/analytics', async ({ env, request }) => {
+  await L.staff(env, request);
+  const out = await tiktokAutomation.analytics(env).catch((e) => ({ enabled: false, reason: String((e && e.message) || e).slice(0, 200) }));
+  return L.json({ ok: true, ...out, markets: tiktokAutomation.TARGET_MARKETS });
+});
+route('POST', '/api/internal/tiktok/tick', async ({ env, request, url }) => {
+  const supplied = request.headers.get('x-internal-key') || '';
+  let cfg;
+  try { cfg = await aiCustomer.loadConfig(env); } catch { throw L.err(503, 'AI database is not ready.'); }
+  const expected = cfg.internalKey || env.AI_INTERNAL_KEY || env.INTERNAL_KEY || '';
+  if (!expected || supplied.length !== expected.length) throw L.err(403, 'Forbidden.');
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) diff |= supplied.charCodeAt(i) ^ expected.charCodeAt(i);
+  if (diff !== 0) throw L.err(403, 'Forbidden.');
+  const force = url.searchParams.get('force') === '1';
+  return L.json(await tiktokAutomation.tick(env, { force }));
 });
 
 route('POST', '/api/search/visual', async ({ env, request, ip, ctx }) => {

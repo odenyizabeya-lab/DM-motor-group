@@ -181,6 +181,7 @@ const NAV = [
     { r: 'ai', label: 'AI car scanner', i: 'bot' },
     { r: 'video_scanner', label: 'AI Vehicle Video Scanner', i: 'video' },
     { r: 'youtube', label: 'YouTube automation', i: 'video' },
+    { r: 'tiktok', label: 'TikTok automation', i: 'video' },
     { r: 'banners', label: 'Homepage banners', i: 'palette' },
     { r: 'testimonials', label: 'Testimonials', i: 'star' },
   ]},
@@ -339,7 +340,7 @@ const PAGES = {
   payment_settings: paymentSettingsPage, flutterwave_settings: flutterwaveSettingsPage,
   bank_accounts: bankAccountsPage, ai_api_settings: aiApiSettingsPage,
   email_settings: emailSettingsPage, supabase_settings: supabaseSettingsPage,
-  ai: aiScanner, video_scanner: videoScannerPage, youtube: youtubeAutomation, banners, testimonials,
+  ai: aiScanner, video_scanner: videoScannerPage, youtube: youtubeAutomation, tiktok: tiktokAutomationPage, banners, testimonials,
   integrations: integrationsPage, activity, system_health: systemHealth,
   company: companyPage, settings: settingsPage, settings_general: settingsGeneral, settings_business: settingsPage,
   settings_website: settingsWebsite, settings_regional: settingsRegional, settings_profile: settingsProfile,
@@ -1708,6 +1709,180 @@ async function uploadDecorFrames(vehicleId, file) {
 }
 
 /* ================================================== YOUTUBE AUTOMATION */
+/* ================================================== TIKTOK AUTOMATION */
+async function tiktokAutomationPage() {
+  const pg = document.getElementById('pg');
+  pg.innerHTML = `<div class="pg-head"><div><span class="crumb">Marketing · Automation</span><h1>🎵 TikTok Automation</h1></div></div>
+    <div class="panel" id="ttConnPanel"><h3>Account connection</h3><div id="ttConnBody">Loading connection…</div></div>
+
+    <div class="panel" style="margin-top:16px"><h3>Publishing settings</h3>
+      <p class="muted">Your <b>personal</b> TikTok account stays personal — no Business conversion needed. <b>Inbox mode</b> sends each video to your TikTok drafts, ready to post from the app (works today, unaudited). <b>Direct mode</b> posts via the Content Posting API; until TikTok audits this app, TikTok forces those posts to <b>private (SELF_ONLY)</b> and your account must be set to private.</p>
+      <div class="fgrid" id="ttForm">
+        <div><label>Automation</label><select id="ttEnabled"><option value="false">Disabled</option><option value="true">Enabled</option></select></div>
+        <div><label>Status</label><select id="ttPaused"><option value="false">Running</option><option value="true">Paused</option></select></div>
+        <div><label>Mode</label><select id="ttMode"><option value="inbox">Inbox draft (recommended)</option><option value="direct">Direct post</option></select></div>
+        <div><label>Privacy (direct mode)</label><select id="ttPrivacy"><option value="SELF_ONLY">Private (SELF_ONLY)</option><option value="PUBLIC_TO_EVERYONE">Public (requires TikTok audit approval)</option></select></div>
+        <div><label>Publishing time (HH:MM)</label><div style="display:flex;gap:8px"><input id="ttHour" type="number" min="0" max="23" style="width:70px"><input id="ttMinute" type="number" min="0" max="59" style="width:70px"></div></div>
+        <div><label>Time zone</label><input id="ttTz" type="text" placeholder="America/Chicago"></div>
+        <div><label>Videos per day</label><select id="ttPerDay"><option>1</option><option>2</option><option>3</option><option>4</option></select></div>
+        <div><label>Frequency — days before re-promoting the same vehicle</label><input id="ttFreq" type="number" min="1" max="3650"></div>
+        <div><label>App audited by TikTok?</label><select id="ttAudited"><option value="false">Not yet (private posting only)</option><option value="true">Yes — audit approved</option></select></div>
+      </div>
+      <div class="rowbtns" style="margin-top:12px">
+        <button class="btn btn-gold" id="ttSave">Save settings</button>
+        <span class="muted" id="ttSaveState"></span>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:16px"><h3>Publishing controls</h3>
+      <div class="rowbtns">
+        <button class="btn btn-gold" id="ttPublishNow">▶ Publish next video</button>
+        <button class="btn btn-ghost" id="ttPreview">👁 Preview caption</button>
+        <button class="btn btn-ghost" id="ttRefresh">↻ Refresh</button>
+      </div>
+      <div id="ttPreviewBox" style="margin-top:12px"></div>
+      <h4 style="margin-top:18px">Publishing queue — next candidates</h4>
+      <div id="ttQueue" class="muted">Loading queue…</div>
+    </div>
+
+    <div class="panel" style="margin-top:16px"><h3>Audience &amp; analytics</h3>
+      <div id="ttAnalytics" class="muted">Loading…</div>
+    </div>
+
+    <div class="panel" style="margin-top:16px"><h3>Publishing history</h3>
+      <div id="ttHistory" class="muted">Loading history…</div>
+    </div>
+
+    <div class="panel" style="margin-top:16px"><h3>TikTok audit readiness</h3>
+      <p class="muted" style="line-height:1.7">Until TikTok audits this app, Direct posts are forced private (SELF_ONLY) and the account must be private at posting time — Inbox drafts are the supported workflow today. For audit approval TikTok requires: the in-app posting UX below, a privacy policy URL (yours: /privacy), domain/URL verification if using PULL_FROM_URL (we use FILE_UPLOAD, so not required), and app review with screenshots/video. When the audit passes, set “App audited by TikTok?” above to Yes and choose Public privacy. Target markets optimized in every caption: United States (New York, Los Angeles, Miami, Houston, Dallas, Atlanta, Chicago, Washington DC, San Francisco, Las Vegas), United Kingdom, Germany, France, Switzerland, Netherlands, Belgium, Italy, Spain, Sweden, Norway, Singapore, Japan, South Korea, UAE, Qatar, Saudi Arabia, Hong Kong, Australia, Canada. Links in TikTok captions are not clickable — the website address is included as text and should also be added to your TikTok profile bio link.</p>
+    </div>`;
+
+  const hashQ = (location.hash.split('?')[1] || '');
+  const hp = new URLSearchParams(hashQ);
+  if (hp.get('connected')) toast('✅ TikTok connected: ' + (hp.get('channel') || ''));
+  else if (hp.get('error')) toast('TikTok connection failed: ' + hp.get('error'), true);
+
+  const load = async () => {
+    let st = null;
+    try { st = await api('/api/admin/tiktok/status'); } catch (e) { $('#ttConnBody').innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
+    const conn = st.connection || {}, s = st.settings || {};
+    $('#ttConnBody').innerHTML = `<div class="fgrid">
+        <div><label>Connection status</label><div>${conn.connected ? '<span class="badge-verified">Connected</span>' : '<span class="badge-verified" style="border-color:#7a3b3b">Not connected</span>'}</div></div>
+        <div><label>Display name</label><div>${esc(conn.displayName || '—')}</div></div>
+        <div><label>Client configured</label><div>${conn.clientConfigured && conn.clientSecretConfigured ? 'Yes' : '<span style="color:#e0705e">No — add Client Key + Secret below</span>'}</div></div>
+        <div><label>Last error</label><div>${esc(s.last_error || '—')}</div></div>
+      </div>
+      <div class="rowbtns" style="margin-top:12px">
+        ${conn.connected
+          ? '<button class="btn btn-ghost" id="ttDisconnect">Disconnect TikTok</button>'
+          : '<button class="btn btn-gold" id="ttConnect">Connect TikTok Account</button>'}
+      </div>
+      <div style="margin-top:18px;border-top:1px solid var(--line);padding-top:14px">
+        <b style="font-size:13.5px">TikTok developer app credentials (server-side only)</b>
+        <p class="muted" style="margin:5px 0 10px">Create the app at developers.tiktok.com → add Login Kit + Content Posting API products → Authorized redirect URI: <b>https://dmmotorgroup.com/api/tiktok/callback</b>. Paste the Client Key and Secret here; the secret never reaches the browser.</p>
+        <div class="fgrid">
+          <div><label>Client Key ${conn.clientConfigured ? `<span style="color:var(--gold2)">· saved ${esc(conn.clientKeyMasked || '')}</span>` : '<span style="color:var(--faint)">· not set</span>'}</label><input id="ttClientKey" type="text" autocomplete="off" placeholder="act.… / aw.… client key"></div>
+          <div><label>Client Secret ${conn.clientSecretConfigured ? '<span style="color:var(--gold2)">· saved</span>' : '<span style="color:var(--faint)">· not set</span>'}</label><input id="ttClientSecret" type="password" autocomplete="new-password" placeholder="Paste secret to save / replace"></div>
+        </div>
+        <button class="btn btn-ghost sm" id="ttSaveCreds" style="margin-top:10px">Save TikTok credentials</button>
+      </div>`;
+    $('#ttConnect') && ($('#ttConnect').onclick = async () => {
+      try { const r = await api('/api/admin/tiktok/connect'); location.href = r.url; }
+      catch (e) { toast(e.message, true); }
+    });
+    $('#ttDisconnect') && ($('#ttDisconnect').onclick = async () => {
+      if (!confirm('Disconnect TikTok? Scheduled publishing will stop. The app credentials are kept.')) return;
+      try { await api('/api/admin/tiktok/disconnect', { method: 'POST', body: {} }); toast('TikTok disconnected.'); load(); }
+      catch (e) { toast(e.message, true); }
+    });
+    $('#ttSaveCreds') && ($('#ttSaveCreds').onclick = async () => {
+      try {
+        const r = await api('/api/admin/tiktok/credentials', { method: 'PUT', body: { clientKey: $('#ttClientKey').value.trim(), clientSecret: $('#ttClientSecret').value.trim() } });
+        toast(r.clientConfigured && r.clientSecretConfigured ? 'TikTok credentials saved — now tap Connect.' : 'Saved. Both Client Key and Secret are required before connecting.');
+        load();
+      } catch (e) { toast(e.message, true); }
+    });
+    /* settings form */
+    const setVal = (id, v) => { const el = $(id); if (el) el.value = String(v); };
+    setVal('#ttEnabled', s.enabled ? 'true' : 'false');
+    setVal('#ttPaused', s.paused ? 'true' : 'false');
+    setVal('#ttMode', s.mode || 'inbox');
+    setVal('#ttPrivacy', s.privacy || 'SELF_ONLY');
+    setVal('#ttHour', s.publish_hour ?? 10);
+    setVal('#ttMinute', s.publish_minute ?? 0);
+    setVal('#ttTz', s.timezone || 'America/Chicago');
+    setVal('#ttPerDay', s.videos_per_day ?? 1);
+    setVal('#ttFreq', s.frequency_days ?? 30);
+    setVal('#ttAudited', s.audited ? 'true' : 'false');
+    /* queue */
+    const q = st.queue || [];
+    $('#ttQueue').innerHTML = q.length
+      ? `<table class="table"><thead><tr><th>Vehicle</th><th>Year</th><th>Price</th><th></th></tr></thead><tbody>${q.map((v) => `<tr><td>${v.featured ? '★ ' : ''}${esc(v.brand)} ${esc(v.model)}</td><td>${esc(v.year)}</td><td>${v.price > 0 ? esc(v.currency) + ' ' + Number(v.price).toLocaleString() : 'Price on request'}</td><td class="num"><button class="btn btn-ghost sm" data-ttpub="${v.id}">Publish</button></td></tr>`).join('')}</tbody></table>`
+      : '<p class="muted">No eligible vehicles right now.</p>';
+    $$('#ttQueue [data-ttpub]').forEach((b) => b.onclick = () => publishNow(+b.dataset.ttpub, false));
+    /* analytics */
+    try {
+      const an = await api('/api/admin/tiktok/analytics');
+      const box = $('#ttAnalytics');
+      if (box) box.innerHTML = an.enabled && an.videos && an.videos.length
+        ? `<div style="font-size:13.5px;margin-bottom:8px"><b>${Number(an.totals.views).toLocaleString()} views · ${Number(an.totals.likes).toLocaleString()} likes · ${Number(an.totals.comments).toLocaleString()} comments · ${Number(an.totals.shares).toLocaleString()} shares</b> <span class="muted">(latest ${an.videos.length} videos TikTok reports)</span></div>` + an.videos.map((v) => `<div style="display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:4px 0;border-bottom:1px solid var(--line)"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(v.title || v.id)}</span><b>${Number(v.views).toLocaleString()} views</b></div>`).join('') + `<p class="muted" style="margin-top:8px">${esc(an.countriesNote || '')}</p>`
+        : `<span>${esc(an.reason || 'Connect TikTok to see audience data here.')}</span>`;
+    } catch (e) { const box = $('#ttAnalytics'); if (box) box.innerHTML = `<span>${esc(e.message || 'Audience data unavailable.')}</span>`; }
+    /* history */
+    let hist = [];
+    try { hist = await api('/api/admin/tiktok/history'); } catch { hist = []; }
+    $('#ttHistory').innerHTML = hist.length
+      ? `<table class="table"><thead><tr><th>Vehicle</th><th>Caption</th><th>Mode</th><th>Website link</th><th>Status</th></tr></thead><tbody>${hist.map((h) => `<tr>
+          <td>${esc((h.vehicle && h.vehicle.brand) || '')} ${esc((h.vehicle && h.vehicle.model) || '')} ${esc((h.vehicle && h.vehicle.year) || '')}</td>
+          <td style="max-width:300px">${esc((h.caption || '').slice(0, 140))}</td>
+          <td>${esc(h.mode || '')}${h.mode === 'direct' ? `<br><span class="muted" style="font-size:12px">${esc(h.privacy || '')}</span>` : ''}</td>
+          <td>${h.linkVerified ? '<span class="badge-verified">✓ Included</span>' : '<span style="color:#e0705e">Missing</span>'}</td>
+          <td>${h.status === 'uploaded' ? `<span class="badge-verified">Uploaded</span>${h.publishId ? `<br><span class="muted" style="font-size:12px">ID ${esc(h.publishId)}</span>` : ''}` : h.status === 'failed' ? `<span style="color:#e0705e">Failed</span>${h.error ? `<br><span class="muted" style="font-size:12.5px">${esc(h.error)}</span>` : ''}` : `<span class="muted">${esc(h.status || 'queued')}</span>`}</td>
+        </tr>`).join('')}</tbody></table>`
+      : '<p class="muted">Nothing published yet. Preview a caption first, then Publish next video — or enable automation.</p>';
+  };
+
+  const publishNow = async (vehicleId, dryRun) => {
+    const box = $('#ttPreviewBox');
+    if (box && !dryRun) box.innerHTML = '<p class="muted">Uploading to TikTok… keep this tab open.</p>';
+    try {
+      const r = await api('/api/admin/tiktok/publish-now', { method: 'POST', body: vehicleId ? { vehicleId, dryRun } : { dryRun } });
+      if (dryRun) {
+        if (box) box.innerHTML = `<div class="panel" style="margin:0"><b>Caption preview</b> <span class="muted">(${esc(r.mode || '')}${r.linkVerified ? ' · website link ✓' : ' · website link MISSING'})</span><pre style="white-space:pre-wrap;margin:10px 0 0;font-family:inherit;font-size:13.5px">${esc(r.caption || '')}</pre></div>`;
+      } else if (r.skipped) {
+        toast(r.reason || 'Nothing to publish right now.', true);
+      } else if (r.published || r.ok) {
+        toast(`Sent to TikTok (${esc(r.mode || '')})${r.publishId ? ' · ID ' + r.publishId : ''}`);
+        if (box) box.innerHTML = `<div class="verdict ok">Uploaded via TikTok ${esc(r.mode || '')} mode.${r.mode === 'inbox' ? ' Open TikTok → Inbox/Drafts to review and post it.' : ' Direct post sent (privacy per settings).'}</div>`;
+        load();
+      } else {
+        toast('Publish failed: ' + (r.error || 'unknown error'), true);
+        if (box) box.innerHTML = `<div class="verdict bad">${esc(r.error || 'Publish failed')}</div>`;
+      }
+    } catch (e) { toast(e.message, true); if (box) box.innerHTML = `<div class="verdict bad">${esc(e.message)}</div>`; }
+  };
+  $('#ttPublishNow').onclick = () => { if (confirm('Upload the next eligible vehicle video to TikTok now?')) publishNow(null, false); };
+  $('#ttPreview').onclick = () => publishNow(null, true);
+  $('#ttRefresh').onclick = () => load();
+  $('#ttSave').onclick = async () => {
+    const btn = $('#ttSave'); btn.disabled = true;
+    try {
+      const out = await api('/api/admin/tiktok/settings', { method: 'PUT', body: {
+        enabled: $('#ttEnabled').value === 'true', paused: $('#ttPaused').value === 'true',
+        mode: $('#ttMode').value, privacy: $('#ttPrivacy').value, audited: $('#ttAudited').value === 'true',
+        publish_hour: +$('#ttHour').value || 0, publish_minute: +$('#ttMinute').value || 0,
+        timezone: $('#ttTz').value.trim() || 'America/Chicago',
+        videos_per_day: +$('#ttPerDay').value || 1, frequency_days: +$('#ttFreq').value || 30,
+      } });
+      const stEl = $('#ttSaveState');
+      if (stEl) stEl.textContent = 'Saved ✓' + (out.settings && out.settings.privacy === 'SELF_ONLY' && $('#ttPrivacy').value !== 'SELF_ONLY' ? ' (privacy kept Private until the TikTok audit is approved)' : '');
+      toast('TikTok settings saved.');
+    } catch (e) { toast(e.message, true); }
+    btn.disabled = false;
+  };
+  load();
+}
+
 async function youtubeAutomation() {
   const pg = document.getElementById('pg');
   pg.innerHTML = `<div class="pg-head"><div><span class="crumb">Marketing · Automation</span><h1>▶️ YouTube Automation</h1></div></div>
