@@ -1213,6 +1213,7 @@ route('POST', '/api/auth/register', async ({ env, request, ip, ctx }) => {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw L.err(400, 'Please enter a valid email address.');
   if (!b.name || String(b.name).trim().length < 2) throw L.err(400, 'Please enter your full name.');
   if (String(b.password || '').length < 8) throw L.err(400, 'Password must be at least 8 characters.');
+  if (String(b.password || '').length > 72) throw L.err(400, 'Password must be at most 72 characters.');
 
   let created;
   try {
@@ -1316,7 +1317,7 @@ route('POST', '/api/auth/google', async ({ env, request, ip, ctx }) => {
         method: 'POST',
         body: {
           email: g.email,
-          password: `${crypto.randomUUID()}-${crypto.randomUUID()}`,
+          password: `${crypto.randomUUID()}${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`,
           email_confirm: true,
           user_metadata: { name: g.name || g.email.split('@')[0], avatar_url: g.picture || '', google_sub: g.sub },
         },
@@ -1453,6 +1454,7 @@ route('POST', '/api/auth/reset', async ({ env, request }) => {
   const token = String(b.token || '');
   if (!token) throw L.err(400, 'This recovery link is invalid or expired.');
   if (String(b.password || '').length < 8) throw L.err(400, 'Password must be at least 8 characters.');
+  if (String(b.password || '').length > 72) throw L.err(400, 'Password must be at most 72 characters.');
   const me = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
     headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: `Bearer ${token}` },
   });
