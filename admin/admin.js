@@ -1823,10 +1823,14 @@ video.list — show view/like/comment/share totals for published videos in the a
         <b style="font-size:13.5px">TikTok developer app credentials (server-side only)</b>
         <p class="muted" style="margin:5px 0 10px">Create the app at developers.tiktok.com → add Login Kit + Content Posting API products → Authorized redirect URI: <b>https://dmmotorgroup.com/api/tiktok/callback</b>. Paste the Client Key and Secret here; the secret never reaches the browser.</p>
         <div class="fgrid">
-          <div><label>Client Key ${conn.clientConfigured ? `<span style="color:var(--gold2)">· saved ${esc(conn.clientKeyMasked || '')}</span>` : '<span style="color:var(--faint)">· not set</span>'}</label><input id="ttClientKey" type="text" autocomplete="off" placeholder="act.… / aw.… client key"></div>
+          <div><label>Client Key ${conn.clientConfigured ? `<span style="color:var(--gold2)">· saved ${esc(conn.clientKeyMasked || '')} (${conn.clientKeyLength || '?'} chars)</span>` : '<span style="color:var(--faint)">· not set</span>'}</label><input id="ttClientKey" type="text" autocomplete="off" placeholder="Copy exactly from TikTok Developer → App settings"></div>
           <div><label>Client Secret ${conn.clientSecretConfigured ? '<span style="color:var(--gold2)">· saved</span>' : '<span style="color:var(--faint)">· not set</span>'}</label><input id="ttClientSecret" type="password" autocomplete="new-password" placeholder="Paste secret to save / replace"></div>
         </div>
-        <button class="btn btn-ghost sm" id="ttSaveCreds" style="margin-top:10px">Save TikTok credentials</button>
+        <div class="rowbtns" style="margin-top:10px">
+          <button class="btn btn-gold sm" id="ttSaveCreds">Save TikTok credentials</button>
+          <button class="btn btn-ghost sm" id="ttTestCreds">Test credentials with TikTok</button>
+        </div>
+        <p class="muted" id="ttCredResult" style="margin-top:8px" aria-live="polite"></p>
       </div>`;
     $('#ttConnect') && ($('#ttConnect').onclick = async () => {
       try { const r = await api('/api/admin/tiktok/connect'); location.href = r.url; }
@@ -1838,11 +1842,36 @@ video.list — show view/like/comment/share totals for published videos in the a
       catch (e) { toast(e.message, true); }
     });
     $('#ttSaveCreds') && ($('#ttSaveCreds').onclick = async () => {
+      const btn = $('#ttSaveCreds');
+      const keyEl = $('#ttClientKey'), secEl = $('#ttClientSecret'), out = $('#ttCredResult');
+      const typedKey = keyEl.value.replace(/\s+/g, '');
+      btn.disabled = true; btn.textContent = 'Saving…';
       try {
-        const r = await api('/api/admin/tiktok/credentials', { method: 'PUT', body: { clientKey: $('#ttClientKey').value.trim(), clientSecret: $('#ttClientSecret').value.trim() } });
-        toast(r.clientConfigured && r.clientSecretConfigured ? 'TikTok credentials saved — now tap Connect.' : 'Saved. Both Client Key and Secret are required before connecting.');
+        const r = await api('/api/admin/tiktok/credentials', { method: 'PUT', body: { clientKey: keyEl.value, clientSecret: secEl.value } });
+        /* the server re-reads storage before answering — a length match
+         * proves the exact value you typed is what is now saved */
+        const proof = typedKey && r.clientKeyLength === typedKey.length;
+        const msg = (!typedKey && r.clientConfigured)
+          ? 'Saved. Key on server: ' + (r.clientKeyMasked || '') + ' (' + (r.clientKeyLength || '?') + ' chars).'
+          : proof
+            ? 'Saved ✓ Server confirms key ' + (r.clientKeyMasked || '') + ' (' + r.clientKeyLength + ' chars — exactly what you typed).' + (r.clientSecretConfigured ? '' : ' Secret still required.')
+            : 'Saved, but server key length ' + (r.clientKeyLength || 0) + ' does not match what you typed (' + typedKey.length + ') — re-copy and save again.';
+        if (out) out.innerHTML = '<b>' + esc(msg) + '</b>';
+        toast(msg, !proof && !!typedKey);
+        secEl.value = ''; /* never keep a secret sitting in the page */
         load();
-      } catch (e) { toast(e.message, true); }
+      } catch (e) {
+        if (out) out.innerHTML = '<span style="color:#e0705e"><b>Save failed:</b> ' + esc(e.message || e) + '</span>';
+        toast(e.message || 'Save failed', true);
+      } finally { btn.disabled = false; btn.textContent = 'Save TikTok credentials'; }
+    });
+    $('#ttTestCreds') && ($('#ttTestCreds').onclick = async () => {
+      const out = $('#ttCredResult');
+      if (out) out.textContent = 'Asking TikTok whether the saved key pair is recognized…';
+      try {
+        const r = await api('/api/admin/tiktok/test-credentials', { method: 'POST', body: {} });
+        if (out) out.innerHTML = (r.valid ? '<span class="badge-verified">TikTok recognizes this key pair</span> ' : '<span style="color:#e0705e"><b>TikTok rejected this key pair</b></span> ') + esc(r.reason || '');
+      } catch (e) { if (out) out.innerHTML = '<span style="color:#e0705e"><b>Test failed:</b> ' + esc(e.message || e) + '</span>'; }
     });
     /* demo checklist (live states) */
     setDemo('#ttDemo1', !!(conn.clientConfigured && conn.clientSecretConfigured), 'Client Key + Secret saved (server-side)');

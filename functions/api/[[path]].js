@@ -712,13 +712,26 @@ route('POST', '/api/admin/tiktok/disconnect', async ({ env, request }) => {
 route('PUT', '/api/admin/tiktok/credentials', async ({ env, request, ctx }) => {
   const u = await L.requireAuth(env, request, ['admin']);
   const b = await readJson(request, 16 * 1024);
-  const clientKey = String(b.clientKey || '').trim();
-  const clientSecret = String(b.clientSecret || '').trim();
+  /* strip ALL whitespace: a pasted line-break/space is the most common
+   * cause of a "correct-looking" key being rejected by TikTok */
+  const clientKey = String(b.clientKey || '').replace(/\s+/g, '');
+  const clientSecret = String(b.clientSecret || '').replace(/\s+/g, '');
+  if (!clientKey && !clientSecret) throw L.err(400, 'Paste a Client Key and/or Client Secret first — both fields are empty.');
+  /* guard rails: reject Google-format values and malformed copies with a
+   * clear message instead of silently saving something TikTok will reject */
+  const looksGoogle = (v) => /apps\.googleusercontent\.com$/i.test(v) || v.startsWith('GOCSPX-') || /^\d{10,}-[a-z0-9]+\.apps\.googleusercontent\.com$/i.test(v);
+  if (clientKey && looksGoogle(clientKey)) throw L.err(400, 'That looks like a GOOGLE Client ID, not a TikTok Client Key. The TikTok Client Key is the short code (starts with "aw") on your TikTok app settings page.');
+  if (clientSecret && clientSecret.startsWith('GOCSPX-')) throw L.err(400, 'That looks like a GOOGLE Client Secret (GOCSPX-…), not a TikTok Client Secret. Copy the secret from your TikTok app settings instead.');
+  if (clientKey && !/^[A-Za-z0-9_-]{8,64}$/.test(clientKey)) throw L.err(400, 'Client Key format looks wrong — copy it exactly from TikTok Developer (no spaces, nothing missing at the ends).');
+  if (clientSecret && clientSecret.length < 16) throw L.err(400, 'Client Secret looks too short — copy the full value from your TikTok app settings.');
   if (clientKey) await tiktokAutomation.setSecret(env, 'tiktok_client_key', clientKey.slice(0, 120));
   if (clientSecret) await tiktokAutomation.setSecret(env, 'tiktok_client_secret', clientSecret.slice(0, 300));
   if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'tiktok_credentials_updated', `clientKey=${clientKey ? 'updated' : 'unchanged'} secret=${clientSecret ? 'updated' : 'unchanged'}`));
+  /* re-read from storage and prove what is actually saved (masked key +
+   * lengths only — the secret itself is never returned) */
   const conn = await tiktokAutomation.getConnectionStatus(env);
-  return L.json({ ok: true, clientConfigured: conn.clientConfigured, clientSecretConfigured: conn.clientSecretConfigured });
+  if (clientKey && conn.clientKeyLength !== clientKey.length) throw L.err(500, 'The Client Key did not persist correctly — please save again.');
+  return L.json({ ok: true, clientConfigured: conn.clientConfigured, clientSecretConfigured: conn.clientSecretConfigured, clientKeyMasked: conn.clientKeyMasked, clientKeyLength: conn.clientKeyLength });
 });
 route('PUT', '/api/admin/tiktok/settings', async ({ env, request, ctx }) => {
   const u = await L.staff(env, request);
@@ -775,6 +788,11 @@ route('POST', '/api/admin/tiktok/publish-now', async ({ env, request, ctx }) => 
   const out = await tiktokAutomation.publishOne(env, target, { mode: String(b.mode || '') || undefined, captionOverride: String(b.caption || '').slice(0, 2200) });
   if (u) L.logActivity(env, u.email, 'tiktok_publish_now', `#${vehicleId} → ${out.published ? out.publishId : (out.error || 'not published')}`).catch(() => {});
   return L.json(out);
+});
+route('POST', '/api/admin/tiktok/test-credentials', async ({ env, request }) => {
+  await L.requireAuth(env, request, ['admin']);
+  const out = await tiktokAutomation.testCredentials(env).catch((e) => ({ valid: false, reason: String((e && e.message) || e).slice(0, 200) }));
+  return L.json({ ok: true, ...out });
 });
 route('GET', '/api/admin/tiktok/analytics', async ({ env, request }) => {
   await L.staff(env, request);

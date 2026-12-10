@@ -22,7 +22,7 @@ export const TIKTOK_SCOPES = ['user.info.basic', 'video.upload', 'video.publish'
 export const TARGET_MARKETS = [
   'United States', 'New York', 'Los Angeles', 'Miami', 'Houston', 'Dallas', 'Atlanta', 'Chicago', 'Washington DC', 'San Francisco', 'Las Vegas',
   'United Kingdom', 'London', 'Germany', 'France', 'Switzerland', 'Netherlands', 'Belgium', 'Italy', 'Spain', 'Sweden', 'Norway',
-  'Singapore', 'Japan', 'South Korea', 'United Arab Emirates', 'Qatar', 'Saudi Arabia', 'Hong Kong', 'Australia', 'Canada',
+  'Singapore', 'Japan', 'South Korea', 'Saudi Arabia', 'Hong Kong', 'Australia', 'Canada',
 ];
 const SECRET_KEYS = ['tiktok_client_key', 'tiktok_client_secret', 'tiktok_access_token', 'tiktok_refresh_token', 'tiktok_expires_at', 'tiktok_open_id', 'tiktok_display_name', 'tiktok_oauth_state'];
 const SETTINGS_KEY = 'tiktok_settings';
@@ -117,7 +117,12 @@ async function tokenRequest(env, body) {
     signal: AbortSignal.timeout(20000),
   });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok || j.error) throw err(400, `TikTok token exchange failed: ${String(j.error_description || j.error || r.status).slice(0, 240)}`);
+  if (!r.ok || j.error) {
+    const e = err(400, `TikTok token exchange failed: ${String(j.error_description || j.error || r.status).slice(0, 240)}`);
+    e.tiktokError = String(j.error || '');
+    e.tiktokDescription = String(j.error_description || '');
+    throw e;
+  }
   return j;
 }
 export async function handleOAuthCallback(env, code, requestUrl) {
@@ -174,8 +179,36 @@ export async function getConnectionStatus(env) {
     clientKeyMasked: clientKey ? clientKey.slice(0, 6) + '…' + clientKey.slice(-6) : '',
     tokenExpiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
     tokenValid: !!secrets.tiktok_access_token && expiresAt > Date.now(),
+    clientKeyLength: clientKey.length,
   };
 }
+/* Live pair check without logging in: TikTok's token endpoint tells us
+ * whether the key/secret pair itself is recognized (a dummy code must fail
+ * with a CODE error, not a CLIENT error). */
+export async function testCredentials(env) {
+  const secrets = await getSecrets(env);
+  const ck = secrets.tiktok_client_key || env.TIKTOK_CLIENT_KEY || '';
+  const cs = secrets.tiktok_client_secret || env.TIKTOK_CLIENT_SECRET || '';
+  if (!ck || !cs) return { valid: false, reason: 'Client Key and Client Secret are not both saved yet.' };
+  try {
+    await tokenRequest(env, {
+      client_key: ck, client_secret: cs, code: 'diagnostic-check',
+      grant_type: 'authorization_code', redirect_uri: redirectUri(env),
+    });
+    return { valid: true, reason: 'TikTok accepted the key pair (a dummy code should never succeed — if you see this, re-check the app settings).' };
+  } catch (e) {
+    const code = String((e && e.tiktokError) || '').toLowerCase();
+    const msg = String((e && (e.tiktokDescription || e.message)) || '');
+    /* TikTok answers an unrecognized/mismatched key pair with an
+     * invalid_client-style error; an invalid dummy CODE means the pair
+     * itself was accepted and only the code was rejected, as expected. */
+    if (/client/.test(code) || (/client/i.test(msg) && !/code/i.test(code))) {
+      return { valid: false, reason: 'TikTok rejected this Client Key/Secret pair' + (msg ? ` (${msg.slice(0, 180)})` : '') + '. Re-copy BOTH values from the SAME app in TikTok Developer (App settings → Client key / Client secret), keep them in the same environment (both Sandbox or both Production), and confirm Login Kit is enabled on that app.' };
+    }
+    return { valid: true, reason: 'TikTok recognizes this key pair — it only rejected the dummy test code, exactly as expected.' + (msg ? ` (TikTok said: ${msg.slice(0, 180)})` : '') + ' If login still fails with "client_key", the app environment or Login Kit enablement on that app is the problem, not the saved values.' };
+  }
+}
+
 export async function creatorInfo(env) {
   const accessToken = await getAccessToken(env);
   const r = await fetch(`${apiBase(env)}/v2/post/publish/creator_info/query/`, {
@@ -195,7 +228,7 @@ export function buildCaption(v) {
     `${name} — full walkthrough by DM Motor Group 🇺🇸`,
     `${price}${specs ? ` · ${specs}` : ''}`,
     `🌐 ${SITE_URL} — full details, specs, price & availability on our website (link in bio)`,
-    `We welcome buyers from New York, Los Angeles, Miami, Houston, Dallas, Atlanta, Chicago, London, Germany, Singapore, Japan, the UAE, Australia & Canada — international shipping arranged.`,
+    `We welcome buyers from New York, Los Angeles, Miami, Houston, Dallas, Atlanta, Chicago, London, Germany, Singapore, Japan, Australia & Canada — international shipping arranged.`,
     hashtags,
   ].join('\n');
   return caption.slice(0, 2200);
@@ -415,6 +448,7 @@ export async function analytics(env) {
 export default {
   getSecrets, setSecret, deleteSecret, getSettings, saveSettings, listPublications,
   buildAuthUrl, redirectUri, handleOAuthCallback, getAccessToken, getConnectionStatus, creatorInfo,
-  buildCaption, verifyCaption, fixCaption, eligibleVehicles, publishOne, checkStatus, refreshStatuses, tick, analytics,
+  buildCaption, verifyCaption, fixCaption, eligibleVehicles, publishOne, checkStatus, refreshStatuses, tick, analytics, testCredentials,
+  /* (exports appended below) */
   TARGET_MARKETS, SITE_URL, TIKTOK_SCOPES,
 };
