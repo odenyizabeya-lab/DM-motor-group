@@ -4172,6 +4172,8 @@ async function viewVehicle(m) {
       <div id="partsGallery" class="parts-gallery"><div class="parts-loading">Extracting frames from this vehicle's video…</div></div>
     </section>
 
+    ${learnMoreHtml(v)}
+
     <section class="section sec-details" id="vehicleDetails">${dBanner('file', 'Verification file', 'Complete vehicle details', 'every specification, what is verified and what is not')}
       <div id="detailsBody"><div class="note">Loading the complete vehicle file…</div></div>
     </section>
@@ -4226,6 +4228,8 @@ async function viewVehicle(m) {
       </div>
     </section>
 
+    ${learnMoreHtml(v)}
+
     <section class="section sec-trust">${dBanner('shield', 'Buy with confidence', 'Why buy from DM Motor Group')}
       <div class="vdp-trust-grid">
         <div class="vdp-trust"><b>Licensed Texas dealer</b><p>Texas Dealer License P171725 (TxDMV) — <a href="/company" style="color:var(--gold2);text-decoration:underline">verify our company information</a>. Legal entity THANVI HOLDINGS LLC.</p></div>
@@ -4256,6 +4260,8 @@ async function viewVehicle(m) {
 
     <section class="section">${dBanner('wheel', 'Keep discovering', 'More Cars You May Like', '', '/vehicles')}
       <div class="grid">${moreCars.map((x) => vCard(x)).join('') || '<div class="empty" style="grid-column:1/-1"><b>No other vehicles available</b>You have seen the whole inventory.</div>'}</div></section>
+
+    ${learnMoreHtml(v)}
 
     <div class="sticky-buy" id="stickyBuy">
       <div class="sticky-buy-info"><b>${esc(`${v.brand} ${v.model}`.trim())}</b><span>${esc(Number(v.price) > 0 ? fmtMoney(Number(v.price), v.currency || 'USD') + ' · ' + av.label : av.label)}</span></div>
