@@ -18,6 +18,13 @@ export const BRAND = {
   name: 'DM Motor Group',
   slogan: 'Luxury Cars. Exceptional Choices.',
   cta: 'Discover Your Next Vehicle at DM Motor Group.',
+  openingAd: 'VISIT DMMOTORGROUP.COM',
+  promo: 'Looking for your dream car? Search Google for DMMotorGroup.com, visit our website, explore our available vehicles and find the right car for you!',
+  /* outro-card rendering of the promo sentence (two centred lines) */
+  promoLines: [
+    'Looking for your dream car?',
+    'Search Google for DMMotorGroup.com and explore our vehicles.',
+  ],
   site: 'https://dmmotorgroup.com',
   siteText: 'dmmotorgroup.com',
   logoPath: '/assets/dm-motor-group-logo-1024.png',
@@ -224,7 +231,7 @@ export function buildFilterGraph({
     chains.push(
       `[bgI][lgIs]overlay=(W-w)/2:(H-h)/2-${logoYOffset}:format=auto:eof_action=endall,` +
       `${drawLine(slogan, `(h-text_h)/2+${Math.round(H * 0.24)}`, '0xE8EAEE', sloganFs, true)},` +
-      `${drawLine(siteText, `(h-text_h)/2+${Math.round(H * 0.29)}`, '0xC5A253', siteFs, false)},` +
+      `${drawLine('VISIT DMMOTORGROUP.COM', `(h-text_h)/2+${Math.round(H * 0.29)}`, '0xC5A253', Math.round(siteFs * 1.5), false)},` +
       `format=yuv420p,settb=AVTB[introRaw]`,
     );
     chains.push(`[introRaw]${fadeSeg(intro, '').replace(/^,/, '')}[introV]`);
@@ -235,7 +242,13 @@ export function buildFilterGraph({
   if (dur > 0) mainChain += `,trim=end=${dur.toFixed(3)},setpts=PTS-STARTPTS`;
   if (watermark) {
     mainChain += `[mainBg];[mainBg][wm]overlay=W-w-${margin}:24:format=auto:eof_action=endall`;
-    chains.push(mainChain + `,drawtext=${fontOpt}text='${escDraw(siteText)}':fontsize=${siteFs}:fontcolor=white@0.75:x=W-text_w-${margin}:y=${wmLabelY}:shadowcolor=black@0.6:shadowx=1:shadowy=1,format=yuv420p[mainRaw]`);
+    /* PERMANENT ANIMATED BANNER: the website address continuously floats
+     * smoothly up and down (sine bounce, 4s period) in the top-right zone
+     * under the static logo — visible for the whole main video, never in
+     * the centre of the frame or over the vehicle */
+    const bannerFs = Math.max(16, Math.round(W * 0.016));
+    const bannerAmp = Math.round(H * 0.04);
+    chains.push(mainChain + `,drawtext=${fontOpt}text='${escDraw(siteText)}':fontsize=${bannerFs}:fontcolor=white:x=W-text_w-${margin}:y='${wmLabelY}+${bannerAmp}*abs(sin(2*PI*t/4))':box=1:boxcolor=black@0.45:boxborderw=10,format=yuv420p[mainRaw]`);
   } else {
     chains.push(mainChain + `,format=yuv420p[mainRaw]`);
   }
@@ -245,11 +258,14 @@ export function buildFilterGraph({
   if (outro > 0) {
     chains.push(`color=c=0x0A0B0D:s=${W}x${H}:r=${fps}:d=${outro}[bgO]`);
     chains.push(`[lgO]scale=${logoBigW}:-1:flags=lanczos,format=rgba,trim=end=${outro.toFixed(3)},setpts=PTS-STARTPTS[lgOs]`);
+    const promoFs = Math.max(15, Math.round(W * 0.017));
     chains.push(
-      `[bgO][lgOs]overlay=(W-w)/2:(H-h)/2-${Math.round(H * 0.17)}:format=auto:eof_action=endall,` +
-      `${drawLine(slogan, `(h-text_h)/2+${Math.round(H * 0.17)}`, '0xE8EAEE', sloganFs, true)},` +
-      `${drawLine(cta, `(h-text_h)/2+${Math.round(H * 0.225)}`, '0xC5A253', ctaFs, false)},` +
-      `${drawLine(siteText, `(h-text_h)/2+${Math.round(H * 0.27)}`, 'white@0.8', siteFs, false)},` +
+      `[bgO][lgOs]overlay=(W-w)/2:(H-h)/2-${Math.round(H * 0.19)}:format=auto:eof_action=endall,` +
+      `${drawLine(slogan, `(h-text_h)/2+${Math.round(H * 0.14)}`, '0xE8EAEE', sloganFs, true)},` +
+      `${drawLine(cta, `(h-text_h)/2+${Math.round(H * 0.185)}`, '0xC5A253', ctaFs, false)},` +
+      `${drawLine(BRAND.promoLines[0], `(h-text_h)/2+${Math.round(H * 0.235)}`, 'white@0.92', promoFs, false)},` +
+      `${drawLine(BRAND.promoLines[1], `(h-text_h)/2+${Math.round(H * 0.268)}`, 'white@0.92', promoFs, false)},` +
+      `${drawLine(siteText, `(h-text_h)/2+${Math.round(H * 0.305)}`, '0xC5A253', siteFs, false)},` +
       `format=yuv420p,settb=AVTB[introRawO]`,
     );
     chains.push(`[introRawO]${fadeSeg(outro, '').replace(/^,/, '')}[outroV]`);

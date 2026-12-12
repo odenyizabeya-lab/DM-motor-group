@@ -270,6 +270,7 @@ export function buildMetadata(v, baseUrl, settings, opts = {}) {
     '',
     slogan,
     cta,
+    BRAND.promo,
     '',
     'Looking for your next luxury vehicle? Explore our collection and discover available vehicles at https://dmmotorgroup.com',
     '',
@@ -716,7 +717,7 @@ export async function publishOne(env, vehicle, { force = false } = {}) {
     /* first comment with the website link (posts when the token scope allows) */
     const listingPlain = `${SITE_URL}/vehicles/${vehicle.slug}`;
     const bs = prepared.branding || {};
-    const comment = await postFirstComment(env, videoId, `Explore this ${vehicle.brand} ${vehicle.model} ${vehicle.year || ''} and our full collection at ${SITE_URL} — full specifications, price and availability: ${listingPlain}\n${bs.slogan || BRAND.slogan} ${bs.cta || BRAND.cta}`).catch((e) => ({ posted: false, reason: String(e && e.message || e).slice(0, 160) }));
+    const comment = await postFirstComment(env, videoId, `Explore this ${vehicle.brand} ${vehicle.model} ${vehicle.year || ''} and our full collection at ${SITE_URL} — full specifications, price and availability: ${listingPlain}\n${bs.slogan || BRAND.slogan} ${bs.cta || BRAND.cta}\n${BRAND.promo}`).catch((e) => ({ posted: false, reason: String(e && e.message || e).slice(0, 160) }));
     return { ok: true, published: true, videoId, url: `https://youtu.be/${videoId}`, vehicleId: vehicle.id, thumbnail: thumb, linkVerified: true, commentPosted: !!comment.posted, commentReason: comment.posted ? undefined : comment.reason, branded: !!prepared.branded, format: formatInfo.format };
   } catch (e) {
     const msg = String(e && (e.message || e)).slice(0, 500);
