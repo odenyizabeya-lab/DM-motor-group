@@ -25,6 +25,12 @@ export const BRAND = {
     'Looking for your dream car?',
     'Search Google for DMMotorGroup.com and explore our vehicles.',
   ],
+  /* big call-to-action shown large on intro + outro cards */
+  bigPromo: 'Search DM Motor Group on Google, visit dmmotorgroup.com, and buy your car today!',
+  bigPromoLines: [
+    'SEARCH DM MOTOR GROUP ON GOOGLE',
+    'VISIT DMMOTORGROUP.COM TO BUY YOUR CAR',
+  ],
   site: 'https://dmmotorgroup.com',
   siteText: 'dmmotorgroup.com',
   logoPath: '/assets/dm-motor-group-logo-1024.png',
@@ -36,8 +42,8 @@ export const BRANDING_DEFAULTS = {
   enabled: true,
   slogan: BRAND.slogan,
   cta: BRAND.cta,
-  introSeconds: 2.5,
-  outroSeconds: 3,
+  introSeconds: 3,
+  outroSeconds: 3.5,
   watermark: true,
 };
 
@@ -227,11 +233,14 @@ export function buildFilterGraph({
   if (intro > 0) {
     chains.push(`color=c=0x0A0B0D:s=${W}x${H}:r=${fps}:d=${intro}[bgI]`);
     chains.push(`[lgI]scale=${logoBigW}:-1:flags=lanczos,format=rgba,trim=end=${intro.toFixed(3)},setpts=PTS-STARTPTS[lgIs]`);
-    const logoYOffset = Math.round(H * 0.11);
+    const logoYOffset = Math.round(H * 0.14);
+    const bigFs = Math.max(22, Math.round(W * 0.03));
     chains.push(
       `[bgI][lgIs]overlay=(W-w)/2:(H-h)/2-${logoYOffset}:format=auto:eof_action=endall,` +
-      `${drawLine(slogan, `(h-text_h)/2+${Math.round(H * 0.24)}`, '0xE8EAEE', sloganFs, true)},` +
-      `${drawLine('VISIT DMMOTORGROUP.COM', `(h-text_h)/2+${Math.round(H * 0.29)}`, '0xC5A253', Math.round(siteFs * 1.5), false)},` +
+      `${drawLine(slogan, `(h-text_h)/2+${Math.round(H * 0.2)}`, '0xE8EAEE', sloganFs, true)},` +
+      `${drawLine('VISIT DMMOTORGROUP.COM', `(h-text_h)/2+${Math.round(H * 0.25)}`, '0xC5A253', Math.round(siteFs * 1.5), false)},` +
+      `${drawLine(BRAND.bigPromoLines[0], `(h-text_h)/2+${Math.round(H * 0.315)}`, 'white', bigFs, false)},` +
+      `${drawLine(BRAND.bigPromoLines[1], `(h-text_h)/2+${Math.round(H * 0.365)}`, 'white', bigFs, false)},` +
       `format=yuv420p,settb=AVTB[introRaw]`,
     );
     chains.push(`[introRaw]${fadeSeg(intro, '').replace(/^,/, '')}[introV]`);
@@ -242,13 +251,14 @@ export function buildFilterGraph({
   if (dur > 0) mainChain += `,trim=end=${dur.toFixed(3)},setpts=PTS-STARTPTS`;
   if (watermark) {
     mainChain += `[mainBg];[mainBg][wm]overlay=W-w-${margin}:24:format=auto:eof_action=endall`;
-    /* PERMANENT ANIMATED BANNER: the website address continuously floats
-     * smoothly up and down (sine bounce, 4s period) in the top-right zone
-     * under the static logo — visible for the whole main video, never in
-     * the centre of the frame or over the vehicle */
-    const bannerFs = Math.max(16, Math.round(W * 0.016));
-    const bannerAmp = Math.round(H * 0.04);
-    chains.push(mainChain + `,drawtext=${fontOpt}text='${escDraw(siteText)}':fontsize=${bannerFs}:fontcolor=white:x=W-text_w-${margin}:y='${wmLabelY}+${bannerAmp}*abs(sin(2*PI*t/4))':box=1:boxcolor=black@0.45:boxborderw=10,format=yuv420p[mainRaw]`);
+    /* PERMANENT ANIMATED BANNER: BIG website address centred in the middle
+     * of the frame, continuously floating smoothly up and down (sine
+     * bounce, 4s period) for the whole main video. The dark pill keeps it
+     * readable over any scene; it is the only overlay in the centre. */
+    const bannerFs = Math.max(26, Math.round(W * 0.034));
+    const bannerBaseY = Math.round(H * 0.4);
+    const bannerAmp = Math.round(H * 0.07);
+    chains.push(mainChain + `,drawtext=${fontOpt}text='${escDraw(siteText)}':fontsize=${bannerFs}:fontcolor=white:x=(w-text_w)/2:y='${bannerBaseY}+${bannerAmp}*abs(sin(2*PI*t/4))':box=1:boxcolor=black@0.55:boxborderw=18,format=yuv420p[mainRaw]`);
   } else {
     chains.push(mainChain + `,format=yuv420p[mainRaw]`);
   }
@@ -259,13 +269,15 @@ export function buildFilterGraph({
     chains.push(`color=c=0x0A0B0D:s=${W}x${H}:r=${fps}:d=${outro}[bgO]`);
     chains.push(`[lgO]scale=${logoBigW}:-1:flags=lanczos,format=rgba,trim=end=${outro.toFixed(3)},setpts=PTS-STARTPTS[lgOs]`);
     const promoFs = Math.max(15, Math.round(W * 0.017));
+    const bigFsO = Math.max(22, Math.round(W * 0.03));
     chains.push(
-      `[bgO][lgOs]overlay=(W-w)/2:(H-h)/2-${Math.round(H * 0.19)}:format=auto:eof_action=endall,` +
-      `${drawLine(slogan, `(h-text_h)/2+${Math.round(H * 0.14)}`, '0xE8EAEE', sloganFs, true)},` +
-      `${drawLine(cta, `(h-text_h)/2+${Math.round(H * 0.185)}`, '0xC5A253', ctaFs, false)},` +
-      `${drawLine(BRAND.promoLines[0], `(h-text_h)/2+${Math.round(H * 0.235)}`, 'white@0.92', promoFs, false)},` +
-      `${drawLine(BRAND.promoLines[1], `(h-text_h)/2+${Math.round(H * 0.268)}`, 'white@0.92', promoFs, false)},` +
-      `${drawLine(siteText, `(h-text_h)/2+${Math.round(H * 0.305)}`, '0xC5A253', siteFs, false)},` +
+      `[bgO][lgOs]overlay=(W-w)/2:(H-h)/2-${Math.round(H * 0.16)}:format=auto:eof_action=endall,` +
+      `${drawLine(slogan, `(h-text_h)/2+${Math.round(H * 0.16)}`, '0xE8EAEE', sloganFs, true)},` +
+      `${drawLine(cta, `(h-text_h)/2+${Math.round(H * 0.21)}`, '0xC5A253', ctaFs, false)},` +
+      `${drawLine(BRAND.bigPromoLines[0], `(h-text_h)/2+${Math.round(H * 0.275)}`, 'white', bigFsO, false)},` +
+      `${drawLine(BRAND.bigPromoLines[1], `(h-text_h)/2+${Math.round(H * 0.325)}`, 'white', bigFsO, false)},` +
+      `${drawLine(BRAND.promoLines[0], `(h-text_h)/2+${Math.round(H * 0.375)}`, 'white@0.92', promoFs, false)},` +
+      `${drawLine(siteText, `(h-text_h)/2+${Math.round(H * 0.42)}`, '0xC5A253', siteFs, false)},` +
       `format=yuv420p,settb=AVTB[introRawO]`,
     );
     chains.push(`[introRawO]${fadeSeg(outro, '').replace(/^,/, '')}[outroV]`);

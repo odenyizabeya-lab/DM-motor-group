@@ -271,6 +271,7 @@ export function buildMetadata(v, baseUrl, settings, opts = {}) {
     slogan,
     cta,
     BRAND.promo,
+    BRAND.bigPromo,
     '',
     'Looking for your next luxury vehicle? Explore our collection and discover available vehicles at https://dmmotorgroup.com',
     '',

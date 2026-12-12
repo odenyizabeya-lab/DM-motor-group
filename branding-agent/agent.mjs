@@ -115,7 +115,7 @@ export async function renderBranded({ input, output, brand = {}, forceFormat = '
       : detectFormat(meta);
   const graph = buildFilterGraph({
     canvasW: det.canvasW, canvasH: det.canvasH, fps: FPS,
-    introSeconds: brand.introSeconds ?? 2.5, outroSeconds: brand.outroSeconds ?? 3,
+    introSeconds: brand.introSeconds ?? 3, outroSeconds: brand.outroSeconds ?? 3.5,
     mainDuration: meta.durationSec, hasAudio: meta.hasAudio, watermark: brand.watermark !== false,
     slogan: brand.slogan || BRAND.slogan, cta: brand.cta || BRAND.cta, siteText: BRAND.siteText,
     fontFile: localFonts.body, headingFontFile: localFonts.heading || localFonts.body,
