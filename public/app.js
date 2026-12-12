@@ -830,7 +830,7 @@ const INFO_PAGES = {
   },
   privacy: {
     title: 'Privacy policy',
-    lede: 'How DM Motor Group collects, uses, protects and shares personal information. Effective December 10, 2026 · Version 1.3.',
+    lede: 'How DM Motor Group collects, uses, protects and shares personal information. Effective December 12, 2026 · Version 1.4.',
     blocks: [
       h2('1. Data controller') + p('This website and our vehicle sales, sourcing and export services are operated by <b>DM Motor Group</b> ("we", "us"), a United States motor vehicle dealer licensed in Texas (Dealer License P171725). Our principal office is <b>3005 Flameleaf St, Garland, TX 75044-6539, USA</b>. Our documentation and title office is <b>1325 Money St, Apt 23A, Augusta, KS 67010-1664, USA</b>. Entity registration and dealer licence details are stated in your purchase documents and can be verified with the relevant state dealer licensing authority. Privacy contact: <a href="mailto:privacy@dmmotorgroup.com">privacy@dmmotorgroup.com</a>.'),
       h2('2. What we collect') + ul([
@@ -839,9 +839,9 @@ const INFO_PAGES = {
         '<b>Verification and title documents</b> — government-issued identification where required for title transfer, export filing or fraud checks, and proof of funds or wire confirmation. Buyers do not send prior ownership documents unless they are trading in a vehicle or proving authority to act for a company.',
         '<b>Website information</b> — the pages you view, the vehicle videos you play and basic device information used to keep the site secure and to show you relevant vehicles. We use cookies and local storage to keep you signed in and to remember your comparison list; there is no third-party advertising tracking.',
       ]),
-      h2('3. Payment processing') + p('Card and online payments are processed by <b>PayPal</b>. We never receive or store full card numbers, CVV codes or card passwords. Wire and bank transfers go only to the verified company bank account shown at checkout; we never ask you to send money to a personal account, and we never request deposits by text message or messaging apps.'),
+      h2('3. Payment processing') + p('Card and online payments are processed by <b>Flutterwave</b>. We never receive or store full card numbers, CVV codes or card passwords. Wire and bank transfers go only to the bank account details shown at checkout for your order, and we never request deposits by text message or messaging apps.'),
       h2('4. How documents are protected') + p('Uploaded files travel over encrypted connections (TLS) and are stored in access-restricted storage. Only our accounts, documentation and compliance staff can open them. Documents are shared with a buyer or a third party only through controlled links or secure channels, not as open email attachments where that can be avoided. Access is logged and reviewed.'),
-      h2('5. Why we share data') + p('We share personal information only where it is needed to complete and move a vehicle: our payment service provider (PayPal), licensed transport carriers and freight forwarders, customs brokers, state titling and DMV offices, and our accountants or legal counsel. We do not sell personal information, and we do not share it for cross-context behavioural advertising. We may disclose information where United States or foreign law requires it.'),
+      h2('5. Why we share data') + p('We share personal information only where it is needed to complete and move a vehicle: our payment service provider (Flutterwave), licensed transport carriers and freight forwarders, customs brokers, state titling and DMV offices, and our accountants or legal counsel. We do not sell personal information, and we do not share it for cross-context behavioural advertising. We may disclose information where United States or foreign law requires it.'),
       h2('6. Retention') + ul([
         '<b>Unconverted inquiries</b> are deleted after 12 months.',
         '<b>Completed sales, bills of sale, titles and tax records</b> are kept for 7 years to meet United States federal (IRS) and state dealer and tax record-keeping rules, then deleted.',
@@ -854,6 +854,7 @@ const INFO_PAGES = {
       h2('10. TikTok account connection') + p('Our administrator may connect the dealership\'s own TikTok account using TikTok Login Kit (OAuth). When connected, TikTok provides an account identifier (open ID), display name and avatar URL, plus OAuth access and refresh tokens. Tokens are stored only on our server in access-restricted storage, are refreshed automatically server-side, and are never exposed to your browser. We use this connection solely to upload and publish DM Motor Group vehicle videos (to drafts or directly, subject to TikTok\'s app approval) and to read basic statistics for our own posts (views, likes, comments, shares). We do not sell TikTok account data. You can disconnect at any time in TikTok → Settings → Security → Apps, or ask us at <a href="mailto:privacy@dmmotorgroup.com">privacy@dmmotorgroup.com</a> to delete the stored tokens and any remaining TikTok account data we hold; disconnecting in our Admin deletes the stored tokens immediately.'),
       h2('11. Cookies and local storage') + p('Essential cookies and local storage entries keep you signed in, hold your comparison list and remember a vehicle you were viewing. You can clear them in your browser at any time; clearing them may sign you out.'),
       h2('12. Version history') + ul([
+        '<b>v1.4 (December 12, 2026)</b> — Payment provider disclosure corrected to Flutterwave (card payments); bank-transfer wording corrected to the account shown at checkout.',
         '<b>v1.3 (December 10, 2026)</b> — Added TikTok account connection disclosure (OAuth data, token storage, disconnection and deletion).',
         '<b>v1.2 (December 8, 2026)</b> — Payment provider disclosure updated to PayPal.',
         '<b>v1.1 (December 8, 2026)</b> — Updated to the United States operating entity and offices, document security and access rules, and retention periods.',
@@ -2659,11 +2660,12 @@ async function buyNowModal(vehicle) {
 
 /* ---------------- checkout: the payment methods ----------------
    The public website offers:
-   1. Manual bank transfer - our verified company accounts. The customer
-      transfers and uploads a receipt; the status becomes "Awaiting Bank
-      Transfer Verification" and only our accounts team can mark it paid.
-   2. PayPal - shown as "Coming soon" until it is enabled. No online card
-      payment is offered on the website today.
+   1. Manual bank transfer - to the bank account shown at checkout. The
+      customer transfers and uploads a receipt; the status becomes
+      "Awaiting Bank Transfer Verification" and only our accounts team can
+      mark it paid.
+   2. Card payment via Flutterwave (when enabled in Payment Settings),
+      verified server-side; PayPal is shown as "Coming soon" only.
    A payment is never marked paid on the strength of a redirect or a receipt.
 */
 async function checkoutModal(v) {
@@ -3042,7 +3044,7 @@ async function viewBankTransfer(m, sp) {
       </div>
       <div class="bt-notice">
         <span class="bt-notice-icon">i</span>
-        <span>Secure payment portal for international automobile purchases. Only pay to the account shown on this page — never to a personal account.</span>
+        <span>Secure payment portal for international automobile purchases. Only pay to the account shown on this page for your order.</span>
       </div>
     </header>
 
@@ -4149,9 +4151,9 @@ async function viewVehicle(m) {
         <div><table class="spec-table">${
           [
             ['Manufacturer', v.brand], ['Model', v.model], ['Year', v.year], ['Selling price', priceText(v.price, v.currency)],
-            ['Mileage', mileageText(v)], ['Engine', v.engine], ['Transmission', v.transmission], ['Fuel type', v.fuel],
+            ['Mileage', mileageText(v) || 'Available on request'], ['Engine', v.engine], ['Transmission', v.transmission], ['Fuel type', v.fuel],
             ['Body type', v.bodyType], ['Exterior colour', v.exteriorColor], ['Interior colour', v.interiorColor],
-            ['VIN', v.vin], ['Condition', v.condition], ['Registration', v.registration], ['Location', v.location],
+            ['VIN', realSpec(v.vin) || 'Available on request'], ['Condition', v.condition], ['Registration', v.registration], ['Location', realSpec(v.location) || 'Available on request'],
           ].map(([k, x]) => [k, realSpec(x)]).filter(([, x]) => x !== '').map(([k, x]) => `<tr><td>${esc(k)}</td><td>${partAnchor(v, k, x)}</td></tr>`).join('')
         }</table></div>
         <div>
@@ -4214,7 +4216,7 @@ async function viewVehicle(m) {
       <div class="buy-steps">
         <div class="buy-step"><span class="buy-step-n">1</span><h4>Review this exact vehicle</h4><p>Watch the full walkaround video, read the complete specification, and message us with any questions. Nothing is reserved until you say so.</p></div>
         <div class="buy-step"><span class="buy-step-n">2</span><h4>Confirm the price in writing</h4><p>Your price is shown on this page. Before any payment, we confirm the final figure, any transport costs and the documents you will receive — in writing.</p></div>
-        <div class="buy-step"><span class="buy-step-n">3</span><h4>Pay securely by bank transfer</h4><p>Transfer to our verified company account quoting your order reference, then upload your receipt. Our accounts team verifies the funds by hand before your order is confirmed.</p></div>
+        <div class="buy-step"><span class="buy-step-n">3</span><h4>Pay securely by bank transfer</h4><p>Transfer to the bank account shown at checkout quoting your order reference, then upload your receipt. Our accounts team verifies the funds by hand before your order is confirmed.</p></div>
         <div class="buy-step"><span class="buy-step-n">4</span><h4>Paperwork & delivery</h4><p>Once payment is verified we complete the bill of sale and title packet, then arrange insured transport to you — or collection in Garland, Texas.</p></div>
       </div>
     </section>
@@ -4244,7 +4246,7 @@ async function viewVehicle(m) {
     <section class="section sec-faq">${dBanner('quote', 'Before you buy', 'Vehicle questions, answered')}
       <div class="vdp-faq">
         <details><summary>Can I inspect this vehicle before buying?</summary><p>${v.inspectionStatus && v.inspectionStatus !== 'none' ? 'This vehicle has an inspection on record — ask our team for the report before you buy. ' : ''}Yes. You can arrange a viewing in Garland, Texas, or commission an independent pre-purchase inspection. Message us on this page and we will coordinate it.</p></details>
-        <details><summary>How does payment work?</summary><p>You place the order here, we issue a unique order reference, and you transfer the exact amount to our verified company bank account quoting that reference. Upload your receipt, and our accounts team verifies the funds by hand. Your order is confirmed in writing only after verification — never automatically.</p></details>
+        <details><summary>How does payment work?</summary><p>You place the order here, we issue a unique order reference, and you transfer the exact amount to the bank account shown at checkout quoting that reference. Upload your receipt, and our accounts team verifies the funds by hand. Your order is confirmed in writing only after verification — never automatically.</p></details>
         <details><summary>How long does delivery take?</summary><p>Timing depends on your location, the transport route and paperwork, and is confirmed in writing before dispatch. Collection in Garland, Texas is also available. See <a href="/delivery" style="color:var(--gold2);text-decoration:underline">Delivery information</a>.</p></details>
         <details><summary>What documents will I receive?</summary><p>The bill of sale, title packet and the registration/documents listed for this vehicle, together with your payment receipt and invoice. Anything held for this specific vehicle is confirmed in writing before purchase.</p></details>
         <details><summary>Can I buy from outside the USA?</summary><p>Yes. We sell nationwide in the United States and assist international buyers with export paperwork and shipping arrangements. Tell us your destination port or address and we will confirm costs and timing in writing before you commit.</p></details>

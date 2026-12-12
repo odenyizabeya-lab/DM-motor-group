@@ -274,7 +274,7 @@ function privacyTrustHtml(base) {
   const body = `
   <div class="crumb"><a href="/">Home</a> → Privacy Policy</div>
   <h1 class="info-title">Privacy policy</h1>
-  <p class="info-lede">How DM Motor Group collects, uses, protects and shares personal information. Effective December 10, 2026 · Version 1.3.</p>
+  <p class="info-lede">How DM Motor Group collects, uses, protects and shares personal information. Effective December 12, 2026 · Version 1.4.</p>
   <h2 class="info-h2">1. Data controller</h2>
   <p class="info-p">This website and our vehicle sales, sourcing and export services are operated by <b>DM Motor Group</b> ("we", "us"), a United States motor vehicle dealer licensed in Texas (Dealer License P171725). Our principal office is <b>3005 Flameleaf St, Garland, TX 75044-6539, USA</b>. Our documentation and title office is <b>1325 Money St, Apt 23A, Augusta, KS 67010-1664, USA</b>. Privacy contact: <a href="mailto:privacy@dmmotorgroup.com">privacy@dmmotorgroup.com</a>.</p>
   <h2 class="info-h2">2. What we collect</h2>
@@ -285,11 +285,11 @@ function privacyTrustHtml(base) {
     <li><b>Website information</b> — the pages you view, the vehicle videos you play and basic device information used to keep the site secure and to show you relevant vehicles. We use cookies and local storage to keep you signed in; there is no third-party advertising tracking.</li>
   </ul>
   <h2 class="info-h2">3. Payment processing</h2>
-  <p class="info-p">Card and online payments are processed by <b>PayPal</b>. We never receive or store full card numbers, CVV codes or card passwords. Wire and bank transfers go only to the verified company bank account shown at checkout; we never ask you to send money to a personal account, and we never request deposits by text message or messaging apps.</p>
+  <p class="info-p">Card and online payments are processed by <b>Flutterwave</b>. We never receive or store full card numbers, CVV codes or card passwords. Wire and bank transfers go only to the bank account details shown at checkout for your order, and we never request deposits by text message or messaging apps.</p>
   <h2 class="info-h2">4. How documents are protected</h2>
   <p class="info-p">Uploaded files travel over encrypted connections (TLS) and are stored in access-restricted storage. Only our accounts, documentation and compliance staff can open them. Documents are shared through controlled links or secure channels, not as open email attachments where that can be avoided. Access is logged and reviewed.</p>
   <h2 class="info-h2">5. Why we share data</h2>
-  <p class="info-p">We share personal information only where it is needed to complete and move a vehicle: our payment service provider (PayPal), licensed transport carriers and freight forwarders, customs brokers, state titling and DMV offices, and our accountants or legal counsel. We do not sell personal information, and we do not share it for cross-context behavioural advertising. We may disclose information where United States or foreign law requires it.</p>
+  <p class="info-p">We share personal information only where it is needed to complete and move a vehicle: our payment service provider (Flutterwave), licensed transport carriers and freight forwarders, customs brokers, state titling and DMV offices, and our accountants or legal counsel. We do not sell personal information, and we do not share it for cross-context behavioural advertising. We may disclose information where United States or foreign law requires it.</p>
   <h2 class="info-h2">6. Retention</h2>
   <ul class="info-ul">
     <li><b>Unconverted inquiries</b> are deleted after 12 months.</li>
@@ -309,6 +309,7 @@ function privacyTrustHtml(base) {
   <p class="info-p">Essential cookies and local storage entries keep you signed in, hold your comparison list and remember a vehicle you were viewing. You can clear them in your browser at any time; clearing them may sign you out.</p>
   <h2 class="info-h2">12. Version history</h2>
   <ul class="info-ul">
+    <li><b>v1.4 (December 12, 2026)</b> — Payment provider disclosure corrected to Flutterwave (card payments); bank-transfer wording corrected to the account shown at checkout.</li>
     <li><b>v1.3 (December 10, 2026)</b> — Added TikTok account connection disclosure (OAuth data, token storage, disconnection and deletion).</li>
     <li><b>v1.2 (December 8, 2026)</b> — Payment provider disclosure updated to PayPal.</li>
     <li><b>v1.1 (December 8, 2026)</b> — Updated to the United States operating entity and offices, document security and access rules, and retention periods.</li>
@@ -316,7 +317,7 @@ function privacyTrustHtml(base) {
   </ul>
   <h2 class="info-h2">13. Contact</h2>
   <p class="info-p">Privacy questions or requests: <a href="mailto:privacy@dmmotorgroup.com">privacy@dmmotorgroup.com</a> · General enquiries: <a href="mailto:sales@dmmotorgroup.com">sales@dmmotorgroup.com</a> · Monday–Saturday, 09:00–19:00 Central Time.</p>`;
-  return trustShell('Privacy Policy — DM Motor Group', 'Privacy policy of DM Motor Group, a Texas-licensed motor vehicle dealer: what we collect, payment processing by PayPal, document protection, retention and your privacy rights.', '/privacy', body, base, ld);
+  return trustShell('Privacy Policy — DM Motor Group', 'Privacy policy of DM Motor Group, a Texas-licensed motor vehicle dealer: what we collect, payment processing by Flutterwave, document protection, retention and your privacy rights.', '/privacy', body, base, ld);
 }
 
 /* Server-rendered Terms of Service (public, no login, no JavaScript needed).

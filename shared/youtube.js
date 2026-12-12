@@ -425,7 +425,7 @@ export async function prepareBrandedVideo(env, vehicle, sourceVideo) {
   if (!bs.enabled) return { video: sourceVideo, branded: false, formatInfo: null, branding: bs };
   /* reuse an existing branded copy of this exact source video */
   const existing = await rest.get(env, 'media', {
-    vehicle_id: `eq.${vehicle.id}`, type: 'eq.video', category: 'eq.branded',
+    vehicle_id: `eq.${vehicle.id}`, type: 'eq.video',
     caption: `like.branded-from-${sourceVideo.id}%`, select: '*', order: 'created_at.desc', limit: '1',
   }).catch(() => []);
   if (existing && existing[0]) {
@@ -466,7 +466,9 @@ export async function prepareBrandedVideo(env, vehicle, sourceVideo) {
     vehicle_id: vehicle.id, type: 'video', url: result.url,
     thumb_url: sourceVideo.thumb_url || '',
     caption: `branded-from-${sourceVideo.id}|${result.format || 'standard'}|${result.width || 0}x${result.height || 0}`.slice(0, 300),
-    category: 'branded', position: posRows && posRows[0] ? Number(posRows[0].position || 0) + 1 : 900,
+    /* category stays 'video' (media_category_check has no 'branded' value);
+     * branded copies are identified by the branded-from-<id> caption tag */
+    category: 'video', position: posRows && posRows[0] ? Number(posRows[0].position || 0) + 1 : 900,
   });
   if (Array.isArray(row)) row = row[0];
   await logActivity(env, 'system', 'youtube_branded', `#${vehicle.id} ${vehicle.brand || ''} ${vehicle.model || ''} -------- format=${result.format || 'standard'} ${result.width || ''}x${result.height || ''}`).catch(() => {});
@@ -663,7 +665,7 @@ export async function publishOne(env, vehicle, { force = false } = {}) {
   const s = await getSettings(env);
   /* source = the vehicle's own (unbranded) video; a category=branded copy
    * may already exist and is reused by prepareBrandedVideo */
-  const sourceVideo = (vehicle.videos || []).find((v) => v.category !== 'branded') || (vehicle.videos || [])[0];
+  const sourceVideo = (vehicle.videos || []).find((v) => !String(v.caption || '').startsWith('branded-from-')) || (vehicle.videos || [])[0];
   if (!sourceVideo) throw err(400, 'This vehicle has no video to publish.');
   /* AUTOMATIC BRANDING GATE: render the branded copy first (intro card,
    * watermark, outro card, Shorts/standard format). When branding is
@@ -748,7 +750,7 @@ export async function retryPublication(env, id) {
   const v = vrows && vrows[0];
   if (!v) throw err(404, 'Vehicle not found.');
   const vids = await rest.get(env, 'media', { vehicle_id: `eq.${v.id}`, type: 'eq.video', select: '*', order: 'position.asc,id.asc' });
-  const sourceVideo = (vids || []).find((x) => x.category !== 'branded') || (vids && vids[0]);
+  const sourceVideo = (vids || []).find((x) => !String(x.caption || '').startsWith('branded-from-')) || (vids && vids[0]);
   if (!sourceVideo) throw err(400, 'This vehicle no longer has a video.');
   const s = await getSettings(env);
   /* retry also goes through the branding gate (reuses the branded copy) */
