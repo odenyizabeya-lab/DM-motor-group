@@ -1998,6 +1998,26 @@ async function youtubeAutomation() {
       </div>
     </div>
 
+    <div class="panel" style="margin-top:16px"><h3>Video branding — automatic before publishing</h3>
+      <p class="muted">Every AI-prepared car video is branded automatically <b>before</b> upload: premium intro card (DM logo + slogan) → vehicle video with a subtle top-right logo watermark + website text (never over the centre of the car) → outro card (slogan + call to action). Portrait/square videos are formatted for <b>YouTube Shorts (1080×1920)</b>, landscape for standard YouTube (1920×1080). While branding is enabled, a video is <b>never</b> published raw — publishing waits for the branded copy. The render runs on the <b>branding agent</b> (node branding-agent/agent.mjs on a machine with ffmpeg installed — your PC or a small server); paste its URL + secret here (secret stays server-side only).</p>
+      <p class="muted" id="ytBrandStatus" style="margin-top:8px">Loading branding status…</p>
+      <div class="fgrid" style="margin-top:10px">
+        <div><label>Automatic branding</label><select id="ytBrandEnabled"><option value="true">On — brand every video</option><option value="false">Off — publish raw video</option></select></div>
+        <div><label>Watermark on vehicle video</label><select id="ytBrandWatermark"><option value="true">Yes — subtle top-right logo + website</option><option value="false">No watermark (intro/outro only)</option></select></div>
+        <div><label>Slogan</label><input id="ytBrandSlogan" type="text" placeholder="Luxury Cars. Exceptional Choices."></div>
+        <div><label>Call to action (outro + description)</label><input id="ytBrandCta" type="text" placeholder="Discover Your Next Vehicle at DM Motor Group."></div>
+        <div><label>Intro length (seconds)</label><input id="ytBrandIntro" type="number" min="0" max="6" step="0.5"></div>
+        <div><label>Outro length (seconds)</label><input id="ytBrandOutro" type="number" min="0" max="6" step="0.5"></div>
+        <div><label>Renderer agent URL</label><input id="ytBrandAgentUrl" type="text" autocomplete="off" placeholder="http://192.168.1.50:8787 or https://agent.…"></div>
+        <div><label>Renderer agent secret</label><input id="ytBrandAgentSecret" type="password" autocomplete="new-password" placeholder="Paste secret to save / replace"></div>
+      </div>
+      <div class="rowbtns" style="margin-top:12px">
+        <button class="btn btn-gold" id="ytBrandSave">Save branding settings</button>
+        <button class="btn btn-ghost" id="ytBrandTest">Test renderer connection</button>
+        <span class="muted" id="ytBrandResult"></span>
+      </div>
+    </div>
+
     <div class="panel" style="margin-top:16px"><h3>Publishing controls</h3>
       <div class="rowbtns">
         <button class="btn btn-gold" id="ytPublishNow">▶ Publish now</button>
@@ -2010,7 +2030,7 @@ async function youtubeAutomation() {
     </div>
 
     <div class="panel" style="margin-top:16px"><h3>International marketing</h3>
-      <p class="muted">Every upload is optimized for buyers in the United States (New York, Los Angeles, Miami, Houston, Dallas, Atlanta, Chicago, Washington DC, San Francisco, Las Vegas), Europe (United Kingdom, Germany, France, Switzerland, Netherlands, Belgium, Italy, Spain, Sweden, Norway) and Asia-Pacific / Middle East (Singapore, Japan, South Korea, UAE, Qatar, Saudi Arabia, Hong Kong, Australia, Canada) — with your website link first in every description and UTM-tagged listing links.</p>
+      <p class="muted">Every upload is optimized for buyers in the United States (New York, Los Angeles, Miami, Houston, Dallas, Atlanta, Chicago, Washington DC, San Francisco, Las Vegas), Europe (United Kingdom, Germany, France, Switzerland, Netherlands, Belgium, Italy, Spain, Sweden, Norway) and Asia-Pacific (Singapore, Japan, South Korea, Saudi Arabia, Hong Kong, Australia, Canada) — with your website link first in every description and UTM-tagged listing links.</p>
       <div id="ytAnalytics" class="muted" style="margin-top:10px">Loading audience data…</div>
     </div>
 
@@ -2080,6 +2100,46 @@ async function youtubeAutomation() {
     $('#ytPrivacy').value = s.privacyStatus || 'private';
     $('#ytThumb').value = s.autoThumbnail === false ? 'false' : 'true';
     $('#ytTags').value = (s.tags || []).join(', ');
+    /* branding panel */
+    const br = st.branding || {};
+    const setB = (id, v) => { const el = $(id); if (el) el.value = String(v); };
+    setB('#ytBrandEnabled', br.enabled === false ? 'false' : 'true');
+    setB('#ytBrandWatermark', br.watermark === false ? 'false' : 'true');
+    setB('#ytBrandSlogan', br.slogan || 'Luxury Cars. Exceptional Choices.');
+    setB('#ytBrandCta', br.cta || 'Discover Your Next Vehicle at DM Motor Group.');
+    setB('#ytBrandIntro', br.introSeconds ?? 2.5);
+    setB('#ytBrandOutro', br.outroSeconds ?? 3);
+    const bStatus = $('#ytBrandStatus');
+    if (bStatus) bStatus.innerHTML = br.agentConfigured
+      ? `Renderer agent configured (${esc(br.agentHost || '')}) · branding <b>${br.enabled === false ? 'OFF' : 'ON'}</b> · watermark <b>${br.watermark === false ? 'off' : 'on'}</b>`
+      : 'Renderer agent <b>not configured yet</b> — start it with <b>node branding-agent/agent.mjs</b> (machine with ffmpeg), then paste its URL + secret below. Until then publishing waits and raw videos are never uploaded while branding is ON.';
+    $('#ytBrandSave') && ($('#ytBrandSave').onclick = async () => {
+      const out = $('#ytBrandResult');
+      try {
+        const r = await api('/api/admin/youtube/branding', { method: 'PUT', body: {
+          enabled: $('#ytBrandEnabled').value === 'true',
+          watermark: $('#ytBrandWatermark').value === 'true',
+          slogan: $('#ytBrandSlogan').value.trim(), cta: $('#ytBrandCta').value.trim(),
+          introSeconds: +$('#ytBrandIntro').value, outroSeconds: +$('#ytBrandOutro').value,
+          agentUrl: $('#ytBrandAgentUrl').value.trim(), agentSecret: $('#ytBrandAgentSecret').value,
+        } });
+        const nb = r.branding || {};
+        $('#ytBrandAgentSecret').value = '';
+        if (out) out.innerHTML = '<b>Saved ✓</b> Branding ' + (nb.enabled === false ? 'OFF' : 'ON') + ' · agent ' + (nb.agentConfigured ? 'configured (' + esc(nb.agentHost || '') + ')' : 'not configured yet');
+        toast('Branding settings saved.');
+        load();
+      } catch (e) { if (out) out.innerHTML = '<span style="color:#e0705e"><b>Save failed:</b> ' + esc(e.message || e) + '</span>'; }
+    });
+    $('#ytBrandTest') && ($('#ytBrandTest').onclick = async () => {
+      const out = $('#ytBrandResult');
+      if (out) out.textContent = 'Pinging the renderer agent…';
+      try {
+        const r = await api('/api/admin/youtube/branding/test-agent', { method: 'POST', body: {} });
+        if (out) out.innerHTML = r.reachable
+          ? `<span class="badge-verified">Renderer reachable</span> ffmpeg ${r.ffmpeg ? '✓' : '✗ missing'} · storage ${r.storage ? '✓' : 'local-file mode'}`
+          : '<span style="color:#e0705e"><b>Not reachable:</b> ' + esc(r.reason || 'unknown error') + '</span>';
+      } catch (e) { if (out) out.innerHTML = '<span style="color:#e0705e"><b>Test failed:</b> ' + esc(e.message || e) + '</span>'; }
+    });
     /* queue */
     const q = st.queue || [];
     $('#ytQueue').innerHTML = q.length

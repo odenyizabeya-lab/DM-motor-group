@@ -8,6 +8,7 @@
    (client id/secret). No token is ever sent to the browser.
    ================================================================= */
 import L from './api-lib.js';
+import { BRAND, getBrandingSettings, saveBrandingSettings, detectFormat, probeVideoUrl } from './branding.js';
 const rest = L.rest;
 const err = L.err;
 const logActivity = L.logActivity;
@@ -27,7 +28,7 @@ export const SITE_URL = 'https://dmmotorgroup.com';
 export const TARGET_MARKETS = [
   'United States', 'New York', 'Los Angeles', 'Miami', 'Houston', 'Dallas', 'Atlanta', 'Chicago', 'Washington DC', 'San Francisco', 'Las Vegas',
   'United Kingdom', 'London', 'Germany', 'France', 'Switzerland', 'Netherlands', 'Belgium', 'Italy', 'Spain', 'Sweden', 'Norway',
-  'Singapore', 'Japan', 'South Korea', 'United Arab Emirates', 'Qatar', 'Saudi Arabia', 'Hong Kong', 'Australia', 'Canada',
+  'Singapore', 'Japan', 'South Korea', 'Saudi Arabia', 'Hong Kong', 'Australia', 'Canada',
 ];
 
 const nowIso = () => new Date().toISOString();
@@ -83,7 +84,7 @@ const mathInt = (v, lo, hi) => {
 };
 
 /* ------------------------------------------------------------------ secrets (ai_secrets, service-role only) */
-const secretKeys = ['google_client_id', 'google_client_secret', 'youtube_refresh_token', 'youtube_channel_id', 'youtube_channel_title', 'youtube_oauth_state'];
+const secretKeys = ['google_client_id', 'google_client_secret', 'youtube_refresh_token', 'youtube_channel_id', 'youtube_channel_title', 'youtube_oauth_state', 'branding_agent_url', 'branding_agent_secret'];
 export async function getSecrets(env) {
   const rows = await rest.get(env, 'ai_secrets', { key: `in.(${secretKeys.join(',')})`, select: 'key,value' }).catch(() => []);
   return Object.fromEntries((rows || []).map((r) => [r.key, r.value || '']));
@@ -236,9 +237,16 @@ const lastPub = (id, pubs) => {
 
 /* ------------------------------------------------------------------ metadata (templates, no invention) */
 const fmtKm = (v) => (v ? Number(v).toLocaleString() + ' km' : 'mileage on request');
-export function buildMetadata(v, baseUrl, settings) {
+export function buildMetadata(v, baseUrl, settings, opts = {}) {
+  const branding = opts.branding || null;
+  const slogan = (branding && branding.slogan) || BRAND.slogan;
+  const cta = (branding && branding.cta) || BRAND.cta;
   const name = [v.brand, v.model, v.year].filter(Boolean).join(' ');
-  const title = `${name} for sale in USA | DM Motor Group`.slice(0, 100);
+  const baseTitle = `${name} for sale in USA | DM Motor Group`;
+  const isShorts = !!(opts.formatInfo && opts.formatInfo.isShorts);
+  const title = isShorts
+    ? (baseTitle.length + 8 <= 100 ? `${baseTitle} #Shorts` : `${baseTitle.slice(0, 91).trimEnd()} #Shorts`)
+    : baseTitle.slice(0, 100);
   const site = String(baseUrl || SITE_URL).replace(/\/$/, '');
   const listing = `${site}/vehicles/${v.slug}?utm_source=youtube&utm_medium=video&utm_campaign=${encodeURIComponent(v.slug || '')}`;
   const priceLine = Number(v.price) > 0
@@ -260,6 +268,9 @@ export function buildMetadata(v, baseUrl, settings) {
   const desc = [
     SITE_URL,
     '',
+    slogan,
+    cta,
+    '',
     'Looking for your next luxury vehicle? Explore our collection and discover available vehicles at https://dmmotorgroup.com',
     '',
     `${name} — presented by DM Motor Group, a United States automobile dealership. Watch the full walkaround presentation of this exact vehicle, then view complete specifications, pricing and availability on our website.`,
@@ -271,7 +282,7 @@ export function buildMetadata(v, baseUrl, settings) {
     '',
     priceLine,
     '',
-    'We welcome buyers across the United States — including New York, Los Angeles, Miami, Houston, Dallas, Atlanta, Chicago, Washington DC, San Francisco and Las Vegas — and from international markets including the United Kingdom, Europe, Singapore, Japan, South Korea, the United Arab Emirates, Qatar, Saudi Arabia, Hong Kong, Australia and Canada. International shipping and export documentation can be arranged; transport cost, carrier and timing are confirmed in writing before dispatch.',
+    'We welcome buyers across the United States — including New York, Los Angeles, Miami, Houston, Dallas, Atlanta, Chicago, Washington DC, San Francisco and Las Vegas — and from international markets including the United Kingdom, Europe, Singapore, Japan, South Korea, Saudi Arabia, Hong Kong, Australia and Canada. International shipping and export documentation can be arranged; transport cost, carrier and timing are confirmed in writing before dispatch.',
     '',
     `Browse the full collection: ${SITE_URL}/showroom`,
     `Contact DM Motor Group: ${SITE_URL}/vehicles/${v.slug}`,
@@ -290,18 +301,29 @@ export function buildMetadata(v, baseUrl, settings) {
 
 /* Pre-publish quality gate: the website link MUST be present (auto-fixed by
  * the caller if not), title/description/tags must be complete. */
-export function verifyMetadata(meta) {
+export function verifyMetadata(meta, branding) {
+  const slogan = (branding && branding.slogan) || BRAND.slogan;
+  const cta = (branding && branding.cta) || BRAND.cta;
   const issues = [];
   if (!meta || !String(meta.title || '').trim()) issues.push('missing title');
   if (String(meta.title || '').length > 100) issues.push('title too long');
   if (!String(meta.description || '').includes(SITE_URL)) issues.push('website link missing');
+  if (!String(meta.description || '').includes(slogan)) issues.push('slogan missing');
+  if (!String(meta.description || '').includes(cta)) issues.push('call to action missing');
   if (!Array.isArray(meta.tags) || meta.tags.length < 5) issues.push('too few tags');
   return { ok: issues.length === 0, issues };
 }
-export function fixMetadata(meta) {
+export function fixMetadata(meta, branding) {
+  const slogan = (branding && branding.slogan) || BRAND.slogan;
+  const cta = (branding && branding.cta) || BRAND.cta;
   const m = { ...meta };
-  if (!String(m.description || '').includes(SITE_URL)) {
-    m.description = `${SITE_URL}\n\nLooking for your next luxury vehicle? Explore our collection and discover available vehicles at ${SITE_URL}\n\n${m.description || ''}`;
+  const desc = String(m.description || '');
+  const missing = [];
+  if (!desc.includes(SITE_URL)) missing.push(SITE_URL);
+  if (!desc.includes(slogan)) missing.push(slogan);
+  if (!desc.includes(cta)) missing.push(cta);
+  if (missing.length) {
+    m.description = `${missing.join('\n')}\n\nLooking for your next luxury vehicle? Explore our collection and discover available vehicles at ${SITE_URL}\n\n${desc}`;
   }
   return m;
 }
@@ -341,6 +363,117 @@ export async function analyticsByCountry(env) {
   const j = await r.json().catch(() => ({}));
   const rows = ((j.rows || [])).map((r) => ({ country: String(r[0] || ''), views: Number(r[1] || 0) }));
   return { enabled: true, rows, totals: { views: rows.reduce((a, r) => a + r.views, 0) } };
+}
+
+/* ------------------------------------------------------------------ automatic branding (renderer agent) */
+async function getBrandingConfig(env) {
+  const secrets = await getSecrets(env).catch(() => ({}));
+  const agentUrl = String(secrets.branding_agent_url || env.BRANDING_AGENT_URL || '').replace(/\/+$/, '');
+  const agentSecret = String(secrets.branding_agent_secret || env.BRANDING_AGENT_SECRET || '');
+  return { agentUrl, agentSecret, configured: !!(agentUrl && agentSecret) };
+}
+export async function getBrandingStatus(env) {
+  const [bs, cfg] = await Promise.all([getBrandingSettings(env), getBrandingConfig(env)]);
+  let agentHost = '';
+  try { agentHost = cfg.agentUrl ? new URL(cfg.agentUrl).host : ''; } catch { agentHost = ''; }
+  return { ...bs, agentConfigured: cfg.configured, agentHost };
+}
+export async function saveBranding(env, patch = {}) {
+  const out = await saveBrandingSettings(env, {
+    enabled: patch.enabled, slogan: patch.slogan, cta: patch.cta,
+    watermark: patch.watermark, introSeconds: patch.introSeconds, outroSeconds: patch.outroSeconds,
+  });
+  const agentUrl = String(patch.agentUrl || '').trim().replace(/\s+/g, '');
+  if (agentUrl) {
+    try { const u = new URL(agentUrl); if (!/^https?:$/.test(u.protocol)) throw new Error('bad protocol'); }
+    catch { throw err(400, 'Branding agent URL must be a valid http(s) URL, e.g. http://192.168.1.50:8787'); }
+    await setSecret(env, 'branding_agent_url', agentUrl.slice(0, 300));
+  }
+  const agentSecret = String(patch.agentSecret || '').replace(/\s+/g, '');
+  if (agentSecret) await setSecret(env, 'branding_agent_secret', agentSecret.slice(0, 300));
+  return getBrandingStatus(env);
+}
+export async function pingBrandingAgent(env) {
+  const cfg = await getBrandingConfig(env);
+  if (!cfg.configured) return { reachable: false, configured: false, reason: 'Branding renderer is not configured yet (Admin → YouTube Automation → Video branding).' };
+  try {
+    const r = await fetch(`${cfg.agentUrl}/health`, { headers: { authorization: `Bearer ${cfg.agentSecret}` }, signal: AbortSignal.timeout(6000) });
+    const j = await r.json().catch(() => ({}));
+    return { reachable: !!r.ok && j.ok !== false, configured: true, ffmpeg: !!j.ffmpeg, storage: !!j.storage, reason: r.ok ? '' : `agent answered HTTP ${r.status}` };
+  } catch (e) {
+    return { reachable: false, configured: true, reason: `Could not reach the branding agent at ${cfg.agentUrl} (${String(e && e.message || e).slice(0, 120)}). Make sure it is running and reachable from the internet.` };
+  }
+}
+async function agentFetch(cfg, path, init = {}) {
+  const r = await fetch(`${cfg.agentUrl}${path}`, {
+    ...init,
+    headers: { authorization: `Bearer ${cfg.agentSecret}`, 'x-branding-secret': cfg.agentSecret, 'content-type': 'application/json', ...(init.headers || {}) },
+    signal: AbortSignal.timeout(init.timeoutMs || 30000),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw err(502, `Branding agent ${path} failed (HTTP ${r.status}): ${String(j.error || '').slice(0, 200)}`);
+  return j;
+}
+/**
+ * Render (or reuse) the branded copy of a source video. When branding is
+ * enabled this NEVER falls back to the raw file: publishing is refused
+ * until a branded copy exists (see publishOne). Returns
+ * { video, branded, formatInfo, branding }.
+ */
+export async function prepareBrandedVideo(env, vehicle, sourceVideo) {
+  const bs = await getBrandingSettings(env);
+  if (!bs.enabled) return { video: sourceVideo, branded: false, formatInfo: null, branding: bs };
+  /* reuse an existing branded copy of this exact source video */
+  const existing = await rest.get(env, 'media', {
+    vehicle_id: `eq.${vehicle.id}`, type: 'eq.video', category: 'eq.branded',
+    caption: `like.branded-from-${sourceVideo.id}%`, select: '*', order: 'created_at.desc', limit: '1',
+  }).catch(() => []);
+  if (existing && existing[0]) {
+    const cap = String(existing[0].caption || '');
+    const fm = cap.match(/\|(shorts|standard)/);
+    const dm = cap.match(/\|(\d+x\d+)/);
+    const [bw, bh] = dm ? dm[1].split('x').map(Number) : [0, 0];
+    const formatInfo = { format: fm ? fm[1] : 'standard', isShorts: fm ? fm[1] === 'shorts' : false, width: bw || 0, height: bh || 0, durationSec: 0 };
+    return { video: existing[0], branded: true, formatInfo, branding: bs };
+  }
+  const cfg = await getBrandingConfig(env);
+  if (!cfg.configured) {
+    throw err(503, 'Automatic branding is enabled but the branding renderer is not configured yet (Admin → YouTube Automation → Video branding). The raw video was NOT published.');
+  }
+  const started = await agentFetch(cfg, '/brand', {
+    method: 'POST',
+    body: JSON.stringify({
+      sourceUrl: sourceVideo.url, vehicleId: vehicle.id, slug: vehicle.slug,
+      vehicleLabel: [vehicle.brand, vehicle.model, vehicle.year].filter(Boolean).join(' '),
+      brand: { slogan: bs.slogan, cta: bs.cta, introSeconds: bs.introSeconds, outroSeconds: bs.outroSeconds, watermark: bs.watermark },
+    }),
+  });
+  const jobId = started.jobId;
+  if (!jobId) throw err(502, 'Branding agent did not return a job id.');
+  const deadline = Date.now() + 20 * 60e3;
+  let last = null;
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 8000));
+    last = await agentFetch(cfg, `/jobs/${encodeURIComponent(jobId)}`, { method: 'GET' }).catch((e) => { last = { status: 'poll-error', error: String(e.message || e) }; return last; });
+    if (last.status === 'done') break;
+    if (last.status === 'failed') throw err(502, `Branding render failed: ${String(last.error || 'unknown error').slice(0, 300)}`);
+  }
+  if (!last || last.status !== 'done') throw err(504, 'Branding render timed out after 20 minutes. The raw video was NOT published — fix the renderer agent and retry.');
+  const result = last.result || {};
+  if (!result.url) throw err(502, 'Branding agent finished without a file URL.');
+  const posRows = await rest.get(env, 'media', { vehicle_id: `eq.${vehicle.id}`, select: 'position', order: 'position.desc', limit: '1' }).catch(() => []);
+  let row = await rest.insert(env, 'media', {
+    vehicle_id: vehicle.id, type: 'video', url: result.url,
+    thumb_url: sourceVideo.thumb_url || '',
+    caption: `branded-from-${sourceVideo.id}|${result.format || 'standard'}|${result.width || 0}x${result.height || 0}`.slice(0, 300),
+    category: 'branded', position: posRows && posRows[0] ? Number(posRows[0].position || 0) + 1 : 900,
+  });
+  if (Array.isArray(row)) row = row[0];
+  await logActivity(env, 'system', 'youtube_branded', `#${vehicle.id} ${vehicle.brand || ''} ${vehicle.model || ''} -------- format=${result.format || 'standard'} ${result.width || ''}x${result.height || ''}`).catch(() => {});
+  return {
+    video: row, branded: true, branding: bs,
+    formatInfo: { format: result.format || 'standard', isShorts: result.format === 'shorts', width: result.width || 0, height: result.height || 0, durationSec: result.durationSec || 0 },
+  };
 }
 
 /* ------------------------------------------------------------------ resumable upload (chunked + resumable) */
@@ -528,13 +661,31 @@ export async function tick(env, { force = false } = {}) {
 /** Claim + upload + record a publication for one eligible vehicle. */
 export async function publishOne(env, vehicle, { force = false } = {}) {
   const s = await getSettings(env);
-  const video = (vehicle.videos || [])[0];
-  if (!video) throw err(400, 'This vehicle has no video to publish.');
-  let meta = buildMetadata(vehicle, env.SITE_ORIGIN || env.PUBLIC_ORIGIN || SITE_URL, s);
-  /* pre-publish quality gate: website link is mandatory — auto-fix if absent */
-  meta = fixMetadata(meta);
-  const metaCheck = verifyMetadata(meta);
-  if (!metaCheck.ok && metaCheck.issues.includes('website link missing')) throw err(502, 'Pre-publish check failed: website link missing from the video description.');
+  /* source = the vehicle's own (unbranded) video; a category=branded copy
+   * may already exist and is reused by prepareBrandedVideo */
+  const sourceVideo = (vehicle.videos || []).find((v) => v.category !== 'branded') || (vehicle.videos || [])[0];
+  if (!sourceVideo) throw err(400, 'This vehicle has no video to publish.');
+  /* AUTOMATIC BRANDING GATE: render the branded copy first (intro card,
+   * watermark, outro card, Shorts/standard format). When branding is
+   * enabled and no branded copy can be produced, nothing is uploaded. */
+  let prepared;
+  try {
+    prepared = await prepareBrandedVideo(env, vehicle, sourceVideo);
+  } catch (e) {
+    const msg = String(e && e.message || e).slice(0, 500);
+    await rest.update(env, 'youtube_settings', { id: 1 }, { last_run_at: nowIso(), last_error: msg, updated_at: nowIso() }, true).catch(() => {});
+    await logActivity(env, 'system', 'youtube_branding_blocked', `#${vehicle.id} ${vehicle.brand || ''} ${vehicle.model || ''} -------- ${msg}`).catch(() => {});
+    return { ok: false, published: false, branding: true, error: msg, vehicleId: vehicle.id };
+  }
+  const video = prepared.video;
+  const formatInfo = prepared.formatInfo || detectFormat(await probeVideoUrl(sourceVideo.url).catch(() => ({})));
+  let meta = buildMetadata(vehicle, env.SITE_ORIGIN || env.PUBLIC_ORIGIN || SITE_URL, s, { branding: prepared.branding, formatInfo });
+  /* pre-publish quality gate: website link, slogan and CTA are mandatory — auto-fix if absent */
+  meta = fixMetadata(meta, prepared.branding);
+  const metaCheck = verifyMetadata(meta, prepared.branding);
+  if (!metaCheck.ok && metaCheck.issues.some((i) => /website link|slogan|call to action/.test(i))) {
+    return { ok: false, published: false, branding: true, error: `Pre-publish check failed: ${metaCheck.issues.join(', ')}. The video was NOT published.`, vehicleId: vehicle.id };
+  }
   const sizeBytes = await videoSize(video.url).catch(() => 0);
   /* claim the in-flight slot (unique partial index blocks concurrent runs) */
   let pub;
@@ -562,8 +713,9 @@ export async function publishOne(env, vehicle, { force = false } = {}) {
     await logActivity(env, 'system', 'youtube_published', `#${vehicle.id} ${vehicle.brand} ${vehicle.model} -------- ${videoId}`).catch(() => {});
     /* first comment with the website link (posts when the token scope allows) */
     const listingPlain = `${SITE_URL}/vehicles/${vehicle.slug}`;
-    const comment = await postFirstComment(env, videoId, `Explore this ${vehicle.brand} ${vehicle.model} ${vehicle.year || ''} and our full collection at ${SITE_URL} — full specifications, price and availability: ${listingPlain}`).catch((e) => ({ posted: false, reason: String(e && e.message || e).slice(0, 160) }));
-    return { ok: true, published: true, videoId, url: `https://youtu.be/${videoId}`, vehicleId: vehicle.id, thumbnail: thumb, linkVerified: true, commentPosted: !!comment.posted, commentReason: comment.posted ? undefined : comment.reason };
+    const bs = prepared.branding || {};
+    const comment = await postFirstComment(env, videoId, `Explore this ${vehicle.brand} ${vehicle.model} ${vehicle.year || ''} and our full collection at ${SITE_URL} — full specifications, price and availability: ${listingPlain}\n${bs.slogan || BRAND.slogan} ${bs.cta || BRAND.cta}`).catch((e) => ({ posted: false, reason: String(e && e.message || e).slice(0, 160) }));
+    return { ok: true, published: true, videoId, url: `https://youtu.be/${videoId}`, vehicleId: vehicle.id, thumbnail: thumb, linkVerified: true, commentPosted: !!comment.posted, commentReason: comment.posted ? undefined : comment.reason, branded: !!prepared.branded, format: formatInfo.format };
   } catch (e) {
     const msg = String(e && (e.message || e)).slice(0, 500);
     await rest.update(env, 'youtube_publications', { id: pub.id }, {
@@ -595,11 +747,15 @@ export async function retryPublication(env, id) {
   const vrows = await rest.get(env, 'vehicles', { id: `eq.${p.vehicle_id}`, select: '*' });
   const v = vrows && vrows[0];
   if (!v) throw err(404, 'Vehicle not found.');
-  const vids = await rest.get(env, 'media', { vehicle_id: `eq.${v.id}`, type: 'eq.video', select: '*', order: 'position.asc,id.asc', limit: '1' });
-  const video = vids && vids[0];
-  if (!video) throw err(400, 'This vehicle no longer has a video.');
+  const vids = await rest.get(env, 'media', { vehicle_id: `eq.${v.id}`, type: 'eq.video', select: '*', order: 'position.asc,id.asc' });
+  const sourceVideo = (vids || []).find((x) => x.category !== 'branded') || (vids && vids[0]);
+  if (!sourceVideo) throw err(400, 'This vehicle no longer has a video.');
   const s = await getSettings(env);
-  const meta = fixMetadata(buildMetadata(v, env.SITE_ORIGIN || env.PUBLIC_ORIGIN || SITE_URL, s));
+  /* retry also goes through the branding gate (reuses the branded copy) */
+  const prepared = await prepareBrandedVideo(env, v, sourceVideo);
+  const video = prepared.video;
+  const formatInfo = prepared.formatInfo || detectFormat(await probeVideoUrl(sourceVideo.url).catch(() => ({})));
+  const meta = fixMetadata(buildMetadata(v, env.SITE_ORIGIN || env.PUBLIC_ORIGIN || SITE_URL, s, { branding: prepared.branding, formatInfo }), prepared.branding);
   await rest.update(env, 'youtube_publications', { id: p.id }, { status: 'uploading', error_message: null, updated_at: nowIso() }, true);
   try {
     const sizeBytes = await videoSize(video.url).catch(() => 0);
@@ -622,4 +778,5 @@ export default {
   buildAuthUrl, redirectUri, handleOAuthCallback, getAccessToken, getConnectionStatus,
   eligibleVehicles, buildMetadata, verifyMetadata, fixMetadata, postFirstComment, analyticsByCountry, TARGET_MARKETS, SITE_URL,
   tick, publishOne, retryPublication, setThumbnailFromFrames,
+  getBrandingStatus, saveBranding, pingBrandingAgent, prepareBrandedVideo, BRAND,
 };

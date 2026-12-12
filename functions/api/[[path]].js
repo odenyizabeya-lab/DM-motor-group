@@ -456,8 +456,9 @@ route('GET', '/api/admin/youtube/status', async ({ env, request }) => {
   } catch { queue = []; }
   const secrets = await youtubeAutomation.getSecrets(env).catch(() => ({}));
   const cid = secrets.google_client_id || env.GOOGLE_CLIENT_ID || '';
+  const branding = await youtubeAutomation.getBrandingStatus(env).catch(() => null);
   return L.json({
-    ok: true, connection: conn, settings: s, queue,
+    ok: true, connection: conn, settings: s, queue, branding,
     google: {
       clientIdConfigured: !!cid,
       clientIdMasked: cid ? cid.slice(0, 6) + '…' + cid.slice(-12) : '',
@@ -480,6 +481,29 @@ route('PUT', '/api/admin/youtube/credentials', async ({ env, request, ctx }) => 
   if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'youtube_credentials_updated', `clientId=${clientId ? 'updated' : 'unchanged'} secret=${clientSecret ? 'updated' : 'unchanged'}`));
   const secrets = await youtubeAutomation.getSecrets(env).catch(() => ({}));
   return L.json({ ok: true, clientIdConfigured: !!(secrets.google_client_id || env.GOOGLE_CLIENT_ID), clientSecretConfigured: !!(secrets.google_client_secret || env.GOOGLE_CLIENT_SECRET) });
+});
+
+/* GET/PUT /api/admin/youtube/branding — automatic video branding settings */
+route('GET', '/api/admin/youtube/branding', async ({ env, request }) => {
+  await L.staff(env, request);
+  const branding = await youtubeAutomation.getBrandingStatus(env);
+  return L.json({ ok: true, branding });
+});
+route('PUT', '/api/admin/youtube/branding', async ({ env, request, ctx }) => {
+  const u = await L.requireAuth(env, request, ['admin']);
+  const b = await readJson(request, 16 * 1024);
+  const branding = await youtubeAutomation.saveBranding(env, {
+    enabled: b.enabled, slogan: b.slogan, cta: b.cta, watermark: b.watermark,
+    introSeconds: b.introSeconds, outroSeconds: b.outroSeconds,
+    agentUrl: b.agentUrl, agentSecret: b.agentSecret,
+  });
+  if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'youtube_branding_updated', `enabled=${branding.enabled} agent=${branding.agentConfigured ? 'configured' : 'unset'}`));
+  return L.json({ ok: true, branding });
+});
+route('POST', '/api/admin/youtube/branding/test-agent', async ({ env, request }) => {
+  await L.requireAuth(env, request, ['admin']);
+  const out = await youtubeAutomation.pingBrandingAgent(env);
+  return L.json({ ok: true, ...out });
 });
 
 /* GET /api/admin/youtube/connect — Google OAuth consent URL (staff only) */
