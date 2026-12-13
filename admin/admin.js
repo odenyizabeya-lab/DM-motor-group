@@ -2001,9 +2001,17 @@ video.list — show view/like/comment/share totals for published videos in the a
   else if (hp.get('error')) toast('TikTok connection failed: ' + hp.get('error'), true);
 
   const setDemo = (id, done, label) => { const el = $(id); if (el) el.innerHTML = `${done ? '✅' : '⬜'} ${esc(label)}`; };
+  const fmtDate = (d) => { if (!d) return '—'; try { return new Date(d).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }); } catch { return d; } };
   const load = async () => {
     let st = null;
-    try { st = await api('/api/admin/tiktok/status'); } catch (e) { $('#ttConnBody').innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
+    try {
+      /* never stay on "Loading connection…" forever: time out the status
+       * fetch and surface a clear, retryable error instead */
+      st = await Promise.race([
+        api('/api/admin/tiktok/status'),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('Connection status timed out — tap Refresh.')), 15000)),
+      ]);
+    } catch (e) { $('#ttConnBody').innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
     const conn = st.connection || {}, s = st.settings || {};
     $('#ttConnBody').innerHTML = `<div class="fgrid">
         <div><label>Connection status</label><div>${conn.connected ? '<span class="badge-verified">Connected</span>' : '<span class="badge-verified" style="border-color:#7a3b3b">Not connected</span>'}</div></div>

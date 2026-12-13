@@ -91,13 +91,18 @@ async function savePublication(env, pub) {
 
 /* ---------------- OAuth (Login Kit) ---------------- */
 export const redirectUri = (env, requestUrl) => {
+  /* The ONLY production redirect URI ever sent to TikTok is the canonical
+   * apex URL registered in the developer portal. Deriving it from the
+   * request origin meant www-admin sessions sent a www redirect_uri that
+   * TikTok does not recognise — it then returns no code (missing-code).
+   * Localhost stays dynamic for development/testing. */
   try {
     if (requestUrl) {
       const u = new URL(requestUrl);
-      if (/(^|\.)dmmotorgroup\.com$/i.test(u.hostname)) return `${u.origin}/api/tiktok/callback`;
+      if (u.hostname === 'localhost' || u.hostname === '127.0.0.1' || u.hostname.endsWith('.localhost')) return `${u.origin}/api/tiktok/callback`;
     }
   } catch {}
-  return `${env.SITE_ORIGIN || env.PUBLIC_ORIGIN || SITE_URL}/api/tiktok/callback`;
+  return `${SITE_URL}/api/tiktok/callback`;
 };
 export function buildAuthUrl(env, clientKey, state, requestUrl) {
   const params = new URLSearchParams({
