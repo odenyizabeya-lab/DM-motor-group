@@ -1682,6 +1682,18 @@ body.chat-open{overflow:hidden}
   .bt-hero{padding:16px}
   .bt-amount-hero b{font-size:30px}
 }
+/* bank-style instruction card */
+.bt-bankhead{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;
+  background:linear-gradient(135deg,#17365D,#0F2748);color:#fff;border-radius:14px;padding:16px 20px;margin-bottom:16px}
+.bt-bankhead b{font-family:var(--serif);font-size:21px;letter-spacing:.4px;display:block}
+.bt-bankhead small{display:block;font-size:12.5px;letter-spacing:1.4px;text-transform:uppercase;color:rgba(255,255,255,.75);margin-top:2px}
+.bt-curr-chip{flex:none;border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:6px 14px;font-size:13px;font-weight:700;letter-spacing:2px}
+.bt-beneficiary-sub{display:block;font-size:13px;font-weight:600;letter-spacing:1.6px;text-transform:uppercase;color:var(--gold2);margin-top:3px}
+.bt-mono-num{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.14em}
+.bt-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
+.bt-steps>div{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--panel);font-size:13.5px;font-weight:600;color:var(--ink-dim)}
+.bt-steps b{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--gold);color:#141310;font-size:14px}
+@media(max-width:640px){.bt-steps{grid-template-columns:1fr}.bt-bankhead b{font-size:18px}}
 
 /* ---------------- bank transfer page: premium corporate closing ---------------- */
 .bt-closing{margin-top:26px;border:1px solid rgba(201,164,92,.35);border-radius:18px;overflow:hidden;

@@ -9,6 +9,8 @@ const app = $('#app');
 const state = { user: null, favourites: new Set(), unread: 0, meta: null, settings: {}, wa: '' };
 const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const fmtMoney = (n, cur = 'USD') => `${cur === 'USD' ? '$' : esc(cur) + ' '}${Number(n || 0).toLocaleString('en-US')}`;
+/* display-only grouping for bank numbers (copy buttons always copy raw) */
+const fmtBankNum = (v) => { const s = String(v || '').replace(/\s+/g, ''); return s.length > 8 ? s.replace(/(.{4})/g, '$1 ').trim() : s; };
 const priceText = (n, cur = 'USD') => (Number(n) > 0 ? fmtMoney(n, cur) : 'Price to be confirmed');
 const fmtMi = (n) => Number(n || 0).toLocaleString('en-US') + ' mi';
 const mileageText = (v) => (Number(v && v.mileage) > 0 ? fmtMi(v.mileage) : '');
@@ -2796,8 +2798,8 @@ async function viewCheckout(m) {
   const acctBlock = (a) => `<div class="co-acct">
       <div class="co-acct-row"><span>Bank name</span><b>${esc(a.bankName)}</b></div>
       <div class="co-acct-row"><span>Account holder</span><b>${esc(a.accountName)}</b></div>
-      <div class="co-acct-row"><span>Account number</span><b class="co-mono">${esc(a.accountNumber)}</b></div>
-      ${a.routingNumber ? `<div class="co-acct-row"><span>Routing number</span><b class="co-mono">${esc(a.routingNumber)}</b></div>` : ''}
+      <div class="co-acct-row"><span>Account number</span><b class="co-mono">${esc(fmtBankNum(a.accountNumber))}</b></div>
+      ${a.routingNumber ? `<div class="co-acct-row"><span>Routing number</span><b class="co-mono">${esc(fmtBankNum(a.routingNumber))}</b></div>` : ''}
       ${a.swift ? `<div class="co-acct-row"><span>SWIFT / BIC</span><b class="co-mono">${esc(a.swift)}</b></div>` : ''}
       ${a.iban ? `<div class="co-acct-row"><span>IBAN</span><b class="co-mono">${esc(a.iban)}</b></div>` : ''}
       <div class="co-acct-row"><span>Currency</span><b>${esc(a.currency)}</b></div>
@@ -3079,11 +3081,21 @@ async function viewBankTransfer(m, sp) {
     <div class="bt-grid">
       <div class="bt-column bt-column-main">
 
+        <div class="bt-steps">
+          <div><b>1</b><span>Copy the bank details below</span></div>
+          <div><b>2</b><span>Send the transfer quoting your order reference</span></div>
+          <div><b>3</b><span>Upload your receipt — our team verifies by hand</span></div>
+        </div>
+
         <!-- Bank account details -->
         <section class="bt-card bt-card-bank">
           <div class="bt-section-title"><span class="bt-ico-bank">▣</span><h2>Bank account details</h2></div>
           <p class="bt-sub">Send <b>exactly ${fmtMoney(amount, currency)}</b> to the account below. Include your <b>order reference</b> as the payment reference where your bank supports it. Copy each field accurately.</p>
           <div class="bt-account-panel">
+            <div class="bt-bankhead">
+              <div><b>${esc(bank.bankName || 'Bank transfer')}</b><small>Bank transfer instructions · DM Motor Group</small></div>
+              <span class="bt-curr-chip">${esc(currency)}</span>
+            </div>
             ${bank.bankName ? `<div class="bt-field">
               <span class="bt-field-label">Bank name</span>
               <span class="bt-field-value bt-large">${esc(bank.bankName)}</span>
@@ -3095,18 +3107,18 @@ async function viewBankTransfer(m, sp) {
               <button type="button" class="bt-copy" data-copy="${esc(bank.accountType)}" title="Copy account type">Copy</button>
             </div>` : ''}
             ${bank.accountHolder ? `<div class="bt-field">
-              <span class="bt-field-label">Account holder</span>
-              <span class="bt-field-value bt-large">${esc(bank.accountHolder)}</span>
+              <span class="bt-field-label">Account holder (beneficiary)</span>
+              <span class="bt-field-value bt-large">${esc(bank.accountHolder)}<small class="bt-beneficiary-sub">DM Motor Group</small></span>
               <button type="button" class="bt-copy" data-copy="${esc(bank.accountHolder)}" title="Copy account holder">Copy</button>
             </div>` : ''}
             ${bank.accountNumber ? `<div class="bt-field">
               <span class="bt-field-label">Account number</span>
-              <span class="bt-field-value bt-large">${esc(bank.accountNumber)}</span>
+              <span class="bt-field-value bt-large bt-mono-num">${esc(fmtBankNum(bank.accountNumber))}</span>
               <button type="button" class="bt-copy" data-copy="${esc(bank.accountNumber)}" title="Copy account number">Copy</button>
             </div>` : ''}
             ${bank.routingNumber ? `<div class="bt-field">
               <span class="bt-field-label">ACH routing number</span>
-              <span class="bt-field-value bt-large">${esc(bank.routingNumber)}</span>
+              <span class="bt-field-value bt-large bt-mono-num">${esc(fmtBankNum(bank.routingNumber))}</span>
               <button type="button" class="bt-copy" data-copy="${esc(bank.routingNumber)}" title="Copy routing number">Copy</button>
             </div>` : ''}
             ${bank.bankAddress ? `<div class="bt-field bt-full">
@@ -3873,8 +3885,8 @@ async function viewSourcingDeposit(m) {
             <div class="co-acct">
               <div class="co-acct-row"><span>Bank name</span><b>${esc(a.bankName)}</b></div>
               <div class="co-acct-row"><span>Account holder</span><b>${esc(a.accountName)}</b></div>
-              <div class="co-acct-row"><span>Account number</span><b class="co-mono">${esc(a.accountNumber)}</b></div>
-              ${a.routingNumber ? `<div class="co-acct-row"><span>Routing number</span><b class="co-mono">${esc(a.routingNumber)}</b></div>` : ''}
+              <div class="co-acct-row"><span>Account number</span><b class="co-mono">${esc(fmtBankNum(a.accountNumber))}</b></div>
+              ${a.routingNumber ? `<div class="co-acct-row"><span>Routing number</span><b class="co-mono">${esc(fmtBankNum(a.routingNumber))}</b></div>` : ''}
               ${a.iban ? `<div class="co-acct-row"><span>IBAN</span><b class="co-mono">${esc(a.iban)}</b></div>` : ''}
               ${a.swift ? `<div class="co-acct-row"><span>SWIFT / BIC</span><b class="co-mono">${esc(a.swift)}</b></div>` : ''}
               <div class="co-acct-row"><span>Currency</span><b>${esc(a.currency)}</b></div>
@@ -3948,8 +3960,8 @@ async function viewSourcingDeposit(m) {
             ${accounts.length ? accounts.map((a) => `<div class="co-acct">
               <div class="co-acct-row"><span>Bank name</span><b>${esc(a.bankName)}</b></div>
               <div class="co-acct-row"><span>Account holder</span><b>${esc(a.accountName)}</b></div>
-              <div class="co-acct-row"><span>Account number</span><b class="co-mono">${esc(a.accountNumber)}</b></div>
-              ${a.routingNumber ? `<div class="co-acct-row"><span>Routing number</span><b class="co-mono">${esc(a.routingNumber)}</b></div>` : ''}
+              <div class="co-acct-row"><span>Account number</span><b class="co-mono">${esc(fmtBankNum(a.accountNumber))}</b></div>
+              ${a.routingNumber ? `<div class="co-acct-row"><span>Routing number</span><b class="co-mono">${esc(fmtBankNum(a.routingNumber))}</b></div>` : ''}
               ${a.swift ? `<div class="co-acct-row"><span>SWIFT / BIC</span><b class="co-mono">${esc(a.swift)}</b></div>` : ''}
               ${a.iban ? `<div class="co-acct-row"><span>IBAN</span><b class="co-mono">${esc(a.iban)}</b></div>` : ''}
               <div class="co-acct-row"><span>Currency</span><b>${esc(a.currency)}</b></div>
