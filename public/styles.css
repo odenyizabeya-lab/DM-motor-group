@@ -1449,6 +1449,22 @@ body.chat-open{overflow:hidden}
 @keyframes chatSendPulse{0%,100%{box-shadow:0 6px 18px -6px rgba(201,164,92,.5)}50%{box-shadow:0 0 0 6px rgba(201,164,92,.16),0 6px 18px -6px rgba(201,164,92,.7)}}
 .chat-send svg{width:21px;height:21px;margin-left:1px}
 .chat-send-pulse{position:absolute;inset:-6px;border-radius:50%;border:1px solid rgba(201,164,92,.5);animation:chatRing 1s infinite ease-out}
+
+/* messenger polish inside the chat: light sent bubbles with tails,
+ * subtle wallpaper, round attach + circular send that lights up */
+.chat-body{background-color:#ece5dd;background-image:radial-gradient(rgba(11,20,26,.055) 1px,transparent 1.5px);background-size:22px 22px}
+.chat-bubble.mine{background:#d9fdd3;color:#111b21}
+.chat-bubble.mine .chat-meta time{color:#667781}
+.chat-bubble.mine .chat-ticks.on{color:#8696a0}
+.chat-bubble.mine .chat-ticks.read{color:#53bdeb}
+.chat-row.theirs .chat-bubble::before{content:"";position:absolute;top:0;left:-7px;border:4px solid transparent;border-top-color:#fff;border-right-color:#fff}
+.chat-row.mine .chat-bubble::before{content:"";position:absolute;top:0;right:-7px;border:4px solid transparent;border-top-color:#d9fdd3;border-left-color:#d9fdd3}
+.chat-composer .attach{background:#fff;border:1px solid rgba(11,20,26,.08);border-radius:50%;color:#54656f;box-shadow:0 1px 3px rgba(11,20,26,.14)}
+.chat-composer .attach:hover{background:#f0f2f5;border-color:rgba(11,20,26,.12)}
+.chat-send{background:#00a884;color:#fff;box-shadow:0 6px 18px -6px rgba(0,168,132,.65)}
+.chat-send:hover{box-shadow:0 9px 22px -6px rgba(0,168,132,.75)}
+.chat-send.idle{background:#8696a0;box-shadow:none}
+.chat-send-pulse{border-color:rgba(0,168,132,.5)}
 @keyframes chatRing{from{transform:scale(.8);opacity:.8}to{transform:scale(1.5);opacity:0}}
 
 /* attachment previews */

@@ -5230,7 +5230,7 @@ function chatEnsureRoom() {
           <span class="chat-avatar"><img src="${CHAT_AVATAR}" alt="DM Motor Group"></span>
           <div class="chat-id-text">
             <b>DM Motor Group</b>
-            <span id="chatPresence">Virtual assistant · typically replies in minutes</span>
+            <span id="chatPresence">● Virtual assistant · online</span>
           </div>
         </div>
         <div class="chat-head-actions">
@@ -5239,14 +5239,14 @@ function chatEnsureRoom() {
       </header>
       <div class="chat-vehicle" id="chatVehicle"><span class="chat-vehicle-k">Discussing</span><b id="chatVehicleName">—</b></div>
       <div class="chat-body" id="chatBody" aria-live="polite"></div>
-      <div class="chat-typing" id="chatTyping" hidden><span class="chat-typing-dot"></span><span class="chat-typing-dot"></span><span class="chat-typing-dot"></span><span class="chat-typing-label">Our team is typing…</span></div>
+      <div class="chat-typing" id="chatTyping" hidden><span class="chat-typing-dot"></span><span class="chat-typing-dot"></span><span class="chat-typing-dot"></span><span class="chat-typing-label">DM Motor Group is typing…</span></div>
       <form class="chat-composer" id="chatComposer" autocomplete="off">
         <button type="button" class="chat-iconbtn attach" id="chatAttachBtn" title="Attach a photo or video" aria-label="Attach a photo or video">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5l5 5L8 21a4.24 4.24 0 0 1-6-6L13.5 3.5a2.83 2.83 0 0 1 4 4L6.5 15.5" transform="rotate(-14 12 12)"/><path d="M4 20h5.5"/></svg>
         </button>
         <input type="file" id="chatFile" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" hidden multiple>
         <textarea id="chatText" rows="1" enterkeyhint="send" placeholder="Message DM Motor Group — vehicles, prices, availability, delivery, payments, bookings…" aria-label="Write your message"></textarea>
-        <button type="submit" class="chat-send" id="chatSendBtn" aria-label="Send message">
+        <button type="submit" class="chat-send idle" id="chatSendBtn" aria-label="Send message">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2.4 11.2L21.4 3.2a1.3 1.3 0 0 1 2.1 1.2v0l-7.8 17.9c-.6 1.3-2.3 1.1-2.7-.2L10.9 12.8a.8.8 0 0 0-.7-.7l-5.7-1.4c-1.3-.3-1.5-2.3-.3-2.8z"/><circle cx="2.4" cy="11.2" r="0.1" fill="none"/></svg>
           <span class="chat-send-pulse" hidden></span>
         </button>
@@ -5260,7 +5260,7 @@ function chatEnsureRoom() {
   room.querySelector('#chatAttachBtn').onclick = () => room.querySelector('#chatFile').click();
   room.querySelector('#chatFile').addEventListener('change', onChatFilesChosen);
   const ta = room.querySelector('#chatText');
-  ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 140) + 'px'; if (!ta.value) chatShowTyping(false); });
+  ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 140) + 'px'; if (!ta.value) chatShowTyping(false); const sb = room.querySelector('#chatSendBtn'); if (sb) sb.classList.toggle('idle', !ta.value.trim()); });
   ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); room.querySelector('#chatComposer').requestSubmit(); } });
   /* when the native keyboard opens, keep the latest messages in view */
   ta.addEventListener('focus', () => { setTimeout(() => { const b = room.querySelector('#chatBody'); if (b) b.scrollTop = b.scrollHeight; }, 350); });
@@ -5404,7 +5404,7 @@ function chatApplyMeta() {
   const room = document.getElementById('chatRoom');
   if (!room) return;
   const presence = room.querySelector('#chatPresence');
-  if (presence) presence.textContent = 'Virtual assistant · typically replies in minutes';
+  if (presence) presence.textContent = '● Virtual assistant · online';
 }
 
 function chatApplyReadState(j) {
@@ -5577,7 +5577,7 @@ async function onChatSend(e) {
   /* sending before the conversation is ready: stash it and auto-send once connected */
   if (!chatState.conversationId) {
     chatState._pendingSend = { text, files };
-    ta.value = ''; ta.style.height = 'auto';
+    ta.value = ''; ta.style.height = 'auto'; sendBtn.classList.add('idle');
     return;
   }
   chatState.sending = true;
@@ -5622,6 +5622,7 @@ async function onChatSend(e) {
   } finally {
     chatState.sending = false;
     sendBtn.classList.remove('busy');
+    sendBtn.classList.toggle('idle', !ta.value.trim());
     ta.focus();
   }
 }
