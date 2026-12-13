@@ -149,6 +149,84 @@ route('GET', '/api/meta', async ({ env }) => {
   });
 });
 
+/* GET /api/geo/lang — IP country (Cloudflare edge) -> suggested language.
+ * African countries are excluded from automatic switching (lang 'en'). */
+const GEO_COUNTRY_LANG = {
+  CN: 'zh', HK: 'zh', TW: 'zh', SG: 'zh', DE: 'de', AT: 'de', CH: 'de', FR: 'fr', BE: 'fr',
+  ES: 'es', MX: 'es', IT: 'it', JP: 'ja', KR: 'ko', RU: 'ru', UA: 'ru', BY: 'ru', KZ: 'ru',
+  SA: 'ar', AE: 'ar', QA: 'ar', KW: 'ar', OM: 'ar', BH: 'ar', JO: 'ar', LB: 'ar', IQ: 'ar',
+  US: 'en', GB: 'en', CA: 'en', AU: 'en', NZ: 'en', IE: 'en',
+};
+const GEO_AFRICA = new Set('DZ AO BJ BW BF BI CV CM CF TD KM CG CD CI DJ EG GQ ER SZ ET GA GM GH GN GW KE LS LR LY MG MW ML MR MU MZ NA NE NG RW ST SN SC SL SO ZA SS SD TZ TG TN UG ZM ZW'.split(' '));
+route('GET', '/api/geo/lang', async ({ env, request }) => {
+  const cfCountry = String(((request && request.cf && request.cf.country) || request.headers.get('cf-ipcountry') || '')).toUpperCase();
+  if (cfCountry && GEO_AFRICA.has(cfCountry)) return L.json({ ok: true, country: cfCountry, lang: 'en', auto: false });
+  const byCountry = cfCountry ? GEO_COUNTRY_LANG[cfCountry] : '';
+  if (byCountry) return L.json({ ok: true, country: cfCountry, lang: byCountry, auto: true });
+  const accept = String(request.headers.get('accept-language') || '').toLowerCase();
+  const byBrowser = accept.startsWith('zh') ? 'zh' : accept.startsWith('de') ? 'de' : accept.startsWith('fr') ? 'fr'
+    : accept.startsWith('es') ? 'es' : accept.startsWith('it') ? 'it' : accept.startsWith('ja') ? 'ja'
+    : accept.startsWith('ko') ? 'ko' : accept.startsWith('ru') ? 'ru' : accept.startsWith('ar') ? 'ar' : 'en';
+  return L.json({ ok: true, country: cfCountry, lang: byBrowser, auto: !!cfCountry });
+});
+
+/* POST /api/translate {lang, texts[]} — server-side translation service
+ * (Gemini, keys never leave the server) with per-string settings cache so
+ * the same content is never translated twice. */
+route('POST', '/api/translate', async ({ env, request, ip }) => {
+  if (!L.rateLimit(`translate:${ip || 'x'}`, 300, 3600e3)) throw L.err(429, 'Too many translation requests. Please try again shortly.');
+  const b = await readJson(request, 256 * 1024);
+  const lang = String(b.lang || '').toLowerCase();
+  const LANG_NAMES = { zh: 'Simplified Chinese', de: 'German', fr: 'French', es: 'Spanish', it: 'Italian', ja: 'Japanese', ko: 'Korean', ru: 'Russian', ar: 'Arabic' };
+  if (!LANG_NAMES[lang]) throw L.err(400, 'Unsupported language.');
+  const texts = (Array.isArray(b.texts) ? b.texts : []).map((t) => String(t || '').slice(0, 4000)).filter(Boolean).slice(0, 6);
+  if (!texts.length) return L.json({ ok: true, translations: [] });
+  const enc = new TextEncoder();
+  const hashOf = async (s) => {
+    const buf = await crypto.subtle.digest('SHA-256', enc.encode(s));
+    return [...new Uint8Array(buf)].map((x) => x.toString(16).padStart(2, '0')).join('').slice(0, 20);
+  };
+  const hashes = [];
+  for (const t of texts) hashes.push(await hashOf(t));
+  const keys = hashes.map((h) => `i18n:${lang}:${h}`);
+  const cachedRows = await L.rest.get(env, 'settings', { key: `in.(${keys.join(',')})`, select: 'key,value' }).catch(() => []);
+  const cache = new Map(((cachedRows || [])).map((r) => [r.key, String(r.value || '')]));
+  const out = new Array(texts.length).fill(null);
+  const missingIdx = [];
+  texts.forEach((t, i) => { const c = cache.get(keys[i]); if (c) out[i] = c; else missingIdx.push(i); });
+  if (missingIdx.length) {
+    const secrets = await L.rest.get(env, 'ai_secrets', { key: 'eq.gemini_api_key', select: 'value' }).catch(() => []);
+    const apiKey = ((secrets && secrets[0] && secrets[0].value) || env.GEMINI_API_KEY || '');
+    if (!apiKey) throw Object.assign(L.err(503, 'Translation is temporarily unavailable.'), { expose: true });
+    const prompt = `Translate each numbered text into ${LANG_NAMES[lang]} for a car-marketplace website. Preserve vehicle brand/model names, numbers, prices, VINs and URLs exactly. Return ONLY JSON: {"translations":["...","..."]} with exactly ${missingIdx.length} items in the same order.\n${missingIdx.map((mi, n) => `${n + 1}. ${texts[mi]}`).join('\n')}`;
+    let done = null, lastErr = '';
+    for (const model of ['gemini-2.0-flash', 'gemini-3-flash-preview']) {
+      try {
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.2 } }),
+          signal: AbortSignal.timeout(30000),
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) { lastErr = (j.error && j.error.message) || ('HTTP ' + r.status); continue; }
+        const txt = ((j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).map((p) => p && p.text ? p.text : '').join('');
+        const parsed = JSON.parse(txt.replace(/```json|```/g, '').trim());
+        if (Array.isArray(parsed.translations)) { done = parsed.translations; break; }
+      } catch (e) { lastErr = String(e.message || e).slice(0, 160); }
+    }
+    if (!done) throw Object.assign(L.err(503, `Translation failed: ${lastErr}`), { expose: true });
+    const patch = {};
+    missingIdx.forEach((mi, n) => {
+      const tr = done[n] != null ? String(done[n]).slice(0, 4000) : '';
+      out[mi] = tr || texts[mi];
+      if (tr) patch[keys[mi]] = tr;
+    });
+    if (Object.keys(patch).length) await L.rest.rpc(env, 'set_settings', { p: patch }).catch(() => {});
+  }
+  return L.json({ ok: true, lang, translations: out.map((t, i) => t || texts[i]) });
+});
+
 route('GET', '/api/home', async ({ env }) => {
   const [banners, featured, latest, videos, testimonials, settings, stats] = await Promise.all([
     L.rest.get(env, 'banners', { select: '*', active: 'eq.true', order: 'position.asc,id.asc' }),
