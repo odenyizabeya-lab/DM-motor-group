@@ -1095,8 +1095,17 @@ route('GET', '/api/vehicles', async ({ env, request, q }) => {
 });
 
 route('GET', '/api/vehicles/:slug', async ({ env, request, g, ctx }) => {
-  const rows = await L.rest.get(env, 'vehicles', { slug: `eq.${imp(g.slug)}`, select: '*' });
-  const v = rows && rows[0];
+  let rows = await L.rest.get(env, 'vehicles', { slug: `eq.${imp(g.slug)}`, select: '*' });
+  let v = rows && rows[0];
+  if (!v) {
+    /* renamed slugs (cleaned "not-verified" URLs): old links keep working */
+    try {
+      const sr = await L.rest.get(env, 'settings', { key: 'eq.slug_redirects', select: 'value' });
+      const map = JSON.parse((sr && sr[0] && sr[0].value) || '{}');
+      const ns = map[g.slug];
+      if (ns) { rows = await L.rest.get(env, 'vehicles', { slug: `eq.${imp(ns)}`, select: '*' }); v = rows && rows[0]; }
+    } catch {}
+  }
   if (!v) throw L.err(404, 'Vehicle not found.');
   const u = await L.authUser(env, request);
   const isStaff = !!(u && ['admin', 'manager', 'viewer'].includes(u.role));

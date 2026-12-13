@@ -29,6 +29,18 @@ export async function onRequest({ request, env, params, siteurl }) {
     const rows = await L.rest.get(env, 'vehicles', { slug: `eq.${slug}`, select: 'id,slug,brand,model,year,price,currency,mileage,condition,description,location,vin,status,category,body_type,exterior_color,transmission,fuel' });
     v = rows && rows[0];
   } catch {}
+  if (!v) {
+    /* renamed slugs: permanently redirect old URLs to the clean address */
+    try {
+      const sr = await L.rest.get(env, 'settings', { key: 'eq.slug_redirects', select: 'value' });
+      const map = JSON.parse((sr && sr[0] && sr[0].value) || '{}');
+      const ns = map[slug];
+      if (ns) {
+        const rows2 = await L.rest.get(env, 'vehicles', { slug: `eq.${ns}`, select: 'id' });
+        if (rows2 && rows2[0]) return new Response(null, { status: 301, headers: { location: `/vehicles/${ns}${url.search || ''}` } });
+      }
+    } catch {}
+  }
 
   /* fetch shell from static assets (no extra network hop through the worker) */
   const shellUrl = new URL('/index.html', url.origin).toString();
