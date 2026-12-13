@@ -5193,9 +5193,18 @@ function chatVehicleLabel(v) {
 function chatTypeLine() { return document.getElementById('chatTyping') || null; }
 function chatShowTyping(on) {
   const t = chatTypeLine();
-  if (!t) return; t.hidden = !on;
-  if (on) chatState.typing = true;
-  else if (chatState.typing) { chatState.typing = false; setTimeout(() => { if (!chatState.typing) { t.hidden = true; } }, 1200); }
+  if (!t) return;
+  if (chatState._typingTimer) { clearTimeout(chatState._typingTimer); chatState._typingTimer = null; }
+  if (on) {
+    t.hidden = false;
+    chatState.typing = true;
+    /* safety expiry: the indicator must never outlive a real wait for a
+     * reply (server AI timeouts are far below this) */
+    chatState._typingTimer = setTimeout(() => { if (chatState.typing) chatShowTyping(false); }, 45000);
+  } else {
+    chatState.typing = false;
+    t.hidden = true;
+  }
 }
 /* A single, persistent connection note — never one new message per failed poll. */
 function chatShowErrorLine(err) {
@@ -5381,6 +5390,10 @@ function chatRenderAll(messages) {
     body.appendChild(bubble);
     fresh.push(m);
   }
+  /* a dealer-side message just rendered = the reply has arrived, so any
+   * typing indicator stops immediately (incl. replies rendered by the
+   * send flow's own history fetch, which polls may never re-report) */
+  if (fresh.some((m) => m.direction !== 'inbound')) chatShowTyping(false);
   if (pinned || fresh.some((m) => m.direction === 'inbound')) chatScrollToBottom();
   return fresh;
 }
@@ -5604,10 +5617,12 @@ async function onChatSend(e) {
   sendBtn.classList.add('busy');
   const optimistic = chatInsertOptimistic(text || (files.length ? '…' : ''));
   ta.value = ''; ta.style.height = 'auto'; ta.focus();
-  chatShowTyping(true);
   try {
     let attachments = [];
     for (const f of files) attachments.push(await uploadChatFile(f, chatState.conversationId));
+    /* typing starts only once the message is actually on its way to the
+     * dealership — never while attachments are still uploading */
+    chatShowTyping(true);
     const r = await fetch('/api/chat/message', {
       method: 'POST', headers: { 'content-type': 'application/json', ...chatHeaders() },
       body: JSON.stringify({ conversationId: chatState.conversationId, token: chatState.token, text, attachments }),
