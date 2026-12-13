@@ -2199,6 +2199,78 @@ route('POST', '/api/admin/vehicles', async ({ env, request, ctx }) => {
   return L.json({ ok: true, id: row.id, slug: row.slug });
 });
 
+/* POST /api/admin/vehicles/ai-fill — AI reads uploaded photos/video and
+ * returns structured form values for the editor. Individual-vehicle facts
+ * (VIN, mileage, registration) are filled ONLY when actually readable in
+ * the media; factory specifications of an identified model may be filled
+ * but are listed in `verify` for the administrator to confirm. */
+route('POST', '/api/admin/vehicles/ai-fill', async ({ env, request }) => {
+  await L.writeStaff(env, request);
+  if (+(request.headers.get('content-length') || 0) > 24 * 1024 * 1024) throw L.err(413, 'The AI-fill upload is too large. Use smaller pictures or a shorter video.');
+  const b = await readJson(request, 24 * 1024 * 1024);
+  const images = (Array.isArray(b.images) ? b.images : []).slice(0, 5);
+  const video = b.video && String(b.video.dataBase64 || '') ? b.video : null;
+  if (!images.length && !video) throw L.err(400, 'Upload at least one picture or a video for AI fill.');
+  const IMAGE_MIME = { 'image/jpeg': 1, 'image/png': 1, 'image/webp': 1 };
+  const b64len = (v) => String(v || '').replace(/^data:[^;]+;base64,/, '').length;
+  for (const im of images) {
+    const mt = String((im && im.mimeType) || '').split(';')[0].trim().toLowerCase();
+    if (!IMAGE_MIME[mt]) throw L.err(400, 'Pictures must be JPEG, PNG or WebP.');
+    if (b64len(im.dataBase64) > Math.ceil(6 * 1024 * 1024 * 4 / 3) + 4) throw L.err(413, 'Each picture must be 6 MB or smaller.');
+  }
+  if (video) {
+    const vt = String(video.mimeType || '').split(';')[0].trim().toLowerCase();
+    if (!['video/mp4', 'video/webm', 'video/x-m4v', 'video/quicktime'].includes(vt)) throw L.err(400, 'Video must be MP4, WebM, M4V or MOV.');
+    if (b64len(video.dataBase64) > Math.ceil(15 * 1024 * 1024 * 4 / 3) + 4) throw L.err(413, 'Video must be 15 MB or smaller for AI fill (use pictures for larger videos).');
+  }
+  const secrets = await L.rest.get(env, 'ai_secrets', { select: 'key,value' }).catch(() => []);
+  const secret = (k) => { const row = (secrets || []).find((s) => s.key === k); return row && row.value ? String(row.value) : ''; };
+  const geminiKey = secret('gemini_api_key') || env.GEMINI_API_KEY || '';
+  const openaiKey = secret('openai_api_key') || env.OPENAI_API_KEY || '';
+  if (!geminiKey && !openaiKey) throw Object.assign(L.err(503, 'AI fill is not configured yet (missing AI API key in AI API Settings).'), { expose: true });
+  const provider = geminiKey ? 'gemini' : 'openai';
+  const CATS = ['luxury', 'suv', 'sedan', 'sports', 'electric', 'truck', 'family', 'motorcycle', 'heavy-truck', 'trailer', 'van', 'bus', 'commercial', 'classic', 'other'];
+  const prompt = [
+    'You are filling a dealership vehicle-listing form from photos'+(video ? ' and a video' : '')+' of ONE vehicle. Identify everything you can and return ONLY valid JSON:',
+    '{"category":"","brand":"","model":"","year":null,"trim":"","bodyType":"","engine":"","engineCc":"","bikeType":"","truckType":"","trailerType":"","vehicleClass":"","loadCapacity":"","payloadType":"","axleConfiguration":"","passengerCapacity":"","cargoVolume":"","batteryRange":"","motorPower":"","seats":"","drivetrain":"","transmission":"","fuel":"","exteriorColor":"","interiorColor":"","condition":"","mileage":null,"vin":"","priceEstimate":null,"priceBasis":"","confidence":"high|medium|low","verify":["field names the admin must confirm"],"notes":"short basis note"}',
+    `category MUST be exactly one of: ${CATS.join(', ')}.`,
+    'Rules: NEVER invent VIN, mileage, registration, accident or service history. mileage and vin ONLY when actually readable in the media (odometer/VIN plate photo); otherwise mileage=null and vin="". Factory specifications of a confidently identified model (e.g. engineCc for a known motorcycle, battery/motor for a known EV) MAY be filled from model knowledge but then list those field names in verify. year only when confidently identifiable. priceEstimate: a rough current market asking-price estimate for this vehicle in USD, or null if unsure; explain briefly in priceBasis. Use "" / null for anything unknown. All vehicles count: cars, SUVs, pickup and heavy trucks, trailers, vans, buses, commercial, motorcycles, classics, electric. If the exact model is uncertain between similar variants (e.g. Lexus NX vs UX, or model years), set confidence medium or low and list model and year in verify.',
+  ].join('\n');
+  let ai;
+  try {
+    ai = await L.aiGenerate(env, {
+      provider, apiKey: provider === 'gemini' ? geminiKey : openaiKey,
+      images, ...(video ? { video: { dataBase64: String(video.dataBase64).replace(/^data:[^;]+;base64,/, ''), mimeType: String(video.mimeType).split(';')[0], name: 'vehicle-video' } } : {}),
+      prompt,
+    });
+  } catch (e) {
+    throw Object.assign(L.err(503, `AI fill failed: ${String(e.message || e).slice(0, 240)}`), { expose: true });
+  }
+  const S = (k, max = 120) => String((ai && ai[k]) ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+  const fields = {
+    category: CATS.includes(S('category')) ? S('category') : '',
+    brand: S('brand'), model: S('model'), trim: S('trim'),
+    year: Number(ai && ai.year) > 1900 && Number(ai.year) < 2100 ? Math.round(Number(ai.year)) : '',
+    bodyType: S('bodyType'), engine: S('engine'), transmission: S('transmission'), fuel: S('fuel'),
+    drivetrain: S('drivetrain'), exteriorColor: S('exteriorColor'), interiorColor: S('interiorColor'),
+    condition: S('condition'), vin: S('vin', 32).toUpperCase(),
+    mileage: Number(ai && ai.mileage) > 0 ? Math.round(Number(ai.mileage)) : '',
+    priceEstimate: Number(ai && ai.priceEstimate) > 0 ? Math.round(Number(ai.priceEstimate)) : '',
+    spec: {
+      engineCc: S('engineCc'), bikeType: S('bikeType'), truckType: S('truckType'), trailerType: S('trailerType'),
+      vehicleClass: S('vehicleClass'), loadCapacity: S('loadCapacity'), payloadType: S('payloadType'),
+      axleConfiguration: S('axleConfiguration'), passengerCapacity: S('passengerCapacity'), cargoVolume: S('cargoVolume'),
+      batteryRange: S('batteryRange'), motorPower: S('motorPower'), seats: S('seats', 40), drivetrain: S('drivetrain'),
+    },
+  };
+  return L.json({
+    ok: true, fields,
+    confidence: ['high', 'medium', 'low'].includes(S('confidence', 12)) ? S('confidence', 12) : 'low',
+    verify: (Array.isArray(ai && ai.verify) ? ai.verify : []).map((x) => String(x).slice(0, 60)).slice(0, 12),
+    notes: S('notes', 400), priceBasis: S('priceBasis', 300),
+  });
+});
+
 route('GET', '/api/admin/vehicles/:id', async ({ env, request, g }) => {
   await L.staff(env, request);
   const rows = await L.rest.get(env, 'vehicles', { id: `eq.${+g.id || 0}`, select: '*' });

@@ -1326,6 +1326,19 @@ async function editorPage(id) {
   ${scanNote}
   <div class="pg-head"><div><span class="crumb"><a href="#/vehicles" style="color:var(--gold2)">← Vehicles</a></span><h1>${isNew ? 'Add new vehicle' : `Edit — ${esc(v.brand)} ${esc(v.model)} ${v.year}`}</h1></div>
     ${!isNew ? `<span class="status ${v.status}">${esc(vStatusLabel(v.status))}</span>` : ''}</div>
+  <div class="panel" style="border:1px solid var(--gold2)">
+    <h3>🤖 AI Fill — let AI complete the form</h3>
+    <p class="muted">Upload pictures of the vehicle (badge/grille, sides, interior, odometer or VIN plate if you want those read) and/or a short walkaround video. AI identifies it and fills brand, model, year, category, body type and the vehicle-type fields for you. VIN and mileage are only filled when actually readable in a photo. Always check the AI's verify notes before publishing.</p>
+    <div class="fgrid" style="margin-top:10px">
+      <div><label>Pictures (up to 5)</label><input type="file" id="aiFillImgs" accept="image/*" multiple></div>
+      <div><label>Walkaround video (optional, max 15 MB)</label><input type="file" id="aiFillVid" accept="video/*"></div>
+      <div><label><input type="checkbox" id="aiFillOverwrite" style="width:auto"> Replace values already typed</label></div>
+    </div>
+    <div class="rowbtns" style="margin-top:12px">
+      <button type="button" class="btn btn-gold" id="aiFillBtn">🤖 Ask AI to fill the form</button>
+      <span class="muted" id="aiFillNote"></span>
+    </div>
+  </div>
   <form id="vehForm"><div class="editor">
     <div>
       <div class="panel"><h3>Identity</h3><div class="fgrid">
@@ -1414,6 +1427,81 @@ async function editorPage(id) {
     $('#selBody').onchange = () => { /* body type informs nothing else dynamically; kept for parity */ };
   };
   populate();
+
+  /* ---------- AI Fill: photos/video -> form fields ---------- */
+  const aiCompress = (file) => new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, 1280 / Math.max(1, img.width));
+      const c = Object.assign(document.createElement('canvas'), { width: Math.round(img.width * scale), height: Math.round(img.height * scale) });
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(img.src);
+      const url = c.toDataURL('image/jpeg', 0.85);
+      resolve({ mimeType: 'image/jpeg', dataBase64: url.slice(url.indexOf(',') + 1) });
+    };
+    img.onerror = reject;
+    img.src = URL.createObjectURL(file);
+  });
+  const aiReadData = (file) => new Promise((resolve, reject) => {
+    const rd = new FileReader();
+    rd.onload = () => resolve(String(rd.result || ''));
+    rd.onerror = reject;
+    rd.readAsDataURL(file);
+  });
+  const aiBtn = $('#aiFillBtn');
+  if (aiBtn) aiBtn.onclick = async () => {
+    const note = $('#aiFillNote');
+    const imgFiles = [...(($('#aiFillImgs') || {}).files || [])].slice(0, 5);
+    const vidFile = (($('#aiFillVid') || {}).files || [])[0] || null;
+    if (!imgFiles.length && !vidFile) { toast('Choose at least one picture or a video first.', true); return; }
+    if (vidFile && vidFile.size > 15 * 1024 * 1024) { toast('Video must be 15 MB or smaller for AI fill — use pictures instead for larger videos.', true); return; }
+    aiBtn.disabled = true;
+    if (note) note.textContent = 'AI is looking at your pictures/video…';
+    try {
+      const images = [];
+      for (const f of imgFiles) images.push(await aiCompress(f));
+      let video = null;
+      if (vidFile) {
+        const dataUrl = await aiReadData(vidFile);
+        video = { mimeType: vidFile.type || 'video/mp4', dataBase64: dataUrl.slice(dataUrl.indexOf(',') + 1) };
+      }
+      const r = await api('/api/admin/vehicles/ai-fill', { method: 'POST', body: { images, video } });
+      const F = r.fields || {};
+      const overwrite = !!($('#aiFillOverwrite') || {}).checked;
+      const filled = [], skipped = [];
+      const form = $('#vehForm');
+      const setField = (name, val) => {
+        if (val === '' || val == null) return;
+        const el = form.querySelector(`[name="${name}"]`);
+        if (!el) return;
+        if (String(el.value || '').trim() && !overwrite) { skipped.push(name); return; }
+        el.value = val; filled.push(name);
+      };
+      const setSelect = (id, val) => {
+        const sel = $(id); if (!sel || !val) return;
+        if (![...sel.options].some((o) => o.value === String(val) || o.textContent === String(val))) {
+          const o = document.createElement('option'); o.value = val; o.textContent = val; sel.appendChild(o);
+        }
+        sel.value = val;
+      };
+      /* category first so the dynamic fields exist for this vehicle type */
+      if (F.category) { setSelect('#selCat', F.category); renderDyn(); }
+      setField('brand', F.brand); setField('model', F.model); setField('year', F.year);
+      setField('vin', F.vin); setField('mileage', F.mileage);
+      setField('engine', F.engine); setField('transmission', F.transmission); setField('condition', F.condition);
+      setField('exteriorColor', F.exteriorColor); setField('interiorColor', F.interiorColor);
+      setSelect('#selBody', F.bodyType); setSelect('#selFuel', F.fuel);
+      if (F.priceEstimate) setField('price', F.priceEstimate);
+      for (const [k, val] of Object.entries(F.spec || {})) setField('spec_' + k, val);
+      const verifyTxt = (Array.isArray(r.verify) && r.verify.length) ? ` Please verify: ${r.verify.join(', ')}.` : '';
+      const msg = `AI filled ${filled.length} field(s)${skipped.length ? ` (kept your ${skipped.length} existing value(s))` : ''} · confidence: ${esc(r.confidence || '')}.${verifyTxt}${r.notes ? ' ' + esc(r.notes) : ''}${F.priceEstimate ? ' Price is an AI estimate — confirm it yourself.' : ''}`;
+      if (note) note.innerHTML = '<b>AI done.</b> ' + msg;
+      toast('AI filled the form — check the highlighted verify notes, then Save/Publish.');
+    } catch (e) {
+      if (note) note.innerHTML = '<span style="color:#e0705e"><b>AI fill failed:</b> ' + esc(e.message || e) + '</span>';
+      toast(e.message || 'AI fill failed', true);
+    } finally { aiBtn.disabled = false; }
+  };
 
   /* save */
   const collect = () => {
