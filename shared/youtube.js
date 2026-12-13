@@ -25,10 +25,11 @@ export const YT_SCOPES = [
 export const SITE_URL = 'https://dmmotorgroup.com';
 /* International target markets every upload is optimized for (relevant
  * buyer-search phrases, never unrelated stuffing). */
+/* Primary audiences: United States + Europe (UK/EU). Canada kept only as a
+ * neighbouring North-American market in analytics reporting. */
 export const TARGET_MARKETS = [
   'United States', 'New York', 'Los Angeles', 'Miami', 'Houston', 'Dallas', 'Atlanta', 'Chicago', 'Washington DC', 'San Francisco', 'Las Vegas',
-  'United Kingdom', 'London', 'Germany', 'France', 'Switzerland', 'Netherlands', 'Belgium', 'Italy', 'Spain', 'Sweden', 'Norway',
-  'Singapore', 'Japan', 'South Korea', 'Saudi Arabia', 'Hong Kong', 'Australia', 'Canada',
+  'United Kingdom', 'London', 'Germany', 'France', 'Switzerland', 'Netherlands', 'Belgium', 'Italy', 'Spain', 'Sweden', 'Norway', 'Canada',
 ];
 
 const nowIso = () => new Date().toISOString();
@@ -219,6 +220,10 @@ export async function eligibleVehicles(env, frequencyDays = 30, limit = 100) {
     if (p.status === 'queued' || p.status === 'uploading') inflight.add(p.vehicle_id);
     if (p.status === 'published' && p.published_at && Date.parse(p.published_at) > cutoff) recent.set(p.vehicle_id, true);
   }
+  /* audience-learning boost: categories performing best in Analytics
+   * (CTR/views) are promoted earlier within the same recency band */
+  const catScores = await categoryScores(env).catch(() => ({}));
+  const scoreOf = (v) => catScores[String(v.body_type || 'other').toLowerCase()] || 0;
   return vehicles
     .filter((v) => byVehicle.has(v.id) && !recent.has(v.id) && !inflight.has(v.id))
     .map((v) => ({ ...v, videos: byVehicle.get(v.id) }))
@@ -226,6 +231,7 @@ export async function eligibleVehicles(env, frequencyDays = 30, limit = 100) {
       const la = lastPub(a.id, pubs || []), lb = lastPub(b.id, pubs || []);
       if (la !== lb) return la - lb; /* least recently promoted first */
       if (!!b.is_featured !== !!a.is_featured) return b.is_featured ? 1 : -1;
+      if (scoreOf(b) !== scoreOf(a)) return scoreOf(b) - scoreOf(a);
       return String(a.updated_at || '').localeCompare(String(b.updated_at || ''));
     });
 }
@@ -242,10 +248,15 @@ export function buildMetadata(v, baseUrl, settings, opts = {}) {
   const slogan = (branding && branding.slogan) || BRAND.slogan;
   const cta = (branding && branding.cta) || BRAND.cta;
   const name = [v.brand, v.model, v.year].filter(Boolean).join(' ');
-  const baseTitle = `${name} for sale in USA | DM Motor Group`;
+  /* attention hook: real price in the title when the car is priced
+   * (no invented figures — only the listing record's own price) */
+  const pricedTitle = Number(v.price) > 0
+    ? `${name} for sale in USA — ${v.currency || 'USD'} ${Number(v.price).toLocaleString()} | DM Motor Group`
+    : `${name} for sale in USA | DM Motor Group`;
+  const baseTitle = pricedTitle;
   const isShorts = !!(opts.formatInfo && opts.formatInfo.isShorts);
   const title = isShorts
-    ? (baseTitle.length + 8 <= 100 ? `${baseTitle} #Shorts` : `${baseTitle.slice(0, 91).trimEnd()} #Shorts`)
+    ? (baseTitle.length + 8 <= 100 ? `${baseTitle} #Shorts` : `${name} for sale in USA #Shorts`.slice(0, 100))
     : baseTitle.slice(0, 100);
   const site = String(baseUrl || SITE_URL).replace(/\/$/, '');
   const listing = `${site}/vehicles/${v.slug}?utm_source=youtube&utm_medium=video&utm_campaign=${encodeURIComponent(v.slug || '')}`;
@@ -264,7 +275,11 @@ export function buildMetadata(v, baseUrl, settings, opts = {}) {
     v.interior_color ? `Interior: ${v.interior_color}` : null,
     v.location ? `Location: ${v.location}` : null,
   ].filter(Boolean).join('\n');
-  const hashtags = ['#DMMotorGroup', '#' + String(v.brand || '').replace(/[^A-Za-z0-9]/g, ''), '#' + String(v.model || '').replace(/[^A-Za-z0-9]/g, ''), v.year ? `#${v.year}Car` : null, '#CarsForSale', '#LuxuryCars', '#VehiclePresentation', '#InternationalShipping'].filter(Boolean).join(' ');
+  const hashtags = ['#DMMotorGroup', '#USA', '#UnitedStates', '#Europe', '#UK', '#' + String(v.brand || '').replace(/[^A-Za-z0-9]/g, ''), '#' + String(v.model || '').replace(/[^A-Za-z0-9]/g, ''), v.year ? `#${v.year}Car` : null, '#CarsForSale', '#LuxuryCars', '#VehiclePresentation', '#InternationalShipping'].filter(Boolean).join(' ');
+  const research = opts.research || {};
+  const trendLine = research.grounded && Array.isArray(research.phrases) && research.phrases.length
+    ? `Popular right now in the USA & Europe: ${research.phrases.slice(0, 5).join(' · ')}`
+    : null;
   const desc = [
     SITE_URL,
     '',
@@ -282,24 +297,38 @@ export function buildMetadata(v, baseUrl, settings, opts = {}) {
     'View full details, specifications, price and availability:',
     listing,
     '',
+    ...(trendLine ? [trendLine, ''] : []),
     specLines,
     '',
     priceLine,
     '',
-    'We welcome buyers across the United States — including New York, Los Angeles, Miami, Houston, Dallas, Atlanta, Chicago, Washington DC, San Francisco and Las Vegas — and from international markets including the United Kingdom, Europe, Singapore, Japan, South Korea, Saudi Arabia, Hong Kong, Australia and Canada. International shipping and export documentation can be arranged; transport cost, carrier and timing are confirmed in writing before dispatch.',
+    'We welcome buyers across the United States — including New York, Los Angeles, Miami, Houston, Dallas, Atlanta, Chicago, Washington DC, San Francisco and Las Vegas — and in Europe, including the United Kingdom, Germany, France, Italy, Spain, Netherlands, Belgium, Switzerland, Sweden and Norway. International shipping and export documentation can be arranged; transport cost, carrier and timing are confirmed in writing before dispatch.',
     '',
     `Browse the full collection: ${SITE_URL}/showroom`,
     `Contact DM Motor Group: ${SITE_URL}/vehicles/${v.slug}`,
     '',
     hashtags,
   ].join('\n');
-  const tags = [...new Set([
+  const tagList = [...new Set([
     v.brand, v.model, `${v.brand} ${v.model} for sale`, v.year ? `${v.year} ${v.brand} ${v.model}` : null,
-    `${v.brand} for sale USA`, `luxury ${v.body_type || 'cars'} for sale`, 'cars for sale in USA', 'buy cars from USA dealer',
+    /* researched buyer-search phrases first so the 24-tag cap keeps them */
+    ...((opts.research && opts.research.phrases) || []),
+    `${v.brand} for sale USA`, `luxury ${v.body_type || 'cars'} for sale`, 'cars for sale in USA', 'cars for sale in Europe',
+    'buy cars from USA dealer', 'buy car in Europe', 'USA car dealer', 'American cars for sale', 'European car buyers',
     'international car shipping', 'export cars from USA', 'DM Motor Group', 'dmmotorgroup.com',
-    'New York', 'Los Angeles', 'Miami', 'Houston', 'Dallas', 'Atlanta', 'London', 'Singapore',
+    'United States', 'USA', 'Europe', 'UK',
+    'New York', 'Los Angeles', 'Miami', 'Houston', 'Dallas', 'Atlanta', 'London', 'Germany', 'France',
     ...((settings && settings.tags) || []),
-  ].filter(Boolean).map((t) => String(t).trim()).filter(Boolean))].slice(0, 24);
+  ].filter(Boolean).map((t) => String(t).trim().replace(/^#+/, '').replace(/[<>"\r\n]/g, '').trim()).filter(Boolean))];
+  /* YouTube rejects keywords whose total length exceeds 500 chars —
+   * keep the highest-priority tags within a 480-char budget. */
+  const tags = [];
+  let tagChars = 0;
+  for (const t of tagList.slice(0, 24)) {
+    const cost = t.length + (tags.length ? 2 : 0);
+    if (tagChars + cost > 480) continue;
+    tags.push(t); tagChars += cost;
+  }
   return { title, description: desc, tags, listing };
 }
 
@@ -367,6 +396,185 @@ export async function analyticsByCountry(env) {
   const j = await r.json().catch(() => ({}));
   const rows = ((j.rows || [])).map((r) => ({ country: String(r[0] || ''), views: Number(r[1] || 0) }));
   return { enabled: true, rows, totals: { views: rows.reduce((a, r) => a + r.views, 0) } };
+}
+
+/* ------------------------------------------------------------------ audience research (USA + Europe) */
+export function evergreenPhrases(v) {
+  const bt = String((v && v.body_type) || '').toLowerCase();
+  const brand = String((v && v.brand) || '').trim();
+  const model = String((v && v.model) || '').trim();
+  const core = [`${brand} ${model} for sale USA`.trim(), `${brand} for sale USA`].filter(Boolean);
+  let cat = ['cars for sale USA', 'luxury cars for sale', 'used cars for sale in Europe'];
+  if (/suv|crossover/.test(bt)) cat = ['SUV for sale USA', 'luxury SUV for sale', 'best SUVs to buy in USA'];
+  else if (/truck|pickup/.test(bt)) cat = ['pickup truck for sale USA', 'best trucks to buy', 'truck dealer USA'];
+  else if (/sport|supercar|coupe|convertible/.test(bt)) cat = ['sports car for sale USA', 'luxury sports car dealer', 'supercar for sale USA'];
+  else if (/van/.test(bt)) cat = ['van for sale USA', 'commercial vehicles for sale'];
+  if (/electric|hybrid/.test(String((v && v.fuel) || '').toLowerCase())) cat = [...cat, 'electric cars for sale USA'];
+  return [...new Set([...core, ...cat])].slice(0, 6);
+}
+/**
+ * Pre-publish audience research for USA + Europe. First tries Gemini with
+ * Google Search grounding (live web queries); the result is marked
+ * grounded ONLY when Google returns grounding metadata. Any failure falls
+ * back to honest evergreen keyword phrases (never presented as current
+ * trends in the description).
+ */
+export async function researchTrends(env, v) {
+  const fallback = { phrases: evergreenPhrases(v), grounded: false, source: 'evergreen' };
+  let key = env.GEMINI_API_KEY || '';
+  if (!key) {
+    const rows = await rest.get(env, 'ai_secrets', { key: 'eq.gemini_api_key', select: 'value' }).catch(() => []);
+    key = rows && rows[0] ? String(rows[0].value || '') : '';
+  }
+  if (!key) return fallback;
+  const label = [v.brand, v.model, v.body_type].filter(Boolean).join(' ');
+  const prompt = `Research CURRENT automotive buyer search interest this week in the USA and Europe for a dealer listing a ${label}. Return JSON only: {"phrases": ["up to 6 short real search phrases buyers currently use, e.g. vehicle-for-sale queries in the USA or Europe"]}. Phrases must be genuine buyer search language, no URLs, no prices.`;
+  const models = [env.GEMINI_MODEL || 'gemini-2.0-flash', 'gemini-3-flash-preview'].filter((m, i, a) => a.indexOf(m) === i);
+  for (const model of models) {
+    for (const toolKey of ['googleSearch', 'google_search']) {
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+        const r = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], tools: [{ [toolKey]: {} }], generationConfig: { temperature: 0.3 } }),
+          signal: AbortSignal.timeout(25000),
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) continue;
+        const cand = j.candidates && j.candidates[0];
+        const grounded = !!(cand && cand.groundingMetadata && Array.isArray(cand.groundingMetadata.webSearchQueries));
+        if (!grounded) continue;
+        const txt = ((cand.content && cand.content.parts) || []).map((p) => p && p.text ? p.text : '').join('');
+        let parsed = null;
+        try { parsed = JSON.parse(txt.replace(/```json|```/g, '').trim()); } catch { parsed = null; }
+        const phrases = [...new Set(((parsed && parsed.phrases) || [])
+          .map((p) => String(p || '').replace(/\s+/g, ' ').trim().slice(0, 60))
+          .filter((p) => p.length >= 4 && !/[<>{}]/.test(p)))].slice(0, 6);
+        if (phrases.length >= 2) {
+          return { phrases, grounded: true, source: 'gemini-grounded', queries: (cand.groundingMetadata.webSearchQueries || []).slice(0, 3) };
+        }
+      } catch { /* try next variant/model */ }
+    }
+  }
+  return fallback;
+}
+
+/* ---------------- subtitles (SRT) + caption-track upload ---------------- */
+const srtTime = (s) => {
+  const ms = Math.max(0, Math.round(Number(s || 0) * 1000));
+  const h = String(Math.floor(ms / 3600000)).padStart(2, '0');
+  const m = String(Math.floor(ms / 60000) % 60).padStart(2, '0');
+  const sec = String(Math.floor(ms / 1000) % 60).padStart(2, '0');
+  return `${h}:${m}:${sec},${String(ms % 1000).padStart(3, '0')}`;
+};
+export function buildSrt(v, branding, formatInfo) {
+  const bs = branding || {};
+  const slogan = bs.slogan || BRAND.slogan;
+  const cta = bs.cta || BRAND.cta;
+  const intro = Number(bs.introSeconds ?? 3) || 0;
+  const outro = Number(bs.outroSeconds ?? 3.5) || 0;
+  const total = Number((formatInfo && formatInfo.durationSec) || 0);
+  const main = Math.max(6, total > intro + outro ? total - intro - outro : 20);
+  const name = [v.brand, v.model, v.year].filter(Boolean).join(' ');
+  const priceLine = Number(v.price) > 0 ? `${v.currency || 'USD'} ${Number(v.price).toLocaleString()} — see dmmotorgroup.com` : 'Price on request — see dmmotorgroup.com';
+  const cues = [
+    [0, intro, slogan],
+    [intro, intro + main * 0.34, `${name} — for sale in the USA`],
+    [intro + main * 0.34, intro + main * 0.67, priceLine],
+    [intro + main * 0.67, intro + main, `${cta} ${SITE_URL}`],
+    [intro + main, intro + main + outro, BRAND.cardLines.outroFinal],
+  ];
+  return cues.map(([a, b, t], i) => `${i + 1}\n${srtTime(a)} --> ${srtTime(b)}\n${t}\n`).join('\n');
+}
+export async function uploadCaptions(env, youtubeVideoId, srtText) {
+  const accessToken = await getAccessToken(env);
+  const boundary = 'dm' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+  const meta = { snippet: { videoId: youtubeVideoId, language: 'en', name: 'English', isDraft: false } };
+  const body = [
+    `--${boundary}`, 'Content-Type: application/json; charset=UTF-8', '', JSON.stringify(meta), '',
+    `--${boundary}`, 'Content-Type: text/plain; charset=UTF-8', '', String(srtText || ''), '',
+    `--${boundary}--`, '',
+  ].join('\r\n');
+  const r = await fetch(`${GAPI}/upload/youtube/v3/captions?uploadType=multipart&part=snippet`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${accessToken}`, 'content-type': `multipart/related; boundary=${boundary}` },
+    body,
+  });
+  if (!r.ok) {
+    const t = await r.text().catch(() => '');
+    return { uploaded: false, reason: `captions rejected (HTTP ${r.status})${r.status === 401 || r.status === 403 ? ' — reconnect with full YouTube permission' : ''}: ${t.slice(0, 140)}` };
+  }
+  return { uploaded: true };
+}
+
+/* ---------------- audience insights (Analytics API; needs scope) ---------------- */
+async function analyticsReport(env, accessToken, params) {
+  const qs = new URLSearchParams(params);
+  const r = await fetch(`${GAPI.replace('www.googleapis.com', 'youtubeanalytics.googleapis.com')}/v2/reports?${qs.toString()}`, {
+    headers: { authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(20000),
+  });
+  if (!r.ok) return null;
+  return r.json().catch(() => null);
+}
+export async function getAudienceInsights(env) {
+  let accessToken;
+  try { accessToken = await getAccessToken(env); } catch (e) {
+    return { enabled: false, reason: String(e && e.message || e).slice(0, 200) };
+  }
+  const end = new Date(); const start = new Date(Date.now() - 28 * 86400e3);
+  const fmt = (d) => d.toISOString().slice(0, 10);
+  const base = { ids: 'channel==MINE', startDate: fmt(start), endDate: fmt(end) };
+  const [totalsRes, videoRes] = await Promise.all([
+    analyticsReport(env, accessToken, { ...base, metrics: 'views,estimatedMinutesWatched,averageViewDuration,impressions,impressionClickThroughRate,subscribersGained' }).catch(() => null),
+    analyticsReport(env, accessToken, { ...base, metrics: 'views,estimatedMinutesWatched,impressionClickThroughRate', dimensions: 'video', sort: '-views', maxResults: '50' }).catch(() => null),
+  ]);
+  if (!totalsRes) {
+    return { enabled: false, reason: 'YouTube Analytics is not available on the current token. Reconnect YouTube (approve Analytics permission) to enable audience insights.' };
+  }
+  const tr = ((totalsRes.rows || [])[0] || []).map(Number);
+  const topVideos = ((videoRes && videoRes.rows) || []).map((row) => ({
+    videoId: String(row[0] || ''), views: Number(row[1] || 0), minutes: Number(row[2] || 0), ctr: Number(row[3] || 0),
+  }));
+  return {
+    enabled: true,
+    totals: {
+      views: tr[0] || 0, minutesWatched: tr[1] || 0, avgViewDurationSec: tr[2] || 0,
+      impressions: tr[3] || 0, ctr: tr[4] || 0, subscribersGained: tr[5] || 0,
+    },
+    topVideos,
+  };
+}
+/* Study recent performance and persist category scores used to order the
+ * next uploads (best-effort; no-op until Analytics scope is granted). */
+export async function saveInsightsSnapshot(env) {
+  const ins = await getAudienceInsights(env).catch(() => ({ enabled: false }));
+  if (!ins.enabled) return { saved: false, reason: ins.reason || 'insights unavailable' };
+  const pubs = await rest.get(env, 'youtube_publications', { status: 'eq.published', select: 'vehicle_id,youtube_video_id', limit: '500' }).catch(() => []);
+  const ids = [...new Set((pubs || []).map((p) => p.vehicle_id).filter(Boolean))];
+  const vehicles = ids.length ? await rest.get(env, 'vehicles', { id: `in.(${ids.join(',')})`, select: 'id,body_type' }).catch(() => []) : [];
+  const catOf = new Map(((vehicles || [])).map((v) => [v.id, String(v.body_type || 'other').toLowerCase()]));
+  const videoCat = new Map((pubs || []).map((p) => [String(p.youtube_video_id || ''), catOf.get(p.vehicle_id) || 'other']));
+  const agg = {};
+  for (const tv of ins.topVideos || []) {
+    const cat = videoCat.get(tv.videoId) || 'other';
+    const a = agg[cat] || (agg[cat] = { videos: 0, views: 0, ctrSum: 0 });
+    a.videos++; a.views += tv.views; a.ctrSum += tv.ctr;
+  }
+  const categories = {};
+  for (const [cat, a] of Object.entries(agg)) categories[cat] = { videos: a.videos, totalViews: a.views, avgCtr: a.videos ? a.ctrSum / a.videos : 0 };
+  const snapshot = { updatedAt: nowIso(), totals: ins.totals, categories };
+  await rest.rpc(env, 'set_settings', { p: { youtube_insights: JSON.stringify(snapshot).slice(0, 20000) } });
+  return { saved: true, categories, totals: ins.totals };
+}
+async function categoryScores(env) {
+  const rows = await rest.get(env, 'settings', { key: 'eq.youtube_insights', select: 'value' }).catch(() => []);
+  try {
+    const snap = rows && rows[0] ? JSON.parse(rows[0].value || '{}') : {};
+    const out = {};
+    for (const [cat, s] of Object.entries(snap.categories || {})) out[cat] = (Number(s.avgCtr) || 0) * 100 + (Number(s.totalViews) || 0) / 10000;
+    return out;
+  } catch { return {}; }
 }
 
 /* ------------------------------------------------------------------ automatic branding (renderer agent) */
@@ -607,22 +815,45 @@ export async function setThumbnailFromFrames(env, mediaId, youtubeVideoId) {
   try {
     const accessToken = await getAccessToken(env);
     const vids = await rest.get(env, 'media', { id: `eq.${mediaId}`, select: 'vehicle_id,thumb_url' }).catch(() => []);
-    const thumbUrl = vids && vids[0] && vids[0].thumb_url;
-    let url = thumbUrl || '';
+    const vehicleId = vids && vids[0] ? vids[0].vehicle_id : 0;
+    let url = (vids && vids[0] && vids[0].thumb_url) || '';
+    if (!url && vehicleId) {
+      const vrows = await rest.get(env, 'vehicles', { id: `eq.${vehicleId}`, select: 'cover,cover_full' }).catch(() => []);
+      url = (vrows && vrows[0] && (vrows[0].cover_full || vrows[0].cover)) || '';
+    }
     if (!url) {
-      const rows = await rest.get(env, 'vehicle_frames', { vehicle_id: `eq.${vids[0] ? vids[0].vehicle_id : 0}`, select: 'url', order: 'position.asc', limit: '1' }).catch(() => []);
+      const rows = await rest.get(env, 'vehicle_frames', { vehicle_id: `eq.${vehicleId || 0}`, select: 'url', order: 'position.asc', limit: '1' }).catch(() => []);
       url = (rows && rows[0] && rows[0].url) || '';
     }
     if (!url) return { set: false, reason: 'no stored frames' };
-    const img = await fetch(url);
-    if (!img.ok) return { set: false, reason: 'frame not reachable' };
-    const type = (img.headers.get('content-type') || 'image/jpeg').split(';')[0].trim().toLowerCase();
-    const body = await img.arrayBuffer();
+    /* Preferred: branded thumbnail from the renderer agent (poster frame +
+     * DM logo + website banner). Falls back to the plain poster image. */
+    let body = null, type = 'image/jpeg', brandedThumb = false;
+    try {
+      const cfg = await getBrandingConfig(env);
+      if (cfg.configured) {
+        const tj = await agentFetch(cfg, '/thumbnail', { method: 'POST', timeoutMs: 120000, body: JSON.stringify({ sourceUrl: url }) });
+        if (tj && tj.url) {
+          const timg = await fetch(tj.url);
+          if (timg.ok) {
+            body = await timg.arrayBuffer();
+            type = (timg.headers.get('content-type') || 'image/jpeg').split(';')[0].trim().toLowerCase();
+            brandedThumb = true;
+          }
+        }
+      }
+    } catch { /* fall through to plain poster */ }
+    if (!body) {
+      const img = await fetch(url);
+      if (!img.ok) return { set: false, reason: 'frame not reachable' };
+      type = (img.headers.get('content-type') || 'image/jpeg').split(';')[0].trim().toLowerCase();
+      body = await img.arrayBuffer();
+    }
     const r = await ytFetch(`thumbnails/set?uploadType=media&videoId=${encodeURIComponent(youtubeVideoId)}`, accessToken, {
       method: 'POST', headers: { 'content-type': /webp/.test(type) ? 'image/webp' : 'image/jpeg' }, body,
     });
     if (!r.ok) return { set: false, reason: `YouTube thumbnail rejected (HTTP ${r.status})` };
-    return { set: true };
+    return { set: true, brandedThumb };
   } catch (e) {
     return { set: false, reason: String(e && e.message || e).slice(0, 120) };
   }
@@ -661,6 +892,8 @@ export async function tick(env, { force = false } = {}) {
     return { ok: true, skipped: 'no-eligible-vehicles' };
   }
   const vehicle = candidates[0];
+  /* learn from recent performance before choosing/publishing (best-effort) */
+  await saveInsightsSnapshot(env).catch(() => {});
   return publishOne(env, vehicle, { force });
 }
 
@@ -685,7 +918,12 @@ export async function publishOne(env, vehicle, { force = false } = {}) {
   }
   const video = prepared.video;
   const formatInfo = prepared.formatInfo || detectFormat(await probeVideoUrl(sourceVideo.url).catch(() => ({})));
-  let meta = buildMetadata(vehicle, env.SITE_ORIGIN || env.PUBLIC_ORIGIN || SITE_URL, s, { branding: prepared.branding, formatInfo });
+  /* RESEARCH BEFORE UPLOAD: current USA/Europe buyer-search intelligence
+   * (Gemini grounded when available; honest evergreen fallback) shapes the
+   * tags and, when grounded, a "popular right now" line in the description */
+  const research = await researchTrends(env, vehicle).catch(() => ({ phrases: evergreenPhrases(vehicle), grounded: false, source: 'evergreen' }));
+  await logActivity(env, 'system', 'youtube_research', `#${vehicle.id} ${vehicle.brand || ''} ${vehicle.model || ''} -------- source=${research.source} phrases=${(research.phrases || []).length}`).catch(() => {});
+  let meta = buildMetadata(vehicle, env.SITE_ORIGIN || env.PUBLIC_ORIGIN || SITE_URL, s, { branding: prepared.branding, formatInfo, research });
   /* pre-publish quality gate: website link, slogan and CTA are mandatory — auto-fix if absent */
   meta = fixMetadata(meta, prepared.branding);
   const metaCheck = verifyMetadata(meta, prepared.branding);
@@ -716,12 +954,19 @@ export async function publishOne(env, vehicle, { force = false } = {}) {
     await rest.update(env, 'youtube_settings', { id: 1 }, { last_run_at: nowIso(), last_error: null, updated_at: nowIso() }, true);
     let thumb = null;
     if (s && s.auto_thumbnail !== false) thumb = await setThumbnailFromFrames(env, video.id, videoId).catch(() => null);
+    /* subtitles: auto-generated SRT caption track (best-effort — needs the
+     * full-permission token scope; failure never blocks the publication) */
+    let captions = null;
+    try {
+      const srt = buildSrt(vehicle, prepared.branding, formatInfo);
+      captions = await uploadCaptions(env, videoId, srt);
+    } catch (e) { captions = { uploaded: false, reason: String(e && e.message || e).slice(0, 160) }; }
     await logActivity(env, 'system', 'youtube_published', `#${vehicle.id} ${vehicle.brand} ${vehicle.model} -------- ${videoId}`).catch(() => {});
     /* first comment with the website link (posts when the token scope allows) */
     const listingPlain = `${SITE_URL}/vehicles/${vehicle.slug}`;
     const bs = prepared.branding || {};
     const comment = await postFirstComment(env, videoId, `Explore this ${vehicle.brand} ${vehicle.model} ${vehicle.year || ''} and our full collection at ${SITE_URL} — full specifications, price and availability: ${listingPlain}\n${bs.slogan || BRAND.slogan} ${bs.cta || BRAND.cta}\n\n${BRAND.promoBlock}`).catch((e) => ({ posted: false, reason: String(e && e.message || e).slice(0, 160) }));
-    return { ok: true, published: true, videoId, url: `https://youtu.be/${videoId}`, vehicleId: vehicle.id, thumbnail: thumb, linkVerified: true, commentPosted: !!comment.posted, commentReason: comment.posted ? undefined : comment.reason, branded: !!prepared.branded, format: formatInfo.format };
+    return { ok: true, published: true, videoId, url: `https://youtu.be/${videoId}`, vehicleId: vehicle.id, thumbnail: thumb, linkVerified: true, commentPosted: !!comment.posted, commentReason: comment.posted ? undefined : comment.reason, branded: !!prepared.branded, format: formatInfo.format, research: research.source, captionsUploaded: !!(captions && captions.uploaded) };
   } catch (e) {
     const msg = String(e && (e.message || e)).slice(0, 500);
     await rest.update(env, 'youtube_publications', { id: pub.id }, {
@@ -785,4 +1030,5 @@ export default {
   eligibleVehicles, buildMetadata, verifyMetadata, fixMetadata, postFirstComment, analyticsByCountry, TARGET_MARKETS, SITE_URL,
   tick, publishOne, retryPublication, setThumbnailFromFrames,
   getBrandingStatus, saveBranding, pingBrandingAgent, prepareBrandedVideo, BRAND,
+  researchTrends, evergreenPhrases, buildSrt, uploadCaptions, getAudienceInsights, saveInsightsSnapshot,
 };

@@ -600,11 +600,15 @@ route('GET', '/api/admin/youtube/history', async ({ env, request }) => {
   })));
 });
 
-/* GET /api/admin/youtube/analytics — views by country (needs Analytics scope on the token) */
+/* GET /api/admin/youtube/analytics — views by country + audience insights
+ * (watch time, CTR, subscribers; needs Analytics scope on the token) */
 route('GET', '/api/admin/youtube/analytics', async ({ env, request }) => {
   await L.staff(env, request);
-  const out = await youtubeAutomation.analyticsByCountry(env).catch((e) => ({ enabled: false, reason: String((e && e.message) || e).slice(0, 200) }));
-  return L.json({ ok: true, ...out, markets: youtubeAutomation.TARGET_MARKETS });
+  const [out, insights] = await Promise.all([
+    youtubeAutomation.analyticsByCountry(env).catch((e) => ({ enabled: false, reason: String((e && e.message || e).slice(0, 200)) })),
+    youtubeAutomation.getAudienceInsights(env).catch(() => ({ enabled: false })),
+  ]);
+  return L.json({ ok: true, ...out, insights, markets: youtubeAutomation.TARGET_MARKETS });
 });
 
 /* GET /api/admin/youtube/queue — upcoming candidates (least recently promoted first) */

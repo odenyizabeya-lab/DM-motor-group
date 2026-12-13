@@ -134,21 +134,47 @@ export async function renderBranded({ input, output, brand = {}, forceFormat = '
   return { format: det.format, isShorts: det.isShorts, width: outMeta.width || det.canvasW, height: outMeta.height || det.canvasH, durationSec: outMeta.durationSec || 0, sizeBytes: st.size, source: meta };
 }
 
-async function uploadToStorage(file, vehicleId, slugHint) {
+async function uploadToStorage(file, vehicleId, slugHint, ext = 'mp4', mime = 'video/mp4') {
   const base = String(process.env.SUPABASE_URL || '').replace(/\/+$/, '');
   const key = String(process.env.SUPABASE_SERVICE_KEY || '');
   if (!base || !key) return null;
   const bucket = process.env.BRAND_BUCKET || 'vehicle-media';
-  const name = `${String(slugHint || 'vehicle').replace(/[^a-z0-9-]+/gi, '-').slice(0, 60)}-branded-${Date.now().toString(36)}${crypto.randomBytes(3).toString('hex')}.mp4`;
+  const name = `${String(slugHint || 'vehicle').replace(/[^a-z0-9-]+/gi, '-').slice(0, 60)}-branded-${Date.now().toString(36)}${crypto.randomBytes(3).toString('hex')}.${ext}`;
   const objectPath = vehicleId ? `v${vehicleId}/${name}` : `branded/${name}`;
   const body = fs.readFileSync(file);
   const r = await fetch(`${base}/storage/v1/object/${bucket}/${objectPath.split('/').map(encodeURIComponent).join('/')}`, {
     method: 'POST',
-    headers: { apikey: key, Authorization: `Bearer ${key}`, 'content-type': 'video/mp4', 'x-upsert': 'false' },
+    headers: { apikey: key, Authorization: `Bearer ${key}`, 'content-type': mime, 'x-upsert': 'false' },
     body,
   });
   if (!r.ok) throw new Error(`Storage upload failed (HTTP ${r.status}): ${(await r.text().catch(() => '')).slice(0, 300)}`);
   return `${base}/storage/v1/object/public/${bucket}/${objectPath}`;
+}
+
+/* Branded 1280x720 thumbnail: poster frame + DM logo (bottom-left) +
+ * website pill (bottom-right). Synchronous single-frame render. */
+export async function renderThumbnail({ sourceUrl, output }) {
+  if (!fs.existsSync(LOGO_PATH)) throw new Error(`Transparent logo not found at ${LOGO_PATH}`);
+  const fontOpt = localFonts.body ? `fontfile=${localFonts.body.replace(/:/g, '\\:')}:` : '';
+  const graph = `[0:v]scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,setsar=1[bg];` +
+    `[1:v]scale=170:-1:flags=lanczos,format=rgba[lg];` +
+    `[bg][lg]overlay=28:H-h-28:format=auto,` +
+    `drawtext=${fontOpt}text='${BRAND.siteText}':fontsize=44:fontcolor=white:x=W-text_w-40:y=H-text_h-44:box=1:boxcolor=black@0.5:boxborderw=12,format=yuvj420p[out]`;
+  /* seek to 1.5s for video posters; retry from frame 0 for still images
+   * (seeking past a still image's duration yields zero frames) */
+  const attempt = async (seek) => {
+    try { fs.unlinkSync(output); } catch {}
+    await run('ffmpeg', [
+      '-y', ...(seek ? ['-ss', '1.5'] : []), '-i', sourceUrl,
+      '-i', LOGO_PATH, '-filter_complex', graph, '-map', '[out]',
+      '-frames:v', '1', '-q:v', '2', output,
+    ], { cwd: DATA_DIR });
+    return fs.existsSync(output) && fs.statSync(output).size > 1024;
+  };
+  if (!(await attempt(true)) && !(await attempt(false))) {
+    throw new Error('thumbnail render produced no image');
+  }
+  return { sizeBytes: fs.statSync(output).size };
 }
 
 function authorized(req) {
@@ -243,6 +269,27 @@ const server = http.createServer(async (req, res) => {
       });
       return;
     }
+    if (req.method === 'POST' && u.pathname === '/thumbnail') {
+      let body = '';
+      req.on('data', (c) => { body += c; });
+      req.on('end', async () => {
+        let payload = {};
+        try { payload = JSON.parse(body || '{}'); } catch { return sendJson(res, 400, { ok: false, error: 'invalid JSON' }); }
+        if (!payload.sourceUrl) return sendJson(res, 400, { ok: false, error: 'sourceUrl required' });
+        const id = 'thumb' + Date.now().toString(36) + crypto.randomBytes(4).toString('hex');
+        const outPath = path.join(FILES_DIR, `${id}.jpg`);
+        try {
+          await renderThumbnail({ sourceUrl: payload.sourceUrl, output: outPath });
+          let url = await uploadToStorage(outPath, payload.vehicleId, payload.slug || 'thumb', 'jpg', 'image/jpeg').catch(() => null);
+          if (!url) url = `${req.headers['x-forwarded-proto'] || 'http'}://${req.headers.host}/files/${id}.jpg`;
+          else { try { fs.unlinkSync(outPath); } catch {} }
+          sendJson(res, 200, { ok: true, url });
+        } catch (e) {
+          sendJson(res, 502, { ok: false, error: String(e && e.message || e).slice(0, 400) });
+        }
+      });
+      return;
+    }
     const jm = u.pathname.match(/^\/jobs\/([\w-]+)$/);
     if (req.method === 'GET' && jm) {
       const job = JOBS.get(jm[1]);
@@ -295,4 +342,4 @@ if (argv[0] === '--render') {
 } else {
   server.listen(PORT, () => console.log(`DM Motor Group branding agent listening on :${PORT} (ffmpeg fonts: heading=${fonts.heading || 'default'} body=${fonts.body || 'default'})`));
 }
-export default { renderBranded };
+export default { renderBranded, renderThumbnail };

@@ -2029,8 +2029,8 @@ async function youtubeAutomation() {
       <div id="ytQueue" class="muted">Loading queue…</div>
     </div>
 
-    <div class="panel" style="margin-top:16px"><h3>International marketing</h3>
-      <p class="muted">Every upload is optimized for buyers in the United States (New York, Los Angeles, Miami, Houston, Dallas, Atlanta, Chicago, Washington DC, San Francisco, Las Vegas), Europe (United Kingdom, Germany, France, Switzerland, Netherlands, Belgium, Italy, Spain, Sweden, Norway) and Asia-Pacific (Singapore, Japan, South Korea, Saudi Arabia, Hong Kong, Australia, Canada) — with your website link first in every description and UTM-tagged listing links.</p>
+    <div class="panel" style="margin-top:16px"><h3>USA &amp; Europe audience growth</h3>
+      <p class="muted">The system targets the <b>United States and Europe</b> only: before every upload it researches current buyer-search interest (USA + Europe), builds SEO titles/descriptions/tags with #USA #UnitedStates #Europe #UK and both markets' city keywords, renders a branded thumbnail + subtitles, and publishes in the overlap window when both audiences are online (schedule below: midday Chicago / evening Europe). Performance (views by country, watch time, CTR, subscribers) is studied and the best-performing vehicle categories are promoted earlier. Publishing never uploads raw while branding is ON.</p>
       <div id="ytAnalytics" class="muted" style="margin-top:10px">Loading audience data…</div>
     </div>
 
@@ -2153,9 +2153,13 @@ async function youtubeAutomation() {
     try {
       const an = await api('/api/admin/youtube/analytics');
       const box = $('#ytAnalytics');
-      if (box) box.innerHTML = an.enabled && an.rows && an.rows.length
+      const ins = an.insights || {};
+      const insLine = ins.enabled && ins.totals
+        ? `<div style="font-size:13.5px;margin-bottom:8px"><b>${Number(ins.totals.views).toLocaleString()} views</b> · ${Number(ins.totals.minutesWatched).toLocaleString()} watch-min · avg ${Math.round(Number(ins.totals.avgViewDurationSec) || 0)}s/view · <b>CTR ${(Number(ins.totals.ctr) || 0).toFixed(1)}%</b> (${Number(ins.totals.impressions).toLocaleString()} impressions) · <b>+${Number(ins.totals.subscribersGained || 0)} subscribers</b> (28 days)</div>`
+        : `<div style="font-size:13px;margin-bottom:8px" class="muted">${esc(ins.reason || 'Audience insights need the Analytics permission — reconnect YouTube approving Analytics to enable watch-time/CTR learning.')}</div>`;
+      if (box) box.innerHTML = insLine + (an.enabled && an.rows && an.rows.length
         ? `<div style="font-size:13.5px;margin-bottom:6px"><b>Views by country (last 28 days): ${Number(an.totals && an.totals.views || 0).toLocaleString()} total</b></div>` + an.rows.map((r) => `<div style="display:flex;justify-content:space-between;font-size:13.5px;padding:3px 0;border-bottom:1px solid var(--line)"><span>${esc(r.country || '—')}</span><b>${Number(r.views).toLocaleString()}</b></div>`).join('')
-        : `<span>${esc(an.reason || 'Connect YouTube again (approve the Analytics permission) to see views by country here. Twitter/website clicks are tracked via the UTM-tagged listing links in every description.')}</span>`;
+        : `<span>${esc(an.reason || 'Connect YouTube again (approve the Analytics permission) to see views by country here. Website clicks are tracked via the UTM-tagged listing links in every description.')}</span>`);
     } catch (e) { const box = $('#ytAnalytics'); if (box) box.innerHTML = `<span>${esc(e.message || 'Audience data unavailable.')}</span>`; }
     $('#ytHistory').innerHTML = hist.length
       ? `<table class="table"><thead><tr><th>Vehicle</th><th>Video title</th><th>Published</th><th>Website link</th><th>Status</th><th></th></tr></thead><tbody>${hist.map((h) => `<tr>
