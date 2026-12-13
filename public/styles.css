@@ -1654,6 +1654,8 @@ body.chat-open{overflow:hidden}
 .chat-fab:hover{transform:scale(1.07)}
 .chat-fab:active{transform:scale(.96)}
 .chat-fab svg{width:34px;height:34px}
+.wa-ico{width:27px;height:27px;border-radius:50%;background:#25D366;display:inline-grid;place-items:center;flex:none;box-shadow:0 2px 6px rgba(17,110,90,.35)}
+.wa-ico svg{width:17px;height:17px;display:block}
 .chat-fab::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:2px solid rgba(37,211,102,.55);animation:fabPing 2.4s ease-out infinite}
 @keyframes fabPing{0%{transform:scale(.82);opacity:.9}70%{transform:scale(1.25);opacity:0}100%{opacity:0}}
 .chat-fab-label{position:absolute;right:calc(100% + 10px);top:50%;transform:translateY(-50%) translateX(6px);white-space:nowrap;
