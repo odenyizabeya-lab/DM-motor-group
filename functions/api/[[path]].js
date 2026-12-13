@@ -3076,6 +3076,34 @@ route('DELETE', '/api/admin/testimonials/:id', async ({ env, request, g }) => {
 });
 
 /* ---------------- banners ---------------- */
+/* GET /api/promotions — active promotional slides for the site-wide strip
+ * (admin banners, newest columns optional until migration 00015 is run) */
+route('GET', '/api/promotions', async ({ env }) => {
+  const rows = await L.rest.get(env, 'banners', { select: '*', active: 'eq.true', order: 'position.asc,id.asc', limit: '20' }).catch(() => []);
+  const slides = ((rows || []).map((b) => ({
+    id: b.id, title: String(b.title || ''), subtitle: String(b.subtitle || ''),
+    image: String(b.image || ''), videoUrl: String(b.video_url || ''), link: String(b.link || ''),
+    pages: String(b.pages || 'all'), position: b.position || 0,
+  }))).slice(0, 5);
+  let covers = [];
+  try {
+    const vs = await L.rest.get(env, 'vehicles', { select: 'cover_full,cover', status: 'eq.published', order: 'updated_at.desc', limit: '12' });
+    covers = ((vs || []).map((v) => v.cover_full || v.cover || '').filter(Boolean)).slice(0, 5);
+  } catch {}
+  return L.json({ ok: true, slides, covers });
+});
+
+const PROMO_PAGES = ['all', 'home', 'showroom', 'vehicle', 'videos', 'sourcing', 'international', 'compare', 'about', 'contact', 'account', 'checkout', 'bank'];
+function cleanPromoPages(v) {
+  const parts = String(v == null ? 'all' : v).split(',').map((x) => x.trim().toLowerCase()).filter((x) => PROMO_PAGES.includes(x));
+  return (parts.length ? [...new Set(parts)] : ['all']).join(',');
+}
+function cleanPromoVideo(v) {
+  const s = String(v || '').trim().slice(0, 600);
+  if (!s) return '';
+  return /^(https?:\/\/|\/media\/|\/assets\/)/i.test(s) ? s : '';
+}
+
 route('GET', '/api/admin/banners', async ({ env, request }) => {
   await L.staff(env, request);
   const rows = await L.rest.get(env, 'banners', { select: '*', order: 'position.asc,id.asc' });
@@ -3085,12 +3113,21 @@ route('GET', '/api/admin/banners', async ({ env, request }) => {
 route('POST', '/api/admin/banners', async ({ env, request }) => {
   await L.writeStaff(env, request);
   const b = await readJson(request);
-  const saved = await L.rest.insert(env, 'banners', {
+  const base = {
     title: String(b.title || 'New banner'), subtitle: String(b.subtitle || ''),
     image: String(b.image || ''), link: String(b.link || ''),
     position: +b.position || 0, active: b.active !== false,
-  });
-  return L.json({ ok: true, id: saved && saved.id });
+  };
+  const ext = { pages: cleanPromoPages(b.pages), video_url: cleanPromoVideo(b.videoUrl) };
+  try {
+    const saved = await L.rest.insert(env, 'banners', { ...base, ...ext });
+    return L.json({ ok: true, id: saved && saved.id });
+  } catch (e) {
+    /* migration 00015 not run yet: create with legacy columns instead */
+    if (!/pages|video_url|column/i.test(String(e && e.message || e))) throw e;
+    const saved = await L.rest.insert(env, 'banners', base);
+    return L.json({ ok: true, id: saved && saved.id, warning: 'Run migration 00015 to enable page targeting and video banners.' });
+  }
 });
 
 route('PUT', '/api/admin/banners/:id', async ({ env, request, g }) => {
@@ -3106,7 +3143,19 @@ route('PUT', '/api/admin/banners/:id', async ({ env, request, g }) => {
   if (b.link != null) patch.link = String(b.link);
   if (b.position != null) patch.position = +b.position || 0;
   if (b.active != null) patch.active = !!b.active;
-  if (Object.keys(patch).length) await L.rest.update(env, 'banners', { id: c.id }, patch, true);
+  if (b.pages != null) patch.pages = cleanPromoPages(b.pages);
+  if (b.videoUrl != null) patch.video_url = cleanPromoVideo(b.videoUrl);
+  if (Object.keys(patch).length) {
+    try {
+      await L.rest.update(env, 'banners', { id: c.id }, patch, true);
+    } catch (e) {
+      if (!/pages|video_url|column/i.test(String(e && e.message || e))) throw e;
+      const legacy = { ...patch };
+      delete legacy.pages; delete legacy.video_url;
+      if (Object.keys(legacy).length) await L.rest.update(env, 'banners', { id: c.id }, legacy, true);
+      return L.json({ ok: true, warning: 'Run migration 00015 to enable page targeting and video banners.' });
+    }
+  }
   return L.json({ ok: true });
 });
 
@@ -3134,6 +3183,28 @@ route('PUT', '/api/admin/banners/:id/image', async ({ env, request, g, ctx }) =>
   await L.rest.update(env, 'banners', { id: +g.id || 0 }, { image: publicUrl }, true);
   if (ctx) ctx.waitUntil(L.logActivity(env, 'system', 'banner_uploaded', objectPath));
   return L.json({ ok: true, image: publicUrl });
+});
+
+/* PUT /api/admin/banners/:id/video — upload a promotional video file */
+route('PUT', '/api/admin/banners/:id/video', async ({ env, request, g, ctx }) => {
+  await L.writeStaff(env, request);
+  const rows = await L.rest.get(env, 'banners', { id: `eq.${+g.id || 0}`, select: '*' });
+  if (!rows || !rows.length) throw L.err(404, 'Not found');
+  const VT = { 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' };
+  const ct = String(request.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+  const ext = VT[ct];
+  if (!ext) throw L.err(400, 'Promotional video must be MP4, WebM or MOV.');
+  if (+(request.headers.get('content-length') || 0) > 50 * 1024 * 1024) throw L.err(413, 'Maximum 50 MB for promotional videos.');
+  const objectPath = `banner-video-${g.id}-${Date.now().toString(36)}.${ext}`;
+  const publicUrl = await L.storageUpload(env, 'banners', objectPath, request.body, ct, true);
+  try {
+    await L.rest.update(env, 'banners', { id: +g.id || 0 }, { video_url: publicUrl }, true);
+  } catch (e) {
+    if (!/video_url|column/i.test(String(e && e.message || e))) throw e;
+    return L.json({ ok: true, videoUrl: publicUrl, warning: 'Run migration 00015 so the video is stored on the banner.' });
+  }
+  if (ctx) ctx.waitUntil(L.logActivity(env, 'system', 'banner_video_uploaded', objectPath));
+  return L.json({ ok: true, videoUrl: publicUrl });
 });
 
 /* ---------------- orders ---------------- */

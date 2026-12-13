@@ -2861,36 +2861,77 @@ async function testimonials() {
 /* ================================================== BANNERS */
 async function banners() {
   const rows = await api('/api/admin/banners');
+  const PAGE_OPTS = [['all', 'All pages'], ['home', 'Homepage'], ['showroom', 'Showroom'], ['vehicle', 'Vehicle pages'], ['videos', 'Videos'], ['sourcing', 'Sourcing'], ['international', 'International'], ['compare', 'Compare'], ['about', 'About'], ['contact', 'Contact'], ['account', 'Account'], ['checkout', 'Checkout']];
   pg.innerHTML = `
-  <div class="pg-head"><div><span class="crumb">Homepage</span><h1>Hero banners</h1></div>
-    <button class="btn btn-gold" id="addB">＋ Add banner</button></div>
-  <div class="panel">${rows.map((b) => `
+  <div class="pg-head"><div><span class="crumb">Marketing</span><h1>Promotional banners</h1></div>
+    <button class="btn btn-gold" id="addB">＋ Add promotion</button></div>
+  <div class="panel"><p class="muted" style="font-size:14px">These promotions rotate as a slideshow strip on the public website pages you tick below (up to <b>5 per page</b>, in position order). Changes save immediately and appear on the live site. If a page has no targeted promotions, the built-in DM Motor Group house promotions show there instead.</p></div>
+  <div class="panel">${rows.map((b) => {
+    const pages = String(b.pages || 'all').split(',').map((x) => x.trim()).filter(Boolean);
+    return `
     <div class="enq-card" data-id="${b.id}">
       <div class="top"><b>${esc(b.title)}</b><span class="status ${b.active ? 'published' : ''}">${b.active ? 'active' : 'hidden'}</span></div>
       <div class="stats-grid" style="display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;margin-top:8px">
-        <img src="${esc(b.image)}" style="width:150px;height:88px;object-fit:cover;border-radius:8px;border:1px solid var(--line2)">
+        ${b.video_url ? `<video src="${esc(b.video_url)}" muted loop playsinline controls style="width:150px;height:88px;object-fit:cover;border-radius:8px;border:1px solid var(--line2);background:#000"></video>` : `<img src="${esc(b.image)}" style="width:150px;height:88px;object-fit:cover;border-radius:8px;border:1px solid var(--line2)">`}
         <div class="fgrid">
           <div><label class="muted">Title</label><input data-b="${b.id}" data-f="title" value="${esc(b.title)}"></div>
-          <div><label class="muted">Subtitle</label><input data-b="${b.id}" data-f="subtitle" value="${esc(b.subtitle)}"></div>
-          <div><label class="muted">Link</label><input data-b="${b.id}" data-f="link" value="${esc(b.link)}"></div>
-          <div style="display:flex;gap:8px;align-items:end">
+          <div><label class="muted">Subtitle / description</label><input data-b="${b.id}" data-f="subtitle" value="${esc(b.subtitle || '')}"></div>
+          <div><label class="muted">Clickable link</label><input data-b="${b.id}" data-f="link" value="${esc(b.link || '')}" placeholder="/vehicles or https://…"></div>
+          <div><label class="muted">Promotional video URL (optional, overrides image)</label><input data-b="${b.id}" data-f="videoUrl" value="${esc(b.video_url || '')}" placeholder="https://…/promo.mp4"></div>
+          <div style="display:flex;gap:8px;align-items:end;flex-wrap:wrap">
             <div style="width:90px"><label class="muted">Position</label><input data-b="${b.id}" data-f="position" type="number" value="${b.position}"></div>
+            <label class="muted" style="display:flex;gap:6px;align-items:center;font-size:14px"><input type="checkbox" data-b="${b.id}" data-f="active" ${b.active ? 'checked' : ''} style="width:auto"> Active</label>
             <button class="btn btn-ghost sm" data-img="${b.id}">🖼 Replace image</button>
+            <button class="btn btn-ghost sm" data-vid="${b.id}">🎬 Upload video</button>
+            ${b.video_url ? `<button class="btn btn-ghost sm" data-vdel="${b.id}">Remove video</button>` : ''}
+            <button class="btn btn-ghost sm" data-move="-1" data-mid="${b.id}" title="Move up">▲</button>
+            <button class="btn btn-ghost sm" data-move="1" data-mid="${b.id}" title="Move down">▼</button>
             <button class="btn btn-danger sm" data-del="${b.id}">Delete</button>
+          </div>
+          <div class="full"><label class="muted">Show on pages</label>
+            <div style="display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:4px">
+              ${PAGE_OPTS.map(([k, l]) => `<label style="display:flex;gap:5px;align-items:center;font-size:13.5px"><input type="checkbox" class="pgchk" data-b="${b.id}" value="${k}" ${pages.includes(k) ? 'checked' : ''} style="width:auto">${l}</label>`).join('')}
+            </div>
           </div>
         </div>
       </div>
-    </div>`).join('') || '<div class="empty">No banners yet.</div>'}</div>`;
+    </div>`;
+  }).join('') || '<div class="empty">No promotions yet — add one, or the website shows the built-in DM Motor Group promotions.</div>'}</div>
+  <input type="file" id="pickBannerVid" accept="video/mp4,video/webm,video/quicktime" hidden>`;
   $$('[data-b]').forEach((el) => el.onchange = async () => {
-    const body = { [el.dataset.f]: el.dataset.f === 'position' ? +el.value : el.value };
-    await api(`/api/admin/banners/${el.dataset.b}`, { method: 'PUT', body }).then(() => toast('Banner saved — homepage updates immediately.')).catch((e) => toast(e.message, true));
+    if (el.classList.contains('pgchk')) return; /* handled below */
+    const val = el.type === 'checkbox' ? el.checked : (el.dataset.f === 'position' ? +el.value : el.value);
+    const body = { [el.dataset.f]: val };
+    const r = await api(`/api/admin/banners/${el.dataset.b}`, { method: 'PUT', body }).then((x) => x).catch((e) => ({ error: e.message }));
+    if (r && r.error) toast(r.error, true);
+    else { toast(r && r.warning ? r.warning : 'Promotion saved — live on the website now.'); if (el.dataset.f === 'active') banners(); }
+  });
+  $$('.pgchk').forEach((el) => el.onchange = async () => {
+    const id = el.dataset.b;
+    const card = el.closest('.enq-card');
+    const picked = [...card.querySelectorAll('.pgchk:checked')].map((c) => c.value);
+    const pages = picked.includes('all') || !picked.length ? 'all' : picked.join(',');
+    const r = await api(`/api/admin/banners/${id}`, { method: 'PUT', body: { pages } }).catch((e) => ({ error: e.message }));
+    if (r && r.error) toast(r.error, true); else toast(r && r.warning ? r.warning : 'Pages updated.');
   });
   $$('[data-img]').forEach((b) => b.onclick = () => pickBanner(b.dataset.img));
-  $$('[data-del]').forEach((b) => b.onclick = async () => { if (!confirm('Delete banner?')) return; await api(`/api/admin/banners/${b.dataset.del}`, { method: 'DELETE' }).then(() => { toast('Deleted.'); banners(); }); });
+  $$('[data-vid]').forEach((b) => b.onclick = () => { pendingBannerVideo = b.dataset.vid; const inp = $('#pickBannerVid'); inp.value = ''; inp.click(); });
+  $$('[data-vdel]').forEach((b) => b.onclick = async () => { await api(`/api/admin/banners/${b.dataset.vdel}`, { method: 'PUT', body: { videoUrl: '' } }).then(() => { toast('Video removed.'); banners(); }).catch((e) => toast(e.message, true)); });
+  $$('[data-move]').forEach((b) => b.onclick = async () => {
+    const id = +b.dataset.mid; const dir = +b.dataset.move;
+    const idx = rows.findIndex((x) => +x.id === id); const other = rows[idx + dir];
+    if (!other) return;
+    const me = rows[idx];
+    await api(`/api/admin/banners/${me.id}`, { method: 'PUT', body: { position: other.position } }).catch(() => {});
+    await api(`/api/admin/banners/${other.id}`, { method: 'PUT', body: { position: me.position } }).catch(() => {});
+    banners();
+  });
+  $$('[data-del]').forEach((b) => b.onclick = async () => { if (!confirm('Delete promotion?')) return; await api(`/api/admin/banners/${b.dataset.del}`, { method: 'DELETE' }).then(() => { toast('Deleted.'); banners(); }); });
   $('#addB').onclick = async () => {
-    try { await api('/api/admin/banners', { method: 'POST', body: { title: 'New banner', subtitle: '', image: '/assets/hero.svg', link: '/vehicles', position: rows.length } }); toast('Banner added — edit details below.'); banners(); } catch (e) { toast(e.message, true); }
+    try { await api('/api/admin/banners', { method: 'POST', body: { title: 'New promotion', subtitle: '', image: '/assets/hero.svg', link: '/vehicles', position: rows.length, pages: 'all', active: true } }); toast('Promotion added — edit details below.'); banners(); } catch (e) { toast(e.message, true); }
   };
 }
+let pendingBannerVideo = null;
 let pendingBanner = null;
 function pickBanner(id) {
   pendingBanner = id;
@@ -2898,8 +2939,22 @@ function pickBanner(id) {
 }
 $('#pickBannerImg').onchange = async (e) => {
   const f = [...e.target.files][0];
-  if (f && pendingBanner) { try { await api(`/api/admin/banners/${pendingBanner}/image`, { method: 'PUT', raw: { type: f.type, data: f } }); toast('Banner image replaced — homepage updated.'); banners(); } catch (err) { toast(err.message, true); } }
+  if (f && pendingBanner) { try { await api(`/api/admin/banners/${pendingBanner}/image`, { method: 'PUT', raw: { type: f.type, data: f } }); toast('Banner image replaced — live on the website now.'); banners(); } catch (err) { toast(err.message, true); } }
 };
+document.addEventListener('change', async (e) => {
+  if (e.target && e.target.id === 'pickBannerVid') {
+    const f = [...e.target.files][0];
+    e.target.value = '';
+    if (f && pendingBannerVideo) {
+      try {
+        const r = await api(`/api/admin/banners/${pendingBannerVideo}/video`, { method: 'PUT', raw: { type: f.type || 'video/mp4', data: f } });
+        toast(r.warning || 'Promotional video saved — live on the website now.');
+        banners();
+      } catch (err) { toast(err.message, true); }
+      pendingBannerVideo = null;
+    }
+  }
+});
 
 /* ================================================== SETTINGS SUB-PAGES */
 async function settingsGeneral() { await settingsPage(); }

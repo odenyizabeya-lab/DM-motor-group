@@ -1315,6 +1315,114 @@ function resetScrollTop() {
 }
 
 let routeBusyPublic = false, routeQueuedPublic = false;
+/* ---------------- site-wide promotional strip (up to 5 rotating slides) ---------------- */
+let promoDataCache = null, promoTimer = null;
+async function loadPromos() {
+  if (promoDataCache) return promoDataCache;
+  try {
+    const r = await api('/api/promotions');
+    promoDataCache = { slides: (r && r.slides) || [], covers: (r && r.covers) || [] };
+  } catch { promoDataCache = { slides: [], covers: [] }; }
+  return promoDataCache;
+}
+function promoPageKey(pathname) {
+  const p = String(pathname || '/');
+  if (p === '/') return 'home';
+  if (p.startsWith('/vehicles/')) return 'vehicle';
+  if (p === '/vehicles') return 'showroom';
+  if (p.startsWith('/checkout')) return 'checkout';
+  if (p.startsWith('/bank-transfer')) return 'bank';
+  if (p.startsWith('/account')) return 'account';
+  if (p.startsWith('/videos')) return 'videos';
+  if (p.startsWith('/sourcing')) return 'sourcing';
+  if (p.startsWith('/international')) return 'international';
+  if (p.startsWith('/compare')) return 'compare';
+  if (p.startsWith('/about')) return 'about';
+  if (p.startsWith('/contact')) return 'contact';
+  return 'page';
+}
+function defaultPromoSlides(covers) {
+  const img = (i) => (covers && covers[i]) || (covers && covers[0]) || '/assets/hero.svg';
+  return [
+    { title: 'Luxury Vehicles Collection', subtitle: 'Hand-selected luxury cars, SUVs and supercars — each with its own full-length video presentation.', link: '/vehicles?category=luxury', image: img(0) },
+    { title: 'Worldwide Delivery', subtitle: 'Insured international shipping and export documentation, confirmed in writing before dispatch.', link: '/international', image: img(1) },
+    { title: "Can't Find Your Dream Car?", subtitle: 'Tell our sourcing team what you are looking for — we search the USA for you.', link: '/sourcing', image: img(2) },
+    { title: 'New Vehicles In Stock', subtitle: 'Fresh arrivals are added regularly, every one presented with its own walkaround video.', link: '/vehicles', image: img(3) },
+    { title: 'Motorcycles, Trucks & More', subtitle: 'Motorcycles, heavy trucks, vans and commercial vehicles are also in stock.', link: '/vehicles?category=motorcycle', image: img(4) },
+  ];
+}
+async function mountPromos(url) {
+  const old = document.getElementById('promoStrip');
+  if (old) old.remove();
+  if (promoTimer) { clearInterval(promoTimer); promoTimer = null; }
+  const data = await loadPromos();
+  const key = promoPageKey(url.pathname);
+  let slides = ((data && data.slides) || []).filter((s) => {
+    const pg = String(s.pages || 'all').split(',').map((x) => x.trim());
+    return pg.includes('all') || pg.includes('*') || pg.includes(key);
+  }).slice(0, 5);
+  if (!slides.length) slides = defaultPromoSlides(data && data.covers);
+  if (!slides.length) return;
+  const mediaFor = (s) => {
+    const vid = s.videoUrl || (/\.(mp4|webm|mov)(\?|$)/i.test(s.image || '') ? s.image : '');
+    if (vid) return `<video src="${esc(vid)}" autoplay muted loop playsinline preload="metadata"></video>`;
+    return `<img src="${esc(s.image || '')}" alt="" loading="lazy">`;
+  };
+  const strip = document.createElement('section');
+  strip.id = 'promoStrip';
+  strip.className = 'promo-strip';
+  strip.setAttribute('aria-roledescription', 'carousel');
+  strip.setAttribute('aria-label', 'Promotions');
+  strip.innerHTML = `
+    <div class="promo-track">${slides.map((s, i) => `
+      <article class="promo-slide${i ? '' : ' on'}">
+        <div class="promo-media">${mediaFor(s)}</div>
+        <div class="promo-shade"></div>
+        <div class="promo-copy">
+          <span class="promo-eyebrow">DM MOTOR GROUP</span>
+          <h2>${esc(s.title || '')}</h2>
+          ${s.subtitle ? `<p>${esc(s.subtitle)}</p>` : ''}
+          ${s.link ? `<a class="btn btn-gold sm promo-cta" href="${esc(s.link)}">Discover more</a>` : ''}
+        </div>
+      </article>`).join('')}
+    </div>
+    ${slides.length > 1 ? `
+      <button type="button" class="promo-arrow prev" aria-label="Previous promotion">‹</button>
+      <button type="button" class="promo-arrow next" aria-label="Next promotion">›</button>
+      <div class="promo-dots">${slides.map((_, i) => `<button type="button" class="${i ? '' : 'on'}" data-pi="${i}" aria-label="Show promotion ${i + 1}"></button>`).join('')}</div>` : ''}`;
+  if (key === 'home') {
+    const hero = app.querySelector('.hero');
+    if (hero && hero.parentNode === app) hero.after(strip); else app.prepend(strip);
+  } else {
+    app.prepend(strip);
+  }
+  const slideEls = [...strip.querySelectorAll('.promo-slide')];
+  const dotEls = [...strip.querySelectorAll('.promo-dots button')];
+  let idx = 0;
+  const go = (n) => {
+    idx = (n + slideEls.length) % slideEls.length;
+    slideEls.forEach((el, i) => el.classList.toggle('on', i === idx));
+    dotEls.forEach((d, i) => d.classList.toggle('on', i === idx));
+  };
+  const stop = () => { if (promoTimer) { clearInterval(promoTimer); promoTimer = null; } };
+  const start = () => {
+    stop();
+    if (slideEls.length > 1 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      promoTimer = setInterval(() => go(idx + 1), 6000);
+    }
+  };
+  const prevBtn = strip.querySelector('.promo-arrow.prev');
+  const nextBtn = strip.querySelector('.promo-arrow.next');
+  if (prevBtn) prevBtn.onclick = () => { go(idx - 1); start(); };
+  if (nextBtn) nextBtn.onclick = () => { go(idx + 1); start(); };
+  dotEls.forEach((d) => { d.onclick = () => { go(+d.dataset.pi); start(); }; });
+  strip.addEventListener('pointerenter', stop);
+  strip.addEventListener('pointerleave', start);
+  strip.addEventListener('focusin', stop);
+  strip.addEventListener('focusout', start);
+  start();
+}
+
 async function route(path, initial = false, fromPopState = false) {
   if (routeBusyPublic) { routeQueuedPublic = true; return; }
   /* on Back the URL has already changed, so the current scroll belongs to the
@@ -1364,6 +1472,8 @@ async function doRoute(path, initial = false, fromPopState = false) {
       const retry = $('#errRetry');
       if (retry) retry.onclick = () => route(path);
     }
+    /* promotional strip on every page (also on error pages) */
+    await mountPromos(url).catch(() => {});
     /* Back navigation keeps the customer where they were; opening a page
      * forward (View Details, a card, any link) always starts at the top. */
     if (fromPopState) {
