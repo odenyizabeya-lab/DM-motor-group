@@ -5208,7 +5208,7 @@ function chatEnsureRoom() {
           <span class="chat-avatar"><img src="${CHAT_AVATAR}" alt="DM Motor Group"></span>
           <div class="chat-id-text">
             <b>DM Motor Group</b>
-            <span id="chatPresence">Typically replies in minutes</span>
+            <span id="chatPresence">Virtual assistant · typically replies in minutes</span>
           </div>
         </div>
         <div class="chat-head-actions">
@@ -5382,7 +5382,7 @@ function chatApplyMeta() {
   const room = document.getElementById('chatRoom');
   if (!room) return;
   const presence = room.querySelector('#chatPresence');
-  if (presence) presence.textContent = 'Customer care · typically replies in minutes';
+  if (presence) presence.textContent = 'Virtual assistant · typically replies in minutes';
 }
 
 function chatApplyReadState(j) {
@@ -5417,6 +5417,36 @@ async function chatLoadHistory() {
       chatApplyReadState(j);
       chatApplyMeta(j);
       chatShowTyping(false);
+      /* first-visit welcome: a warm greeting that varies from visit to
+       * visit (same within a browser session). No invented person names —
+       * the assistant speaks for the DM Motor Group team. */
+      if (!(j.messages || []).length) {
+        const GREETINGS = [
+          "Hello, and welcome to DM Motor Group! Great to see you. Are you looking for a particular vehicle, or shall I help you find the right one?",
+          "Hi there — welcome in! Tell me what you're dreaming of driving, and I'll point you to our best matches.",
+          "Welcome to DM Motor Group! Whether it's a luxury car, an SUV, a truck or a sports car — what can I do for you today?",
+          "Hello! Thanks for stopping by DM Motor Group. Looking to buy, or just browsing for now? Either way, I'm here to help.",
+          "Hi, welcome! We have cars, SUVs, trucks and luxury vehicles in stock. Anything specific on your mind?",
+          "Good day, and welcome to DM Motor Group. Feel free to ask about any vehicle, price or delivery — I reply right here.",
+          "Hello and welcome! Dream car in mind? Tell me the make, model or budget and I'll check what's available.",
+          "Welcome to the showroom! What brings you in today — a vehicle you're after, or questions about buying?",
+          "Hi there! Great to meet you. Ask me about any of our vehicles, prices or shipping — happy to help.",
+          "Hello, welcome to DM Motor Group! Looking for something special? Let me know and we'll find it together.",
+          "Welcome! Cars, trucks, SUVs, motorcycles and more — tell me what you're after and I'll take it from here.",
+          "Hi! Thanks for visiting DM Motor Group online. What can I do for you today?",
+        ];
+        let gi = 0;
+        try {
+          const saved = sessionStorage.getItem('dm_chat_greet_idx');
+          if (saved != null) gi = +saved || 0;
+          else { gi = Math.floor(Math.random() * GREETINGS.length); sessionStorage.setItem('dm_chat_greet_idx', String(gi)); }
+        } catch { gi = Math.floor(Math.random() * GREETINGS.length); }
+        const w = document.createElement('div');
+        w.className = 'chat-row theirs';
+        w.innerHTML = `<div class="chat-bubble theirs"><p>${esc(GREETINGS[gi % GREETINGS.length])}</p></div>`;
+        body.appendChild(w);
+        chatScrollToBottom();
+      }
       return;
     } catch (e) {
       if (i === attempts[attempts.length - 1]) {
