@@ -1,0 +1,5 @@
+# VIN/title photos stay on this computer only - never commit vehicle documents
+*.jpg
+*.jpeg
+*.png
+*.pdf

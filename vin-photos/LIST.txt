@@ -1,0 +1,42 @@
+DM Motor Group - VIN photo drop folder
+======================================
+For each car below, add clear photos and name them exactly like this:
+  <slug>-vin.jpg    (close-up of the VIN plate: windshield base driver side,
+                     driver door jamb sticker, or title document for THIS car)
+  <slug>-odo.jpg    (close-up of the odometer / instrument cluster reading)
+
+Then tell me "vin photos ready" and I will read every VIN + mileage with AI,
+validate each VIN checksum, fill the listings, and show you a confirmation
+table before anything goes live. Never send a VIN copied from another car.
+
+Cars still missing a VIN (30):
+  lexus-ux-250h-2019                    Lexus UX 250h 2019
+  chevrolet-c10-1965                    Chevrolet C10 1965
+  chevrolet-chevelle-ss-1966            Chevrolet Chevelle SS 1966
+  chevrolet-chevelle-1970               Chevrolet Chevelle 1970
+  honda-accord-2016                     Honda Accord 2016
+  honda-civic-2019                      Honda Civic 2019
+  land-rover-defender-110-2022          Land Rover Defender 110 2022
+  toyota-corolla-2006                   Toyota Corolla 2006
+  chevrolet-silverado-1500-2021         Chevrolet Silverado 1500 2021
+  cadillac-escalade-2022                Cadillac Escalade 2022
+  ford-f-150-2022                       Ford F-150 2022
+  tesla-model-3-2021                    Tesla Model 3 2021
+  rolls-royce-cullinan-2025             Rolls-Royce Cullinan 2025
+  lamborghini-revuelto-2024             Lamborghini Revuelto 2024
+  ford-f-250-super-duty-2019            Ford F-250 Super Duty 2019
+  ford-ranger-raptor-2023               Ford Ranger Raptor 2023
+  mercedes-amg-gle-53-coupe-2022        Mercedes-AMG GLE 53 Coupe 2022
+  ford-torino-talladega-1969            Ford Torino Talladega 1969
+  byd-seal-2023                         BYD Seal 2023
+  land-rover-range-rover-velar-2020     Land Rover Range Rover Velar 2020
+  ferrari-laferrari-2015                Ferrari LaFerrari 2015
+  mercedes-amg-gle-53-coupe-red-2021    Mercedes-AMG GLE 53 Coupe (red) 2021
+  mercedes-benz-s-class-coupe-2019      Mercedes-Benz S-Class Coupe 2019
+  bugatti-chiron-2020                   Bugatti Chiron 2020
+  mercedes-amg-gle-53-coupe-2021        Mercedes-AMG GLE 53 Coupe 2021
+  mercedes-maybach-gls-600-2022         Mercedes-Maybach GLS 600 2022
+  plymouth-barracuda-1970               Plymouth Barracuda 1970
+  gmc-sierra-2500hd-denali-2022         GMC Sierra 2500HD Denali 2022
+  cadillac-ct5-v-blackwing-2023         Cadillac CT5-V Blackwing 2023
+  kia-ev3-2025                          Kia EV3 2025
