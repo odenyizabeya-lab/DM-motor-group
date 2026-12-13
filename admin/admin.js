@@ -1329,6 +1329,7 @@ async function editorPage(id) {
   <div class="panel" style="border:1px solid var(--gold2)">
     <h3>🤖 AI Fill — let AI complete the form</h3>
     <p class="muted">Upload pictures of the vehicle (badge/grille, sides, interior, odometer or VIN plate if you want those read) and/or a short walkaround video. AI identifies it and fills brand, model, year, category, body type and the vehicle-type fields for you. VIN and mileage are only filled when actually readable in a photo. Always check the AI's verify notes before publishing.</p>
+    <p class="muted" style="margin-top:6px"><b>To get the VIN filled automatically:</b> add a clear close-up photo of the real VIN plate — base of the windshield (driver side), driver door jamb sticker, or the title/registration document for THIS vehicle. AI will read those exact characters into the VIN field. Never copy a VIN from another car, even the same model and colour.</p>
     <div class="fgrid" style="margin-top:10px">
       <div><label>Pictures (up to 5)</label><input type="file" id="aiFillImgs" accept="image/*" multiple></div>
       <div><label>Walkaround video (optional, max 15 MB)</label><input type="file" id="aiFillVid" accept="video/*"></div>
