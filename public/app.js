@@ -5387,7 +5387,13 @@ function chatRenderAll(messages) {
 
 function chatScrollToBottom() {
   const body = document.getElementById('chatBody');
-  if (!body) return; body.scrollTop = body.scrollHeight;
+  if (!body) return;
+  /* instant jump (never smooth-animated): repeated polls re-targeting a
+   * smooth scroll can leave the view stuck at the top */
+  const prev = body.style.scrollBehavior;
+  body.style.scrollBehavior = 'auto';
+  body.scrollTop = body.scrollHeight;
+  body.style.scrollBehavior = prev;
 }
 
 function chatInsertOptimistic(text) {
@@ -5449,6 +5455,8 @@ async function chatLoadHistory() {
       chatApplyReadState(j);
       chatApplyMeta(j);
       chatShowTyping(false);
+      /* opening a conversation always lands on its latest message */
+      if ((j.messages || []).length) chatScrollToBottom();
       /* first-visit welcome: a warm greeting that varies from visit to
        * visit (same within a browser session). No invented person names —
        * the assistant speaks for the DM Motor Group team. */

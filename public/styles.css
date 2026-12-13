@@ -1452,7 +1452,7 @@ body.chat-open{overflow:hidden}
 
 /* messenger polish inside the chat: light sent bubbles with tails,
  * subtle wallpaper, round attach + circular send that lights up */
-.chat-body{background-color:#f8f3ea;background-image:radial-gradient(rgba(11,20,26,.04) 1px,transparent 1.5px);background-size:22px 22px;contain:content;scroll-behavior:smooth}
+.chat-body{background-color:#f8f3ea;background-image:radial-gradient(rgba(11,20,26,.04) 1px,transparent 1.5px);background-size:22px 22px;contain:content}
 .chat-bubble.mine{background:#d9fdd3;color:#111b21}
 .chat-bubble.mine .chat-meta time{color:#667781}
 .chat-bubble.mine .chat-ticks.on{color:#8696a0}
