@@ -2813,6 +2813,12 @@ async function viewCheckout(m) {
     <div class="checkout-head"><div><span class="crumb">SECURE PURCHASE</span><h1>Checkout</h1>
       <p>Three steps: review your vehicle, add your details, then pay. The price and the bank details are read from our live records.</p></div>
       <div class="checkout-steps"><span class="on">1 Review</span><span class="on">2 Details</span><span class="on">3 Payment</span></div></div>
+    <div class="co-trustbar">
+      <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg> SSL secure checkout</span>
+      <span>✓ Written price confirmation before dispatch</span>
+      <span>✓ Receipt verified by our accounts team</span>
+      <span>✓ Insured delivery arranged</span>
+    </div>
 
     <div class="checkout-grid">
       <div>
@@ -4143,7 +4149,15 @@ async function viewVehicle(m) {
           <span class="price"><span class="cur">${esc(v.currency)}</span>${Number(v.price).toLocaleString()}</span>
           <span style="color:var(--ink-faint);font-size:14.5px">Transparent pricing · the final drive-away figure is confirmed in writing before any payment.</span>
         </div>` : ''}
-        <div class="cta-stack">
+        <div class="buy-panel">
+          <div class="buy-panel-head">
+            <div>
+              <span class="buy-eyebrow">${av.key === 'sold' ? 'SALES HISTORY' : 'PURCHASE'}</span>
+              <b>${av.key === 'sold' ? 'This vehicle has sold' : (Number(v.price) > 0 ? fmtMoney(Number(v.price), v.currency || 'USD') : 'Price on request')}</b>
+            </div>
+            ${av.buyable ? `<span class="buy-secure"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg> Secure purchase</span>` : ''}
+          </div>
+          <div class="cta-stack">
           ${av.key === 'sold' ? `
             <div class="avail-panel s">
               <span class="avail s"><i></i>SOLD OUT</span>
@@ -4163,6 +4177,12 @@ async function viewVehicle(m) {
             <button type="button" class="btn btn-gold wide" id="btnAsk">${av.action === 'price' ? 'Request the selling price' : 'Ask about this vehicle'}</button>
             <button type="button" class="btn btn-ghost wide" id="btnChatVehicle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;flex:none"><path d="M4 5.5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 13h5"/></svg> Message DM Motor Group about this vehicle</button>
             <button type="button" class="btn btn-ghost wide" id="btnShare"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;flex:none"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg> Share Vehicle</button>`}
+          </div>
+          <div class="buy-trust">
+            <span>✓ Written price confirmation before payment</span>
+            <span>✓ Receipt verified by our accounts team</span>
+            <span>✓ Insured delivery arranged</span>
+          </div>
         </div>
         <div class="keyfacts">
           ${yearText(v) ? `<div><span><i class="kfi" aria-hidden="true">${KFI.year}</i>Year</span><b>${yearText(v)}</b></div>` : ''}${mileageText(v) ? `<div><span><i class="kfi" aria-hidden="true">${KFI.mileage}</i>Mileage</span><b>${mileageText(v)}</b></div>` : ''}
@@ -5103,6 +5123,8 @@ window.addEventListener('error', (e) => { try { if (e && e.message) reportClient
 window.addEventListener('pageshow', () => {});
 
 (async function boot() {
+  const fab = document.getElementById('chatFab');
+  if (fab) fab.onclick = () => openVehicleChat(null);
   /* Fire support requests in parallel — never let a slow /api/home or /api/meta
    * block the first render of the page. */
   syncMe().catch(() => {});
