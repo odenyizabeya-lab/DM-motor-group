@@ -51,6 +51,15 @@ export const BRAND = {
     outroDest2: 'pickup trucks, vans, commercial vehicles and much more!',
     outroFinal: 'DM MOTOR GROUP – YOUR NEXT VEHICLE STARTS HERE!',
   },
+  /* big promotional panel drawn on the vehicle footage itself (middle of
+   * frame, gentle float + fade edges; emoji-free for video fonts) */
+  footageLines: [
+    { text: 'LOOKING TO BUY A VEHICLE?', color: 'white', fsW: 0.03, offH: -0.105, head: true },
+    { text: 'Search DM Motor Group on Google or visit:', color: 'white@0.95', fsW: 0.02, offH: -0.05 },
+    { text: 'dmmotorgroup.com', color: '0xE3B341', fsW: 0.04, offH: 0.012 },
+    { text: 'Cars • SUVs • Luxury Vehicles • Sports Cars • Pickup Trucks • Vans • Commercial Vehicles.', color: 'white@0.95', fsW: 0.0165, offH: 0.082 },
+    { text: 'DM MOTOR GROUP – YOUR NEXT VEHICLE STARTS HERE!', color: '0xC5A253', fsW: 0.024, offH: 0.138 },
+  ],
   site: 'https://dmmotorgroup.com',
   siteText: 'dmmotorgroup.com',
   logoPath: '/assets/dm-motor-group-logo-1024.png',
@@ -272,14 +281,21 @@ export function buildFilterGraph({
   if (dur > 0) mainChain += `,trim=end=${dur.toFixed(3)},setpts=PTS-STARTPTS`;
   if (watermark) {
     mainChain += `[mainBg];[mainBg][wm]overlay=W-w-${margin}:24:format=auto:eof_action=endall`;
-    /* PERMANENT ANIMATED BANNER: BIG website address centred in the middle
-     * of the frame, continuously floating smoothly up and down (sine
-     * bounce, 4s period) for the whole main video. The dark pill keeps it
-     * readable over any scene; it is the only overlay in the centre. */
-    const bannerFs = Math.max(26, Math.round(W * 0.034));
-    const bannerBaseY = Math.round(H * 0.4);
-    const bannerAmp = Math.round(H * 0.07);
-    chains.push(mainChain + `,drawtext=${fontOpt}text='${escDraw(siteText)}':fontsize=${bannerFs}:fontcolor=white:x=(w-text_w)/2:y='${bannerBaseY}+${bannerAmp}*abs(sin(2*PI*t/4))':box=1:boxcolor=black@0.55:boxborderw=18,format=yuv420p[mainRaw]`);
+    /* PROMOTIONAL PANEL ON THE FOOTAGE: the full DM Motor Group message
+     * big and bold in the middle of the frame, over a subtle transparent
+     * dark background per line. The whole block floats smoothly up and
+     * down (gentle sine, 5s period) and fades in/out over the first/last
+     * second of the main segment. The website address is the largest
+     * line. Replaces the old single-pill banner (same message, bigger). */
+    const floatAmp = Math.round(H * 0.018);
+    const fadeExpr = dur > 2 ? `:alpha='if(lt(t,1),t,if(gt(t,${(dur - 1).toFixed(3)}),${(dur - 1).toFixed(3)}-t,1))'` : '';
+    const promoDraws = BRAND.footageLines.map((ln) => {
+      const fs = Math.max(15, Math.round(W * ln.fsW));
+      const yOff = Math.round(H * ln.offH);
+      const yExpr = `(h-text_h)/2+${yOff}+${floatAmp}*sin(2*PI*t/5)`;
+      return `drawtext=${ln.head ? headFontOpt : fontOpt}text='${escDraw(ln.text)}':fontsize=${fs}:fontcolor=${ln.color}:x=(w-text_w)/2:y='${yExpr}'${fadeExpr}:box=1:boxcolor=black@0.38:boxborderw=14`;
+    }).join(',');
+    chains.push(mainChain + `,${promoDraws},format=yuv420p[mainRaw]`);
   } else {
     chains.push(mainChain + `,format=yuv420p[mainRaw]`);
   }

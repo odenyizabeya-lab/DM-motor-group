@@ -429,9 +429,14 @@ export async function researchTrends(env, v) {
   if (!key) return fallback;
   const label = [v.brand, v.model, v.body_type].filter(Boolean).join(' ');
   const prompt = `Research CURRENT automotive buyer search interest this week in the USA and Europe for a dealer listing a ${label}. Return JSON only: {"phrases": ["up to 6 short real search phrases buyers currently use, e.g. vehicle-for-sale queries in the USA or Europe"]}. Phrases must be genuine buyer search language, no URLs, no prices.`;
-  const models = [env.GEMINI_MODEL || 'gemini-2.0-flash', 'gemini-3-flash-preview'].filter((m, i, a) => a.indexOf(m) === i);
-  for (const model of models) {
-    for (const toolKey of ['googleSearch', 'google_search']) {
+  /* at most 2 grounded attempts total: each API call is a Worker
+   * subrequest and publishOne has a strict per-invocation budget */
+  const attempts = [
+    [env.GEMINI_MODEL || 'gemini-2.0-flash', 'googleSearch'],
+    ['gemini-3-flash-preview', 'google_search'],
+  ].filter((m, i, a) => a.findIndex((x) => x[0] === m[0] && x[1] === m[1]) === i);
+  for (const [model, toolKey] of attempts) {
+    {
       try {
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
         const r = await fetch(url, {
@@ -665,7 +670,8 @@ export async function prepareBrandedVideo(env, vehicle, sourceVideo) {
   const deadline = Date.now() + 20 * 60e3;
   let last = null;
   while (Date.now() < deadline) {
-    await new Promise((r) => setTimeout(r, 8000));
+    /* 15s polling keeps the per-invocation subrequest budget healthy */
+    await new Promise((r) => setTimeout(r, 15000));
     last = await agentFetch(cfg, `/jobs/${encodeURIComponent(jobId)}`, { method: 'GET' }).catch((e) => { last = { status: 'poll-error', error: String(e.message || e) }; return last; });
     if (last.status === 'done') break;
     if (last.status === 'failed') throw err(502, `Branding render failed: ${String(last.error || 'unknown error').slice(0, 300)}`);
