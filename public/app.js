@@ -5239,7 +5239,7 @@ function chatEnsureRoom() {
           <span class="chat-avatar"><img src="${CHAT_AVATAR}" alt="DM Motor Group"></span>
           <div class="chat-id-text">
             <b>DM Motor Group</b>
-            <span id="chatPresence">● Virtual assistant · online</span>
+            <span id="chatPresence">online</span>
           </div>
         </div>
         <div class="chat-head-actions">
@@ -5426,7 +5426,7 @@ function chatApplyMeta() {
   const room = document.getElementById('chatRoom');
   if (!room) return;
   const presence = room.querySelector('#chatPresence');
-  if (presence) presence.textContent = '● Virtual assistant · online';
+  if (presence) presence.textContent = 'online';
 }
 
 function chatApplyReadState(j) {
