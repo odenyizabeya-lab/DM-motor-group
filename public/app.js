@@ -5368,6 +5368,9 @@ function chatAppendDay(body, d) {
 function chatRenderAll(messages) {
   const body = document.getElementById('chatBody');
   if (!body) return [];
+  /* stay pinned only if the reader is already at the bottom (or just sent
+   * a message) — never yank the view away mid-read on every poll */
+  const pinned = body.scrollHeight - body.scrollTop - body.clientHeight < 160;
   const fresh = [];
   for (const m of (messages || [])) {
     if (chatState.renderedIds.has(String(m.id))) continue;
@@ -5378,7 +5381,7 @@ function chatRenderAll(messages) {
     body.appendChild(bubble);
     fresh.push(m);
   }
-  chatScrollToBottom();
+  if (pinned || fresh.some((m) => m.direction === 'inbound')) chatScrollToBottom();
   return fresh;
 }
 
@@ -5419,7 +5422,10 @@ function chatApplyReadState(j) {
 async function chatLoadHistory() {
   const body = document.getElementById('chatBody');
   if (!body) return;
-  body.innerHTML = '<div class="chat-skeleton"><span></span><span></span><span></span></div>';
+  /* no skeleton flash when messages are already on screen — reopening the
+   * chat keeps its content and simply refreshes in place */
+  const hadRendered = !!(chatState.renderedIds && chatState.renderedIds.size);
+  if (!hadRendered) body.innerHTML = '<div class="chat-skeleton"><span></span><span></span><span></span></div>';
   const attempts = [0, 1, 2];
   for (const i of attempts) {
     try {
@@ -5431,9 +5437,13 @@ async function chatLoadHistory() {
       }
       if (!r.ok) throw new Error('Conversation unavailable');
       const j = await r.json();
-      chatState.renderedIds = new Set();
-      chatState._optimisticRows = [];
-      body._lastDay = '';
+      const skel = body.querySelector('.chat-skeleton');
+      if (skel) skel.remove();
+      if (!hadRendered) {
+        chatState.renderedIds = new Set();
+        chatState._optimisticRows = [];
+        body._lastDay = '';
+      }
       chatState.lastMessageId = j.messages && j.messages.length ? j.messages[j.messages.length - 1].id : 0;
       chatRenderAll(j.messages || []);
       chatApplyReadState(j);
@@ -5509,7 +5519,9 @@ async function chatPollOnce() {
   } catch (e) {
     chatState.pollFailures = (chatState.pollFailures || 0) + 1;
     chatState.pollBackoffUntil = Date.now() + Math.min(5000 * chatState.pollFailures, 30000);
-    if (navigator.onLine) chatShowErrorLine(e);
+    /* only surface the reconnecting line after repeated failures — a
+     * single transient blip must never make the chat look disconnected */
+    if (navigator.onLine && chatState.pollFailures >= 3) chatShowErrorLine(e);
   }
 }
 

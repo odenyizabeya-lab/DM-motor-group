@@ -1322,16 +1322,16 @@ body.chat-open{overflow:hidden}
 .chat-backdrop{position:absolute;inset:0;background:rgba(3,4,6,.72);backdrop-filter:blur(6px);animation:chatFadeIn .28s ease}
 @keyframes chatFadeIn{from{opacity:0}to{opacity:1}}
 
-.chat-panel{position:absolute;inset:auto 0 0 0;height:min(96dvh,940px);max-width:1040px;margin:0 auto;
+.chat-panel{position:absolute;inset:auto 0 0 0;height:min(96svh,940px);max-width:1040px;margin:0 auto;
   color-scheme:light;color:#111b21;
   display:flex;flex-direction:column;background:
-    radial-gradient(140% 90% at 50% -10%,rgba(201,164,92,.14),transparent 55%),
-    linear-gradient(180deg,#ece5dd 0%,#e7dfd2 100%);
+    radial-gradient(140% 90% at 50% -10%,rgba(201,164,92,.10),transparent 55%),
+    linear-gradient(180deg,#f6f0e4 0%,#efe7d7 100%);
   border:1px solid rgba(201,164,92,.45);border-bottom:0;border-radius:22px 22px 0 0;overflow:hidden;
-  box-shadow:0 -18px 70px rgba(15,39,66,.45);animation:chatSlideUp .34s cubic-bezier(.22,1.2,.36,1)}
-@media(min-width:860px){.chat-panel{inset:4vh auto auto 0;left:50%;transform:translateX(-50%);height:90vh;border-radius:22px;border-bottom:1px solid rgba(201,164,92,.38);animation:chatSlideUpDesktop .34s cubic-bezier(.22,1.2,.36,1)}}
-@keyframes chatSlideUp{from{transform:translateY(48px);opacity:0}to{transform:translateY(0);opacity:1}}
-@keyframes chatSlideUpDesktop{from{transform:translate(-50%,48px);opacity:0}to{transform:translate(-50%,0);opacity:1}}
+  box-shadow:0 -18px 70px rgba(15,39,66,.45);animation:chatSlideUp .22s ease-out;transition:margin-bottom .18s ease-out,height .18s ease-out;will-change:transform}
+@media(min-width:860px){.chat-panel{inset:4vh auto auto 0;left:50%;transform:translateX(-50%);height:90svh;border-radius:22px;border-bottom:1px solid rgba(201,164,92,.38);animation:chatSlideUpDesktop .22s ease-out}}
+@keyframes chatSlideUp{from{transform:translateY(16px);opacity:0}to{transform:translateY(0);opacity:1}}
+@keyframes chatSlideUpDesktop{from{transform:translate(-50%,16px);opacity:0}to{transform:translate(-50%,0);opacity:1}}
 
 .chat-head{display:flex;align-items:center;justify-content:space-between;gap:12px;
   padding:14px 18px;border-bottom:1px solid rgba(201,164,92,.45);
@@ -1452,7 +1452,7 @@ body.chat-open{overflow:hidden}
 
 /* messenger polish inside the chat: light sent bubbles with tails,
  * subtle wallpaper, round attach + circular send that lights up */
-.chat-body{background-color:#ece5dd;background-image:radial-gradient(rgba(11,20,26,.055) 1px,transparent 1.5px);background-size:22px 22px}
+.chat-body{background-color:#f8f3ea;background-image:radial-gradient(rgba(11,20,26,.04) 1px,transparent 1.5px);background-size:22px 22px;contain:content;scroll-behavior:smooth}
 .chat-bubble.mine{background:#d9fdd3;color:#111b21}
 .chat-bubble.mine .chat-meta time{color:#667781}
 .chat-bubble.mine .chat-ticks.on{color:#8696a0}
