@@ -513,6 +513,11 @@ const SPEC_FIELDS_ = [
   'mileage', 'registrationYear', 'drivetrain', 'doors', 'seats', 'airConditioning',
   'navigation', 'reverseCamera', 'parkingSensors', 'sunroof', 'alloyWheels',
   'safetyFeatures', 'otherEquipment',
+  /* all-vehicle categories: motorcycles, trucks, trailers, vans, buses,
+   * commercial and electric-specific dealer-entered specifications */
+  'engineCc', 'bikeType', 'truckType', 'loadCapacity', 'trailerType', 'payloadType',
+  'axleConfiguration', 'passengerCapacity', 'cargoVolume', 'vehicleClass',
+  'batteryRange', 'motorPower',
 ];
 const SPEC_LIMITS_ = { year: 8, doors: 12, seats: 12 };
 

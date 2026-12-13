@@ -14,6 +14,7 @@ const vStatusLabel = (s) => V_STATUS_LABEL[s] || s;
 const V_STATUS_OPTIONS = ['published', 'coming_soon', 'draft', 'sold', 'reserved'];
 let state = { user: null, vehicle: null, settings: {}, videoThumbs: {} };
 let pendingReplace = 0;   /* media id whose video file is being replaced */
+let pendingImgReplace = 0; /* media id whose image file is being replaced */
 
 async function api(path, { method = 'GET', body, raw } = {}) {
   const headers = { 'X-Requested-With': 'DMAdmin' };
@@ -1329,13 +1330,14 @@ async function editorPage(id) {
     <div>
       <div class="panel"><h3>Identity</h3><div class="fgrid">
         ${f('Brand *', 'brand', 'text', 'required')}${f('Model *', 'model', 'text', 'required')}
-        ${f('Manufacturing year *', 'year', 'number', 'required min=1950 max=2030')}${f('VIN (where available)', 'vin')}
+        ${f('Manufacturing year *', 'year', 'number', 'required min=1950 max=2030')}${f('VIN (optional — leave blank if not available)', 'vin')}
+        <div><label>Vehicle category</label><select name="category" id="selCat"></select></div>
         <div><label>Body type</label><select name="bodyType" id="selBody"></select></div>
         <div><label>Registration information</label><input name="registration" value="${esc(v?.registration || '')}" placeholder="e.g. GCC import · duty paid"></div>
       </div></div>
       <div class="panel"><h3>Pricing & condition</h3><div class="fgrid">
         ${f('Selling price (0 = price on request)', 'price', 'number', 'min=0 step=1')}${f('Currency', 'currency')}
-        ${f('Mileage (km) *', 'mileage', 'number', 'required min=0')}${f('Condition', 'condition')}
+        ${f('Mileage (km)', 'mileage', 'number', 'min=0')}${f('Condition', 'condition')}
         <div><label>Availability / location</label><input name="location" value="${esc(v?.location || '')}" placeholder="e.g. Garland, TX, USA"></div>
       </div></div>
       <div class="panel"><h3>Specification</h3><div class="fgrid">
@@ -1343,6 +1345,8 @@ async function editorPage(id) {
         <div><label>Fuel type</label><select name="fuel" id="selFuel"></select></div>
         ${f('Exterior colour', 'exteriorColor')}${f('Interior colour', 'interiorColor')}
       </div></div>
+      <div class="panel"><h3 id="dynTitle">Vehicle-type details</h3><div class="fgrid" id="dynFields"></div>
+        <p class="muted" style="margin-top:10px">These fields change automatically with the category selected above (motorcycle CC, truck load capacity, bus passenger capacity, EV range…) and are saved on the vehicle's specification sheet — shown on the public vehicle page.</p></div>
       <div class="panel"><h3>Description, features & history</h3><div class="fgrid">
         <div class="full"><label>Full description (shown on vehicle page)</label><textarea name="description">${esc(v?.description || '')}</textarea></div>
         <div class="full"><label>Features — one per line</label><textarea name="features">${esc((v?.features || []).join('\n'))}</textarea></div>
@@ -1350,38 +1354,72 @@ async function editorPage(id) {
         <div class="full"><label>Ownership information (verified documents held by the dealership)</label><textarea name="ownershipInfo" style="min-height:64px">${esc(v?.ownershipInfo || '')}</textarea></div>
         <div><label>Inspection status</label><select name="inspectionStatus">${M.map((x) => `<option value="${x}" ${v?.inspectionStatus === x ? 'selected' : ''}>${x === 'none' ? 'No recorded inspection' : x === 'dealership_inspected' ? 'Dealership 150-point' : 'Third-party inspected'}</option>`).join('')}</select></div>
         <div class="full"><label>Inspection notes (displayed verbatim on the vehicle page)</label><textarea name="inspectionReport" style="min-height:74px">${esc(v?.inspectionReport || '')}</textarea></div>
-        <div><label>Homepage category</label><select name="category" id="selCat"></select></div>
       </div></div>
     </div>
     <div class="fixed-actions">
       <div class="panel" style="margin:0">
         <h3>Publish control</h3>
         ${!isNew ? `<div class="kv" style="margin:0 0 10px"><span>Availability</span><b><span class="status ${v.status}">${esc(vStatusLabel(v.status))}</span></b></div>` : ''}
-        <button type="button" class="btn btn-gold wide" data-act="save">💾 ${isNew ? 'Create vehicle (under verification)' : 'Save changes'}</button>
-        <button type="button" class="btn btn-ghost wide" data-act="savepub">🚀 Save &amp; mark available</button>
+        <button type="button" class="btn btn-gold wide" data-act="save">💾 ${isNew ? 'Save as Draft' : 'Save Changes'}</button>
+        <button type="button" class="btn btn-gold wide" data-act="savepub">🚀 Publish Vehicle</button>
         ${!isNew ? `
-          ${V_STATUS_OPTIONS.filter((s) => s !== v.status).map((s) => `<button type="button" class="btn btn-ghost wide" data-act="setstatus" data-status="${s}">${s === 'published' ? '🟢 Available — show BUY NOW' : s === 'coming_soon' ? '⏳ Coming Soon — hide BUY NOW' : s === 'draft' ? '🔎 Under Verification' : s === 'reserved' ? '📌 Reserved' : '🏁 Sold'}</button>`).join('')}
+          ${v.status === 'published' ? `<button type="button" class="btn btn-ghost wide" data-act="unpublish">Unpublish Vehicle</button>` : (v.status !== 'draft' ? `<button type="button" class="btn btn-ghost wide" data-act="savedraft">Save as Draft</button>` : '')}
+          ${V_STATUS_OPTIONS.filter((s) => s !== v.status && s !== 'published' && s !== 'draft').map((s) => `<button type="button" class="btn btn-ghost wide" data-act="setstatus" data-status="${s}">${s === 'coming_soon' ? '⏳ Coming Soon — hide BUY NOW' : s === 'reserved' ? '📌 Reserved' : '🏁 Sold'}</button>`).join('')}
           <button type="button" class="btn btn-ghost wide" onclick="window.open('/vehicles/${esc(v.slug)}','_blank')">↗ View public page</button>
-          <button type="button" class="btn btn-danger wide" data-act="del">Delete vehicle</button>` : ''}
+          <button type="button" class="btn btn-danger wide" data-act="del">Delete Vehicle</button>` : ''}
       </div>
     </div>
   </div></form>
   ${!isNew ? `<div class="panel" style="margin-top:16px"><h3>Photography & video gallery</h3>${mediaManager(v)}</div>` : `
     <div class="panel" style="margin-top:16px"><h3>Photography & video gallery</h3><p class="muted">Save the vehicle first (a draft is enough) — upload slots appear here.</p></div>`}`;
 
+  /* Dynamic vehicle-type fields: the form reshapes itself to the
+   * selected category (motorcycle CC, truck load, bus seats, EV range...).
+   * Values save into the dealer specification sheet (spec endpoint). */
+  const CAT_FIELDS = {
+    motorcycle: [['engineCc', 'Engine capacity (CC)'], ['bikeType', 'Motorcycle type (Sport / Cruiser / Scooter…)'], ['seats', 'Seats']],
+    'heavy-truck': [['truckType', 'Truck type (Rigid / Tractor / Articulated…)'], ['loadCapacity', 'Load capacity'], ['axleConfiguration', 'Axle configuration']],
+    trailer: [['trailerType', 'Trailer type'], ['loadCapacity', 'Load capacity'], ['payloadType', 'Payload type']],
+    truck: [['loadCapacity', 'Payload / load capacity'], ['cargoVolume', 'Cargo / bed volume']],
+    van: [['passengerCapacity', 'Passenger capacity'], ['cargoVolume', 'Cargo volume'], ['seats', 'Seats']],
+    bus: [['passengerCapacity', 'Passenger capacity'], ['vehicleClass', 'Bus class (City / Coach / School…)'], ['seats', 'Seats']],
+    commercial: [['vehicleClass', 'Vehicle class'], ['loadCapacity', 'Load capacity'], ['cargoVolume', 'Cargo volume']],
+    classic: [['vehicleClass', 'Vehicle class / era'], ['engineCc', 'Engine capacity (CC)']],
+    electric: [['batteryRange', 'Battery range'], ['motorPower', 'Motor power']],
+    _default: [['seats', 'Number of seats'], ['drivetrain', 'Drivetrain']],
+  };
+  const renderDyn = () => {
+    const sel = $('#selCat');
+    const cat = (sel && sel.value) || v?.category || 'sedan';
+    const fields = CAT_FIELDS[cat] || CAT_FIELDS._default;
+    const catLabel = sel ? (sel.options[sel.selectedIndex]?.textContent || cat) : cat;
+    const title = $('#dynTitle');
+    if (title) title.textContent = `Vehicle-type details — ${catLabel}`;
+    const cur = {};
+    $$('#dynFields input').forEach((i) => { cur[i.name] = i.value; });
+    const spec = (state.vehicle && state.vehicle.spec) || v?.spec || {};
+    const box = $('#dynFields');
+    if (box) box.innerHTML = fields.map(([k, label]) => `<div><label>${esc(label)}</label><input name="spec_${k}" value="${esc(cur['spec_' + k] ?? spec[k] ?? '')}" placeholder="Optional"></div>`).join('');
+  };
+
   /* selects */
   const populate = async () => {
-    let meta = { bodyTypes: ['SUV', 'Sedan', 'Coupe', 'Hatchback', 'Wagon', 'Convertible', 'Pickup', 'Van', 'Truck'], fuels: ['Petrol', 'Diesel', 'Hybrid', 'Plug-in Hybrid', 'Electric', 'LPG'], categories: [{ key: 'luxury', label: 'Luxury' }, { key: 'suv', label: 'SUVs' }, { key: 'sedan', label: 'Sedans' }, { key: 'sports', label: 'Sports Cars' }, { key: 'electric', label: 'Electric' }, { key: 'truck', label: 'Trucks & Commercial' }, { key: 'family', label: 'Family' }] };
+    let meta = { bodyTypes: ['SUV', 'Sedan', 'Coupe', 'Hatchback', 'Wagon', 'Convertible', 'Pickup', 'Van', 'Truck', 'Heavy Truck', 'Trailer', 'Motorcycle', 'Minibus', 'Bus', 'Coach', 'Commercial'], fuels: ['Petrol', 'Diesel', 'Hybrid', 'Plug-in Hybrid', 'Electric', 'LPG'], categories: [{ key: 'luxury', label: 'Luxury' }, { key: 'suv', label: 'SUVs' }, { key: 'sedan', label: 'Sedans' }, { key: 'sports', label: 'Sports Cars' }, { key: 'electric', label: 'Electric' }, { key: 'truck', label: 'Pickup Trucks' }, { key: 'family', label: 'Family' }, { key: 'motorcycle', label: 'Motorcycles' }, { key: 'heavy-truck', label: 'Heavy-Duty Trucks' }, { key: 'trailer', label: 'Trailers' }, { key: 'van', label: 'Vans & Minibuses' }, { key: 'bus', label: 'Buses & Coaches' }, { key: 'commercial', label: 'Commercial Vehicles' }, { key: 'classic', label: 'Classic & Vintage' }, { key: 'other', label: 'Other Vehicles' }] };
     try { meta = await (await fetch('/api/meta')).json(); } catch {}
     $('#selBody').innerHTML = meta.bodyTypes.map((x) => `<option ${v?.bodyType === x ? 'selected' : ''}>${esc(x)}</option>`).join('');
     $('#selFuel').innerHTML = meta.fuels.map((x) => `<option ${v?.fuel === x ? 'selected' : ''}>${esc(x)}</option>`).join('');
     $('#selCat').innerHTML = meta.categories.filter((c) => c.key !== 'featured').map((c) => `<option value="${c.key}" ${v?.category === c.key ? 'selected' : ''}>${esc(c.label)}</option>`).join('');
+    renderDyn();
+    $('#selCat').onchange = renderDyn;
+    $('#selBody').onchange = () => { /* body type informs nothing else dynamically; kept for parity */ };
   };
   populate();
 
   /* save */
   const collect = () => {
     const d = Object.fromEntries(new FormData($('#vehForm')));
+    const spec = {};
+    $$('#dynFields input').forEach((i) => { const val = i.value.trim(); if (val) spec[i.name.replace('spec_', '')] = val; });
     return {
       brand: d.brand, model: d.model, year: +d.year, price: +d.price, currency: d.currency || 'USD', mileage: +d.mileage,
       engine: d.engine, transmission: d.transmission, fuel: d.fuel, bodyType: d.bodyType,
@@ -1390,7 +1428,8 @@ async function editorPage(id) {
       features: String(d.features || '').split('\n').map((x) => x.trim()).filter(Boolean),
       safetyFeatures: String(d.safetyFeatures || '').split('\n').map((x) => x.trim()).filter(Boolean),
       ownershipInfo: d.ownershipInfo, inspectionStatus: d.inspectionStatus, inspectionReport: d.inspectionReport,
-      category: d.category,
+      inspectionNotes: d.inspectionReport,
+      category: d.category, spec,
     };
   };
   const save = async (publish) => {
@@ -1398,14 +1437,19 @@ async function editorPage(id) {
     if (!d.brand || !d.model) { toast('Brand and model are required.', true); return false; }
     try {
       if (isNew) {
-        const r = await api('/api/admin/vehicles', { method: 'POST', body: publish ? { ...d, status: 'published' } : { ...d, status: 'draft' } });
+        /* always created as a draft: media is added next, then Publish.
+         * (Publishing requires a playable video or at least one photo.) */
+        const r = await api('/api/admin/vehicles', { method: 'POST', body: { ...d, status: 'draft' } });
+        if (Object.keys(d.spec).length) {
+          await api(`/api/admin/vehicles/${r.id}/spec`, { method: 'PUT', body: { spec: d.spec, notes: d.inspectionReport } }).catch(() => {});
+        }
         state.vehicle = await api(`/api/admin/vehicles/${r.id}`);
-        toast(publish ? 'Vehicle created and marked available — live on the showroom.' : 'Vehicle saved under verification.');
+        toast(publish ? 'Vehicle saved as draft — now add its videos/photos below, then tap Publish Vehicle.' : 'Saved as Draft.');
         location.hash = '#/vehicles/' + r.id;
       } else {
         await api(`/api/admin/vehicles/${v.id}`, { method: 'PUT', body: d });
         if (publish) await api(`/api/admin/vehicles/${v.id}/status`, { method: 'POST', body: { status: 'published' } });
-        toast(publish ? 'Saved and marked available.' : 'Changes saved to the database.');
+        toast(publish ? 'Saved and published — live on the website.' : 'Changes saved to the database.');
         state.vehicle = v = await api(`/api/admin/vehicles/${v.id}`);
         history.replaceState(null, '', '#/vehicles/' + v.id);
         editorPage(String(v.id));
@@ -1417,6 +1461,17 @@ async function editorPage(id) {
     const a = b.dataset.act;
     if (a === 'save') save(false);
     if (a === 'savepub') save(true);
+    if (a === 'savedraft') {
+      const okSave = await save(false);
+      if (okSave && !isNew) {
+        try { await api(`/api/admin/vehicles/${v.id}/status`, { method: 'POST', body: { status: 'draft' } }); toast('Saved as Draft (hidden from the website).'); editorPage(String(v.id)); }
+        catch (err) { toast(err.message, true); }
+      }
+    }
+    if (a === 'unpublish' && !isNew) {
+      try { await api(`/api/admin/vehicles/${v.id}/status`, { method: 'POST', body: { status: 'draft' } }); toast('Vehicle unpublished — hidden from the website.'); editorPage(String(v.id)); }
+      catch (err) { toast(err.message, true); }
+    }
     if (!isNew) {
       if (a === 'setstatus') {
         const s = b.dataset.status;
@@ -1454,10 +1509,22 @@ function mediaManager(v) {
         </div>
       </div>
     </div>`;
-  const imageItem = (m) => `
-    <div class="mitem archived" data-id="${m.id}" data-type="image">
-      <div class="th"><span class="vph">archived photo</span><span class="vtag">NOT SHOWN ON THE SITE</span></div>
-      <div class="mctrl"><div class="rowbtns"><button data-a="del" class="del">Delete</button></div></div>
+  const imageItem = (m, i) => `
+    <div class="mitem" data-id="${m.id}" data-type="image">
+      <a class="th" href="${esc(m.url)}" target="_blank" rel="noopener" title="Open full-size picture">
+        <img src="${esc(m.thumbUrl || m.url)}" alt="${esc(m.caption || 'Vehicle photo')}" loading="lazy" style="width:100%;height:100%;object-fit:cover">
+        <span class="vtag">PHOTO ${i + 1}</span>
+        <span class="ord">#${i + 1}</span>
+      </a>
+      <div class="mctrl">
+        <input type="text" data-mid="${m.id}" data-mf="caption" value="${esc(m.caption)}" placeholder="Angle / caption — e.g. Front, Rear, Side, Interior" list="imgAngles">
+        <div class="rowbtns">
+          <button data-a="up" title="Move earlier">▲</button><button data-a="down" title="Move later">▼</button>
+          <button data-a="cover" title="Use as the vehicle cover photo">Cover</button>
+          <button data-a="replace" title="Replace this picture">Replace</button>
+          <button data-a="del" class="del">✕</button>
+        </div>
+      </div>
     </div>`;
   return `
     <div class="banner-panel" style="border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:14px;background:var(--panel2)">
@@ -1471,14 +1538,30 @@ function mediaManager(v) {
       <input type="file" id="bannerPick" accept="image/jpeg,image/png,image/webp" hidden>
       ${v.banner ? `<img src="${esc(v.banner)}" alt="Current page banner" style="width:100%;height:150px;object-fit:cover;border-radius:10px;margin-top:12px;border:1px solid var(--line)">` : ''}
     </div>
+    <div class="toolbar"><button class="btn btn-gold" id="pickImgsBtn">🖼 Upload vehicle images</button>
+      <select id="imgCatSel" title="Photo area (also write Front/Rear/Side in the caption)">
+        <option value="exterior">Exterior (front / rear / side)</option>
+        <option value="interior">Interior</option>
+        <option value="dashboard">Dashboard</option>
+        <option value="engine">Engine</option>
+        <option value="wheel">Wheels</option>
+        <option value="boot">Boot / load area</option>
+        <option value="detail">Detail close-up</option>
+        <option value="damage">Damage / condition</option>
+      </select>
+      <input type="file" id="pickImgs" accept="image/*" multiple hidden>
+      <input type="file" id="pickImgReplace" accept="image/*" hidden>
+      <span class="muted">${imgs.length} photo(s) · accepted from phones and computers · tap a photo to view full-size</span></div>
+    <div id="dzImg" style="border:2px dashed var(--line);border-radius:12px;padding:14px;text-align:center;margin-bottom:12px" class="muted">Drop vehicle pictures here (front, rear, side, interior, engine…)</div>
+    <datalist id="imgAngles"><option value="Front"></option><option value="Rear"></option><option value="Side"></option><option value="Front 3/4"></option><option value="Interior"></option><option value="Dashboard"></option><option value="Engine"></option><option value="Wheels"></option><option value="Detail"></option></datalist>
     <div class="toolbar"><button class="btn btn-gold" id="pickVidBtn">🎬 Upload vehicle video (MP4/WebM/MOV — full length, original quality)</button>
       <input type="file" id="pickVidReplace" accept="video/*" hidden>
       <span class="muted">${vids.length} video(s) · the first video is the one that plays on the vehicle page</span></div>
     <div class="media-grid" id="mgrid">
       ${vids.map((m, i) => videoItem(m, i)).join('')}
-      ${imgs.map((m) => imageItem(m)).join('')}
+      ${imgs.map((m, i) => imageItem(m, i)).join('')}
     </div>
-    ${imgs.length ? `<div class="muted" style="margin-top:10px">${imgs.length} photograph(s) are kept in the media library but are no longer displayed anywhere on the site - the showroom is video-only. Delete them here if you no longer need them.</div>` : ''}`;
+    ${imgs.length ? `<div class="muted" style="margin-top:10px">${imgs.length} photograph(s) — shown in the Photographs section of the public vehicle page. Use ▲▼ to rearrange, Cover to choose the main photo, Replace to swap a file.</div>` : ''}`;
 }
 function bindMediaManager(v) {
   if (!v) return;
@@ -1506,9 +1589,22 @@ function bindMediaManager(v) {
   };
   const wire = () => {
     $$('#mgrid .mitem button').forEach((b) => b.onclick = async () => {
-      const id = +b.closest('.mitem').dataset.id; const a = b.dataset.a;
+      const itemEl = b.closest('.mitem');
+      const id = +itemEl.dataset.id; const a = b.dataset.a;
+      const isImg = itemEl.dataset.type === 'image';
       try {
-        if (a === 'up' || a === 'down') {
+        if (isImg && (a === 'up' || a === 'down')) {
+          const ids = $$('#mgrid .mitem[data-type=image]').map((el) => +el.dataset.id);
+          const i = ids.indexOf(id); const j = a === 'up' ? i - 1 : i + 1;
+          if (j < 0 || j >= ids.length) return;
+          [ids[i], ids[j]] = [ids[j], ids[i]];
+          await api(`/api/admin/vehicles/${v.id}/reorder`, { method: 'POST', body: { ids } });
+          toast('Photo order updated.');
+          refresh();
+        }
+        if (isImg && a === 'cover') { await api(`/api/admin/media/${id}/cover`, { method: 'POST', body: {} }); toast('Cover photo updated.'); refresh(); }
+        if (isImg && a === 'replace') { pendingImgReplace = id; $('#pickImgReplace').click(); return; }
+        if (!isImg && (a === 'up' || a === 'down')) {
           const ids = order(); const i = ids.indexOf(id); const j = a === 'up' ? i - 1 : i + 1;
           if (j < 0 || j >= ids.length) return;
           [ids[i], ids[j]] = [ids[j], ids[i]];
@@ -1543,7 +1639,7 @@ function bindMediaManager(v) {
     status.className = 'muted uploading'; status.textContent = `Uploading ${file.name} (${Math.round(file.size / 10485760) / 10} MB)…`;
     $('#dzImg') && $('#dzImg').after(status);
     try {
-      const r = await api(`/api/admin/upload?vehicleId=${v.id}&type=${type}&category=${type === 'image' ? 'exterior' : 'video'}&filename=${encodeURIComponent(file.name)}`,
+      const r = await api(`/api/admin/upload?vehicleId=${v.id}&type=${type}&category=${type === 'image' ? encodeURIComponent(($('#imgCatSel') || {}).value || 'exterior') : 'video'}&filename=${encodeURIComponent(file.name)}`,
         { method: 'PUT', raw: { type: file.type || (type === 'image' ? 'image/jpeg' : 'video/mp4'), data: file } });
       /* auto-generate thumbnail client-side (and decor frames for videos) */
       try {
@@ -1599,6 +1695,19 @@ function bindMediaManager(v) {
         try { await uploadDecorFrames(v.id, file); toast('Banner frames refreshed for the new video.'); }
         catch (e) { toast('Video replaced, but banner frames were not refreshed: ' + (e && e.message), true); }
       }
+      refresh();
+    } catch (err) { toast(err.message, true); }
+  };
+  /* replacing the file of an existing photo keeps its caption and position */
+  const rpi = $('#pickImgReplace');
+  if (rpi) rpi.onchange = async (e) => {
+    const file = e.target.files[0]; e.target.value = '';
+    if (!file || !pendingImgReplace) return;
+    const targetId = pendingImgReplace; pendingImgReplace = 0;
+    try {
+      await api(`/api/admin/media/${targetId}/file?filename=${encodeURIComponent(file.name)}`, { method: 'PUT', raw: { type: file.type || 'image/jpeg', data: file } });
+      try { await makeThumb(targetId, await shrinkImage(file)); } catch {}
+      toast('Picture replaced.');
       refresh();
     } catch (err) { toast(err.message, true); }
   };

@@ -2301,6 +2301,15 @@ function detailsBlock(d, v) {
     ? `<span class="cur">${esc(d.market.currency || (v && v.currency) || 'USD')}</span>${askingValue.toLocaleString()}`
     : '<b>To be confirmed in writing</b>';
   const conf = { high: 'Strong', medium: 'Moderate', low: 'Indicative' }[d.market.confidence] || '';
+  /* dealer-entered vehicle-type specifications (motorcycle/truck/bus/EV…) */
+  const extraSpec = [
+    ['Engine capacity (CC)', spec.engineCc], ['Motorcycle type', spec.bikeType],
+    ['Truck type', spec.truckType], ['Load capacity', spec.loadCapacity],
+    ['Trailer type', spec.trailerType], ['Payload type', spec.payloadType],
+    ['Axle configuration', spec.axleConfiguration], ['Passenger capacity', spec.passengerCapacity],
+    ['Cargo volume', spec.cargoVolume], ['Vehicle class', spec.vehicleClass],
+    ['Battery range', spec.batteryRange], ['Motor power', spec.motorPower],
+  ].map(([k, x]) => dRow(k, x)).join('');
   return `
   ${d.mediaNotice ? `<div class="d-warn"><b>Attention - please read.</b> ${esc(d.mediaNotice)}</div>` : ''}
   <div class="d-meta">
@@ -2340,6 +2349,7 @@ function detailsBlock(d, v) {
     <p class="d-muted">${esc(spec.safetyFeatures)}</p>
     <h4 style="margin-top:14px">Other available equipment</h4>
     <p class="d-muted">${esc(spec.otherEquipment)}</p>
+    ${extraSpec ? `<h4 style="margin-top:14px">Vehicle-type specifications</h4><table class="d-table">${extraSpec}</table>` : ''}
   </div>
 
   <div class="d-sec dv-engine">
@@ -2422,6 +2432,11 @@ async function renderVehicleDetails(slug, v) {
     ['Transmission', v.transmission], ['Drivetrain', v.drivetrain], ['Mileage', mileageText(v)],
     ['Exterior colour', v.exteriorColor], ['Interior colour', v.interiorColor], ['Condition', v.condition],
     ['Registration', v.registration], ['VIN', v.vin], ['Location', v.location], ['Selling price', Number(v.price) > 0 ? fmtMoney(Number(v.price), v.currency || 'USD') : 'Price on request'],
+    ['Engine capacity (CC)', v.spec?.engineCc], ['Motorcycle type', v.spec?.bikeType],
+    ['Truck type', v.spec?.truckType], ['Load capacity', v.spec?.loadCapacity],
+    ['Trailer type', v.spec?.trailerType], ['Passenger capacity', v.spec?.passengerCapacity],
+    ['Cargo volume', v.spec?.cargoVolume], ['Vehicle class', v.spec?.vehicleClass],
+    ['Battery range', v.spec?.batteryRange], ['Motor power', v.spec?.motorPower],
   ].filter(([, x]) => realSpec(x));
   const features = [...(v.features || []), ...(v.safetyFeatures || [])].filter(Boolean);
   box.innerHTML = `<div class="d-sec dv-spec"><h3><span class="d-num">1</span> Complete vehicle specification</h3>
@@ -4093,6 +4108,7 @@ async function viewVehicle(m) {
     title(`${v.brand} ${v.model} ${yearText(v)} — DM Motor Group`);
     metaDesc(cleanText(v.description) ? cleanText(v.description).slice(0, 180) : `View the ${v.brand} ${v.model} ${yearText(v)} at DM Motor Group.`);
     const videos = (v.media || []).filter((x) => x.type === 'video');
+    const photos = (v.media || []).filter((x) => x.type === 'image').sort((a, b) => (a.position || 0) - (b.position || 0));
     const inCmp = cmpList().some((x) => x.slug === v.slug);
     const av = vehicleAvailability(v);
     const avail = [av.label, av.tone];
@@ -4173,6 +4189,13 @@ async function viewVehicle(m) {
       <p class="muted" style="margin:-4px 0 16px">Explore the components of this <b>${esc(v.brand)} ${esc(v.model)} ${esc(yearText(v))}</b>. Every image below is a screenshot extracted from this vehicle’s own walkaround video, and each one keeps its original video timestamp. Only components that are clearly visible in the video are shown — nothing is sourced from the internet or from any other vehicle. A component that is not visible in the video is simply not displayed.</p>
       <div id="partsGallery" class="parts-gallery"><div class="parts-loading">Extracting frames from this vehicle's video…</div></div>
     </section>
+
+    ${photos.length ? `
+    <section class="section sec-photos">${dBanner('spec', 'From every angle', 'Vehicle photographs', 'uploaded by the dealership')}
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px">
+        ${photos.map((p) => `<figure style="margin:0"><a href="${esc(p.url)}" target="_blank" rel="noopener"><img src="${esc(p.thumbUrl || p.url)}" alt="${esc(p.caption || (v.brand + ' ' + v.model))}" loading="lazy" style="width:100%;height:200px;object-fit:cover;border-radius:12px;border:1px solid var(--line)"></a>${p.caption ? `<figcaption class="muted" style="margin-top:6px;font-size:13px">${esc(p.caption)}</figcaption>` : ''}</figure>`).join('')}
+      </div>
+    </section>` : ''}
 
     ${learnMoreHtml(v)}
 

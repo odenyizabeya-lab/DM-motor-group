@@ -136,11 +136,15 @@ route('GET', '/api/meta', async ({ env }) => {
     yearRange: { min: 1950, max: new Date().getFullYear() + 1 },
     transmissions: ['Automatic', 'Manual', 'Semi-Automatic', 'CVT', 'Dual-Clutch'],
     fuels: ['Petrol', 'Diesel', 'Hybrid', 'Plug-in Hybrid', 'Electric', 'LPG'],
-    bodyTypes: ['SUV', 'Sedan', 'Coupe', 'Hatchback', 'Wagon', 'Convertible', 'Pickup', 'Van', 'Truck'],
+    bodyTypes: ['SUV', 'Sedan', 'Coupe', 'Hatchback', 'Wagon', 'Convertible', 'Pickup', 'Van', 'Truck', 'Heavy Truck', 'Trailer', 'Motorcycle', 'Minibus', 'Bus', 'Coach', 'Commercial'],
     categories: [
       { key: 'featured', label: 'Featured' }, { key: 'luxury', label: 'Luxury' }, { key: 'suv', label: 'SUVs' },
       { key: 'sedan', label: 'Sedans' }, { key: 'sports', label: 'Sports Cars' }, { key: 'electric', label: 'Electric' },
-      { key: 'truck', label: 'Trucks & Commercial' }, { key: 'family', label: 'Family' },
+      { key: 'truck', label: 'Pickup Trucks' }, { key: 'family', label: 'Family' },
+      { key: 'motorcycle', label: 'Motorcycles' }, { key: 'heavy-truck', label: 'Heavy-Duty Trucks' },
+      { key: 'trailer', label: 'Trailers' }, { key: 'van', label: 'Vans & Minibuses' },
+      { key: 'bus', label: 'Buses & Coaches' }, { key: 'commercial', label: 'Commercial Vehicles' },
+      { key: 'classic', label: 'Classic & Vintage' }, { key: 'other', label: 'Other Vehicles' },
     ],
   });
 });
@@ -163,7 +167,7 @@ route('GET', '/api/home', async ({ env }) => {
   const md = await L.mediaFor(env, ids);
   const mapV = (list) => list.map((v) => L.vehicleOut(v, md.get(v.id) || []));
 
-  const cats = ['luxury', 'suv', 'sedan', 'sports', 'electric', 'truck', 'family'];
+  const cats = ['luxury', 'suv', 'sedan', 'sports', 'electric', 'truck', 'family', 'motorcycle', 'heavy-truck', 'trailer', 'van', 'bus', 'commercial', 'classic', 'other'];
   const catLists = await Promise.all(cats.map((c) =>
     L.rest.get(env, 'vehicles', { select: '*', category: `eq.${c}`, order: 'updated_at.desc', limit: '6' }).catch(() => [])));
   const cmd = await L.mediaFor(env, [...new Set(catLists.flat().map((v) => v.id))]);
@@ -2317,13 +2321,18 @@ route('POST', '/api/admin/vehicles/:id/status', async ({ env, request, g, ctx })
   const u = await L.writeStaff(env, request);
   const b = await readJson(request);
   if (!L.VEHICLE_STATUSES.includes(b.status)) throw L.err(400, 'Invalid status.');
-  /* A vehicle cannot be published without a video that actually plays. */
+  /* A vehicle can be published with a playable video OR at least one
+   * photograph (motorcycles/trucks/commercial stock may be photo-led).
+   * Any video that is present must actually play. */
   if (b.status === 'published') {
     const vids = await L.rest.get(env, 'media', { vehicle_id: `eq.${+g.id || 0}`, type: 'eq.video', select: 'id,url,caption' }, 'position.asc');
     if (!vids || !vids.length) {
-      throw L.err(409, 'This vehicle cannot be published yet: it has no video. Upload a vehicle video first - the showroom is video-only.');
+      const imgs = await L.rest.get(env, 'media', { vehicle_id: `eq.${+g.id || 0}`, type: 'eq.image', select: 'id', limit: '1' }).catch(() => []);
+      if (!imgs || !imgs.length) {
+        throw L.err(409, 'This vehicle cannot be published yet: it has no video and no photographs. Upload a walkaround video or at least one vehicle picture first.');
+      }
     }
-    for (const vid of vids) {
+    for (const vid of vids || []) {
       const check = await probeVideo(vid.url);
       if (!check.ok) {
         throw L.err(409, `This vehicle cannot be published yet: the video "${vid.caption || 'video ' + vid.id}" is not playable (${check.reason}).`);
@@ -2660,15 +2669,18 @@ route('PUT', '/api/admin/media/:id/file', async ({ env, request, url, g, ctx }) 
   const rows = await L.rest.get(env, 'media', { id: `eq.${+g.id || 0}`, select: '*' });
   const row = rows && rows[0];
   if (!row) throw L.err(404, 'Not found.');
-  if (row.type !== 'video') throw L.err(400, 'Only a video file can be replaced here.');
+  if (row.type !== 'video' && row.type !== 'image') throw L.err(400, 'Unsupported media type.');
   const s = url.searchParams;
-  const origName = String(s.get('filename') || 'video.mp4');
-  const ext = (origName.toLowerCase().match(/\.([a-z0-9]+)$/i) || [])[1] || 'mp4';
-  if (!L.VID_EXT.includes(ext)) throw L.err(400, `Allowed video formats: ${L.VID_EXT.map((x) => '.' + x).join(', ')}`);
-  const MIME_BY_EXT = { mp4: 'video/mp4', webm: 'video/webm', m4v: 'video/x-m4v', mov: 'video/quicktime' };
+  const isImage = row.type === 'image';
+  const origName = String(s.get('filename') || (isImage ? 'image.jpg' : 'video.mp4'));
+  const ext = (origName.toLowerCase().match(/\.([a-z0-9]+)$/i) || [])[1] || (isImage ? 'jpg' : 'mp4');
+  if (isImage) {
+    if (!L.IMG_EXT.includes(ext)) throw L.err(400, `Allowed image formats: ${L.IMG_EXT.map((x) => '.' + x).join(', ')}`);
+  } else if (!L.VID_EXT.includes(ext)) throw L.err(400, `Allowed video formats: ${L.VID_EXT.map((x) => '.' + x).join(', ')}`);
+  const MIME_BY_EXT = { mp4: 'video/mp4', webm: 'video/webm', m4v: 'video/x-m4v', mov: 'video/quicktime', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' };
   const contentType = MIME_BY_EXT[ext] || 'application/octet-stream';
-  const limitRows = await L.rest.get(env, 'settings', { key: 'media_max_video_mb', select: 'key,value' }).catch(() => []);
-  const limitMb = Math.min(Math.max(Number((limitRows || [])[0] && limitRows[0].value) || 95, 1), 100);
+  const limitRows = await L.rest.get(env, 'settings', { key: isImage ? 'media_max_mb' : 'media_max_video_mb', select: 'key,value' }).catch(() => []);
+  const limitMb = Math.min(Math.max(Number((limitRows || [])[0] && limitRows[0].value) || (isImage ? 25 : 95), 1), 100);
   const declaredSize = +(request.headers.get('content-length') || 0);
   if (declaredSize > limitMb * 1024 * 1024) throw L.err(413, `Maximum ${limitMb} MB for video uploads.`);
   const objectPath = `v${row.vehicle_id}/${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
@@ -2680,8 +2692,9 @@ route('PUT', '/api/admin/media/:id/file', async ({ env, request, url, g, ctx }) 
   }
   if (ctx) ctx.waitUntil(Promise.all([
     L.storageDelete(env, [oldUrl]),
-    L.logActivity(env, u.email, 'video_replaced', `media ${row.id} (${Math.round(declaredSize / 104857.6) / 10}MB)`),
+    L.logActivity(env, u.email, isImage ? 'image_replaced' : 'video_replaced', `media ${row.id} (${Math.round(declaredSize / 104857.6) / 10}MB)`),
   ]));
+  if (isImage) return L.json({ ok: true, url: publicUrl, playable: true, reason: '' });
   const check = await probeVideo(publicUrl);
   return L.json({ ok: true, url: publicUrl, playable: check.ok, reason: check.reason || '' });
 });
