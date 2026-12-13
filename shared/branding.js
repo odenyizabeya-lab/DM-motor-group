@@ -31,6 +31,26 @@ export const BRAND = {
     'SEARCH DM MOTOR GROUP ON GOOGLE',
     'VISIT DMMOTORGROUP.COM TO BUY YOUR CAR',
   ],
+  /* full promotional block (description/first comment; video cards use the
+   * emoji-free lines below — video fonts cannot render colour emoji) */
+  promoBlock: [
+    '🚘 Looking to Buy a Vehicle?',
+    '',
+    'Find us on Google! Simply type DM Motor Group into Google Search or enter our official website address exactly as shown below:👇',
+    '',
+    '🌐  dmmotorgroup.com',
+    '',
+    'Your destination for cars, SUVs, luxury vehicles, sports cars, pickup trucks, vans, commercial vehicles and much more!',
+    '',
+    'DM MOTOR GROUP – YOUR NEXT VEHICLE STARTS HERE!',
+  ].join('\n'),
+  cardLines: {
+    introHead: 'Looking to Buy a Vehicle?',
+    introFind: 'Find us on Google — simply type DM Motor Group into Google Search',
+    outroDest1: 'Your destination for cars, SUVs, luxury vehicles, sports cars,',
+    outroDest2: 'pickup trucks, vans, commercial vehicles and much more!',
+    outroFinal: 'DM MOTOR GROUP – YOUR NEXT VEHICLE STARTS HERE!',
+  },
   site: 'https://dmmotorgroup.com',
   siteText: 'dmmotorgroup.com',
   logoPath: '/assets/dm-motor-group-logo-1024.png',
@@ -234,13 +254,14 @@ export function buildFilterGraph({
     chains.push(`color=c=0x0A0B0D:s=${W}x${H}:r=${fps}:d=${intro}[bgI]`);
     chains.push(`[lgI]scale=${logoBigW}:-1:flags=lanczos,format=rgba,trim=end=${intro.toFixed(3)},setpts=PTS-STARTPTS[lgIs]`);
     const logoYOffset = Math.round(H * 0.14);
-    const bigFs = Math.max(22, Math.round(W * 0.03));
+    const bigFs = Math.max(26, Math.round(W * 0.032));
+    const smallFs = Math.max(15, Math.round(W * 0.017));
     chains.push(
       `[bgI][lgIs]overlay=(W-w)/2:(H-h)/2-${logoYOffset}:format=auto:eof_action=endall,` +
       `${drawLine(slogan, `(h-text_h)/2+${Math.round(H * 0.2)}`, '0xE8EAEE', sloganFs, true)},` +
-      `${drawLine('VISIT DMMOTORGROUP.COM', `(h-text_h)/2+${Math.round(H * 0.25)}`, '0xC5A253', Math.round(siteFs * 1.5), false)},` +
-      `${drawLine(BRAND.bigPromoLines[0], `(h-text_h)/2+${Math.round(H * 0.315)}`, 'white', bigFs, false)},` +
-      `${drawLine(BRAND.bigPromoLines[1], `(h-text_h)/2+${Math.round(H * 0.365)}`, 'white', bigFs, false)},` +
+      `${drawLine(BRAND.cardLines.introHead, `(h-text_h)/2+${Math.round(H * 0.255)}`, 'white', Math.round(sloganFs * 0.85), false)},` +
+      `${drawLine(BRAND.cardLines.introFind, `(h-text_h)/2+${Math.round(H * 0.295)}`, 'white@0.9', smallFs, false)},` +
+      `${drawLine(siteText, `(h-text_h)/2+${Math.round(H * 0.345)}`, '0xC5A253', bigFs, false)},` +
       `format=yuv420p,settb=AVTB[introRaw]`,
     );
     chains.push(`[introRaw]${fadeSeg(intro, '').replace(/^,/, '')}[introV]`);
@@ -269,15 +290,15 @@ export function buildFilterGraph({
     chains.push(`color=c=0x0A0B0D:s=${W}x${H}:r=${fps}:d=${outro}[bgO]`);
     chains.push(`[lgO]scale=${logoBigW}:-1:flags=lanczos,format=rgba,trim=end=${outro.toFixed(3)},setpts=PTS-STARTPTS[lgOs]`);
     const promoFs = Math.max(15, Math.round(W * 0.017));
-    const bigFsO = Math.max(22, Math.round(W * 0.03));
+    const bigFsO = Math.max(24, Math.round(W * 0.027));
     chains.push(
       `[bgO][lgOs]overlay=(W-w)/2:(H-h)/2-${Math.round(H * 0.16)}:format=auto:eof_action=endall,` +
       `${drawLine(slogan, `(h-text_h)/2+${Math.round(H * 0.16)}`, '0xE8EAEE', sloganFs, true)},` +
       `${drawLine(cta, `(h-text_h)/2+${Math.round(H * 0.21)}`, '0xC5A253', ctaFs, false)},` +
-      `${drawLine(BRAND.bigPromoLines[0], `(h-text_h)/2+${Math.round(H * 0.275)}`, 'white', bigFsO, false)},` +
-      `${drawLine(BRAND.bigPromoLines[1], `(h-text_h)/2+${Math.round(H * 0.325)}`, 'white', bigFsO, false)},` +
-      `${drawLine(BRAND.promoLines[0], `(h-text_h)/2+${Math.round(H * 0.375)}`, 'white@0.92', promoFs, false)},` +
-      `${drawLine(siteText, `(h-text_h)/2+${Math.round(H * 0.42)}`, '0xC5A253', siteFs, false)},` +
+      `${drawLine(BRAND.cardLines.outroDest1, `(h-text_h)/2+${Math.round(H * 0.265)}`, 'white@0.92', promoFs, false)},` +
+      `${drawLine(BRAND.cardLines.outroDest2, `(h-text_h)/2+${Math.round(H * 0.3)}`, 'white@0.92', promoFs, false)},` +
+      `${drawLine(BRAND.cardLines.outroFinal, `(h-text_h)/2+${Math.round(H * 0.355)}`, '0xC5A253', bigFsO, false)},` +
+      `${drawLine(siteText, `(h-text_h)/2+${Math.round(H * 0.405)}`, 'white', Math.round(siteFs * 1.4), false)},` +
       `format=yuv420p,settb=AVTB[introRawO]`,
     );
     chains.push(`[introRawO]${fadeSeg(outro, '').replace(/^,/, '')}[outroV]`);
