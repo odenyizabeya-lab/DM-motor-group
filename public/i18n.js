@@ -128,6 +128,49 @@
     'Customer Support': L('客户支持', 'Kundensupport', 'Assistance client', 'Atención al cliente', 'Assistenza clienti', 'カスタマーサポート', '고객 지원', 'Поддержка клиентов', 'دعم العملاء'),
     'Real people, written replies': L('真人服务，书面回复', 'Echte Menschen, schriftliche Antworten', 'De vraies personnes, des réponses écrites', 'Personas reales, respuestas por escrito', 'Persone vere, risposte scritte', '専任スタッフが書面で回答', '실제 담당자가 서면으로 답변', 'Реальные люди, письменные ответы', 'أشخاص حقيقيون، ردود مكتوبة'),
     'Message DM Motor Group — vehicles, prices, availability, delivery, payments, bookings…': L('给 DM Motor Group 留言——车辆、价格、库存、交付、付款、预订…', 'Nachricht an DM Motor Group — Fahrzeuge, Preise, Verfügbarkeit, Lieferung, Zahlungen, Buchungen…', 'Message à DM Motor Group — véhicules, prix, disponibilité, livraison, paiements, réservations…', 'Mensaje a DM Motor Group: vehículos, precios, disponibilidad, entrega, pagos, reservas…', 'Messaggio a DM Motor Group: veicoli, prezzi, disponibilità, consegna, pagamenti, prenotazioni…', 'DM Motor Groupへのメッセージ — 車両、価格、在庫、納車、支払い、予約…', 'DM Motor Group에 메시지 — 차량, 가격, 재고, 배송, 결제, 예약…', 'Сообщение DM Motor Group — автомобили, цены, наличие, доставка, платежи, бронирование…', 'رسالة إلى DM Motor Group — المركبات والأسعار والتوفر والتوصيل والمدفوعات والحجوزات…'),
+    'Payments are made by bank transfer to our verified company account in the name of DM Motor Group, and are confirmed only after our accounts team has verified the funds in our bank account.': L('付款通过银行转账至以 DM Motor Group 名义开设的我们核实的公司账户，并且仅在我们的财务团队核实银行账户中的资金后才确认。', 'Zahlungen erfolgen per Banküberweisung auf unser geprüftes Firmenkonto im Namen der DM Motor Group und werden erst bestätigt, nachdem unser Buchhaltungsteam die Mittel auf unserem Bankkonto geprüft hat.', 'Les paiements sont effectués par virement bancaire sur notre compte d’entreprise vérifié au nom de DM Motor Group et confirmés uniquement après vérification des fonds par notre service comptable.', 'Los pagos se realizan por transferencia bancaria a nuestra cuenta empresarial verificada a nombre de DM Motor Group y se confirman solo después de que nuestro equipo contable verifique los fondos en nuestra cuenta.', 'I pagamenti vengono effettuati tramite bonifico bancario sul nostro conto aziendale verificato a nome di DM Motor Group e confermati solo dopo che il nostro team contabile ha verificato i fondi sul nostro conto.', 'お支払いはDM Motor Group名義の確認済み法人銀行口座への銀行振込で行われ、経理チームが口座で入金を確認した後にのみ確定します。', '결제는 DM Motor Group 명의의 확인된 회사 은행 계좌로 은행 이체하며, 회계팀이 계좌에서 자금을 확인한 후에만 확정됩니다.', 'Оплата производится банковским переводом на наш проверенный корпоративный счёт на имя DM Motor Group и подтверждается только после проверки средств нашим финансовым отделом на нашем банковском счёте.', 'تُدفع المدفوعات بتحويل بنكي إلى حسابنا المؤسسي الموثّق باسم DM Motor Group، ولا تُؤكَّد إلا بعد تحقق فريقنا المحاسبي من الأموال في حسابنا البنكي.'),
+    'We accept transfers from all major U.S. banks': L('我们接受所有主要美国银行的转账', 'Wir akzeptieren Überweisungen von allen großen US-Banken', 'Nous acceptons les virements de toutes les grandes banques américaines', 'Aceptamos transferencias de todos los bancos principales de EE. UU.', 'Accettiamo bonifici da tutte le principali banche USA', '米国の主要銀行からの振込を受け付けています', '미국 주요 은행의 이체를 모두 받습니다', 'Мы принимаем переводы от всех крупных банков США', 'نقبل التحويلات من جميع البنوك الأمريكية الكبرى'),
+    'Secure payment portal for international automobile purchases. Only pay to the account shown on this page for your order.': L('国际汽车购买安全支付门户。请仅向本页面为您的订单显示的账户付款。', 'Sicheres Zahlungsportal für internationale Fahrzeugkäufe. Zahlen Sie nur auf das auf dieser Seite für Ihre Bestellung angegebene Konto.', 'Portail de paiement sécurisé pour achats automobiles internationaux. Ne payez qu’au compte indiqué sur cette page pour votre commande.', 'Portal de pago seguro para compras internacionales de automóviles. Pague solo a la cuenta indicada en esta página para su pedido.', 'Portale di pagamento sicuro per acquisti internazionali di automobili. Paga solo sul conto indicato in questa pagina per il tuo ordine.', '国際自動車購入向けの安全な支払いポータル。お支払いは本ページに表示された注文用口座のみにお願いします。', '국제 자동차 구매를 위한 안전한 결제 포털. 이 페이지에 표시된 주문 계좌로만 결제해 주세요.', 'Безопасный платёжный портал для международных покупок автомобилей. Платите только на счёт, указанный на этой странице для вашего заказа.', 'بوابة دفع آمنة لمشتريات السيارات الدولية. ادفع فقط إلى الحساب الموضح في هذه الصفحة لطلبك.'),
+    'SSL secure checkout': L('SSL 安全结账', 'Sichere SSL-Kasse', 'Paiement SSL sécurisé', 'Pago seguro SSL', 'Checkout sicuro SSL', 'SSLセキュアチェックアウト', 'SSL 보안 결제', 'Безопасное оформление (SSL)', 'دفع آمن SSL'),
+    '✓ Written price confirmation before dispatch': L('✓ 发货前书面确认价格', '✓ Schriftliche Preisbestätigung vor Versand', '✓ Confirmation écrite du prix avant expédition', '✓ Confirmación de precio por escrito antes del envío', '✓ Conferma del prezzo per iscritto prima della spedizione', '✓ 発送前の価格の書面確認', '✓ 발송 전 가격 서면 확인', '✓ Письменное подтверждение цены перед отправкой', '✓ تأكيد كتابي للسعر قبل الشحن'),
+    'Exact amount to transfer': L('应转的确切金额', 'Exakter Überweisungsbetrag', 'Montant exact à transférer', 'Importe exacto a transferir', 'Importo esatto da trasferire', '振込金額（正確に）', '이체할 정확한 금액', 'Точная сумма перевода', 'المبلغ الدقيق للتحويل'),
+    'Payment reference': L('付款参考', 'Zahlungsreferenz', 'Référence de paiement', 'Referencia de pago', 'Riferimento pagamento', '支払い参照番号', '결제 참조', 'Платёжный референс', 'مرجع الدفع'),
+    'Generated when you place the order': L('下单时生成', 'Wird bei der Bestellung erstellt', 'Générée lors de la commande', 'Se genera al confirmar el pedido', 'Generata al effettuare l’ordine', '注文時に生成されます', '주문 시 생성됩니다', 'Создаётся при оформлении заказа', 'يُنشأ عند تقديم الطلب'),
+    'Featured': L('精选', 'Ausgewählt', 'À la une', 'Destacados', 'In evidenza', '注目', '추천', 'Избранное', 'مميزة'),
+    'Luxury': L('豪华', 'Luxus', 'Luxe', 'Lujo', 'Lusso', 'ラグジュアリー', '럭셔리', 'Люкс', 'فاخرة'),
+    'Sedans': L('轿车', 'Limousinen', 'Berlines', 'Sedanes', 'Berline', 'セダン', '세단', 'Седаны', 'سيدان'),
+    'Sports Cars': L('跑车', 'Sportwagen', 'Voitures de sport', 'Deportivos', 'Auto sportive', 'スポーツカー', '스포츠카', 'Спорткары', 'سيارات رياضية'),
+    'Electric': L('电动车', 'Elektro', 'Électrique', 'Eléctricos', 'Elettriche', '電気自動車', '전기차', 'Электромобили', 'كهربائية'),
+    'Pickup Trucks': L('皮卡', 'Pickups', 'Pick-ups', 'Pickups', 'Pickup', 'ピックアップトラック', '픽업트럭', 'Пикапы', 'شاحنات بيك أب'),
+    'Family': L('家用车', 'Familie', 'Familiales', 'Familiares', 'Famigliari', 'ファミリー', '패밀리', 'Семейные', 'عائلية'),
+    'Heavy-Duty Trucks': L('重型卡车', 'Schwerlast-Lkw', 'Camions lourds', 'Camiones pesados', 'Camion pesanti', '大型トラック', '대형 트럭', 'Тяжёлые грузовики', 'شاحنات ثقيلة'),
+    'Trailers': L('拖车', 'Anhänger', 'Remorques', 'Remolques', 'Rimorchi', 'トレーラー', '트레일러', 'Прицепы', 'مقطورات'),
+    'Vans & Minibuses': L('厢式车与小型巴士', 'Vans & Kleinbusse', 'Vans & minibus', 'Furgonetas y minibuses', 'Van e minibus', 'バン＆ミニバス', '밴 및 미니버스', 'Фургоны и микроавтобусы', 'شاحنات صغيرة وحافلات صغيرة'),
+    'Buses & Coaches': L('巴士与长途客车', 'Busse & Reisebusse', 'Bus & autocars', 'Autobuses', 'Autobus e pullman', 'バス＆コーチ', '버스 및 코치', 'Автобусы', 'حافلات'),
+    'Commercial Vehicles': L('商用车', 'Nutzfahrzeuge', 'Véhicules commerciaux', 'Vehículos comerciales', 'Veicoli commerciali', '商用車', '상용차', 'Коммерческие автомобили', 'مركبات تجارية'),
+    'Classic & Vintage': L('经典与老爷车', 'Klassik & Vintage', 'Classiques & vintage', 'Clásicos y vintage', 'Classiche e vintage', 'クラシック＆ヴィンテージ', '클래식 및 빈티지', 'Классика и винтаж', 'كلاسيكية وعتيقة'),
+    'Other Vehicles': L('其他车辆', 'Andere Fahrzeuge', 'Autres véhicules', 'Otros vehículos', 'Altri veicoli', 'その他の車両', '기타 차량', 'Другие автомобили', 'مركبات أخرى'),
+    'Customer account': L('客户账户', 'Kundenkonto', 'Compte client', 'Cuenta del cliente', 'Account cliente', 'お客様アカウント', '고객 계정', 'Аккаунт клиента', 'حساب العميل'),
+    '→ Account': L('→ 账户', '→ Konto', '→ Compte', '→ Cuenta', '→ Account', '→ アカウント', '→ 계정', '→ Аккаунт', '→ الحساب'),
+    'Email': L('电子邮件', 'E-Mail', 'E-mail', 'Correo electrónico', 'E-mail', 'メール', '이메일', 'Эл. почта', 'البريد الإلكتروني'),
+    'Password': L('密码', 'Passwort', 'Mot de passe', 'Contraseña', 'Password', 'パスワード', '비밀번호', 'Пароль', 'كلمة المرور'),
+    'Password (min 8 characters)': L('密码（至少8个字符）', 'Passwort (mind. 8 Zeichen)', 'Mot de passe (8 caractères min.)', 'Contraseña (mín. 8 caracteres)', 'Password (min. 8 caratteri)', 'パスワード（8文字以上）', '비밀번호 (최소 8자)', 'Пароль (мин. 8 символов)', 'كلمة المرور (8 أحرف على الأقل)'),
+    'Full name': L('全名', 'Vollständiger Name', 'Nom complet', 'Nombre completo', 'Nome completo', '氏名', '성함', 'Полное имя', 'الاسم الكامل'),
+    'Create my account': L('创建我的账户', 'Mein Konto erstellen', 'Créer mon compte', 'Crear mi cuenta', 'Crea il mio account', 'アカウントを作成', '내 계정 만들기', 'Создать мой аккаунт', 'إنشاء حسابي'),
+    'Forgot password?': L('忘记密码？', 'Passwort vergessen?', 'Mot de passe oublié ?', '¿Olvidaste tu contraseña?', 'Password dimenticata?', 'パスワードをお忘れですか？', '비밀번호를 잊으셨나요?', 'Забыли пароль?', 'نسيت كلمة المرور؟'),
+    'Your account email': L('您的账户邮箱', 'Ihre Konto-E-Mail', 'Votre e-mail de compte', 'Tu correo de la cuenta', 'La tua e-mail dell’account', 'アカウントのメール', '계정 이메일', 'Эл. почта вашего аккаунта', 'بريد حسابك الإلكتروني'),
+    'Issue secure recovery code': L('获取安全恢复码', 'Sicheren Wiederherstellungscode senden', 'Recevoir un code de récupération sécurisé', 'Recibir código de recuperación seguro', 'Ricevi codice di recupero sicuro', '安全な復旧コードを受け取る', '안전한 복구 코드 받기', 'Получить код восстановления', 'احصل على رمز استرداد آمن'),
+    'Your data, protected.': L('您的数据，受到保护。', 'Ihre Daten, geschützt.', 'Vos données, protégées.', 'Tus datos, protegidos.', 'I tuoi dati, protetti.', 'あなたのデータは保護されています。', '회원님의 데이터는 보호됩니다.', 'Ваши данные под защитой.', 'بياناتك محمية.'),
+    'or': L('或者', 'oder', 'ou', 'o', 'oppure', 'または', '또는', 'или', 'أو'),
+    'Secure sign-in with your Google account. We only receive your name, email address and profile picture.': L('使用 Google 账户安全登录。我们仅接收您的姓名、电子邮件地址和个人资料照片。', 'Sichere Anmeldung mit Ihrem Google-Konto. Wir erhalten nur Ihren Namen, Ihre E-Mail-Adresse und Ihr Profilbild.', 'Connexion sécurisée avec votre compte Google. Nous ne recevons que votre nom, votre adresse e-mail et votre photo de profil.', 'Inicio de sesión seguro con tu cuenta de Google. Solo recibimos tu nombre, correo electrónico y foto de perfil.', 'Accesso sicuro con il tuo account Google. Riceviamo solo nome, indirizzo e-mail e foto del profilo.', 'Googleアカウントで安全にログイン。お名前、メールアドレス、プロフィール写真のみを受け取ります。', 'Google 계정으로 안전하게 로그인하세요. 이름, 이메일 주소, 프로필 사진만 받습니다.', 'Безопасный вход с аккаунтом Google. Мы получаем только ваше имя, адрес эл. почты и фото профиля.', 'تسجيل دخول آمن بحساب Google الخاص بك. نتلقى فقط اسمك وبريدك الإلكتروني وصورتك الشخصية.'),
+    'Accounts are for favourites, enquiries, inspection requests and notifications. Browsing and searching stay open to everyone.': L('账户可用于收藏夹、询价、检测请求和通知。任何人都可以自由浏览和搜索。', 'Konten sind für Favoriten, Anfragen, Prüfwünsche und Benachrichtigungen. Stöbern und Suchen stehen allen offen.', 'Les comptes servent aux favoris, demandes, inspections et notifications. La navigation et la recherche restent ouvertes à tous.', 'Las cuentas son para favoritos, consultas, solicitudes de inspección y notificaciones. Explorar y buscar está abierto a todos.', 'Gli account servono per preferiti, richieste, ispezioni e notifiche. Sfogliare e cercare resta aperto a tutti.', 'アカウントはお気に入り、お問い合わせ、検査リクエスト、通知用です。閲覧と検索はどなたでもご利用いただけます。', '계정은 즐겨찾기, 문의, 검사 요청 및 알림용입니다. 둘러보기와 검색은 누구나 이용할 수 있습니다.', 'Аккаунт нужен для избранного, запросов, заявок на осмотр и уведомлений. Просмотр и поиск открыты для всех.', 'الحسابات مخصصة للمفضلة والاستفسارات وطلبات الفحص والإشعارات. تصفح الموقع والبحث متاحان للجميع.'),
+    'SECURE PURCHASE': L('安全购买', 'SICHERER KAUF', 'ACHAT SÉCURISÉ', 'COMPRA SEGURA', 'ACQUISTO SICURO', '安全な購入', '안전한 구매', 'БЕЗОПАСНАЯ ПОКУПКА', 'شراء آمن'),
+    'Three steps: review your vehicle, add your details, then pay. The price and the bank details are read from our live records.': L('三个步骤：查看车辆、填写信息、然后付款。价格和银行信息均来自我们的实时记录。', 'Drei Schritte: Fahrzeug prüfen, Daten eingeben, dann bezahlen. Preis und Bankdaten stammen aus unseren Live-Daten.', 'Trois étapes : vérifiez votre véhicule, saisissez vos coordonnées, puis payez. Le prix et les coordonnées bancaires proviennent de nos données en temps réel.', 'Tres pasos: revisa tu vehículo, añade tus datos y paga. El precio y los datos bancarios se leen de nuestros registros en vivo.', 'Tre passaggi: rivedi il veicolo, inserisci i tuoi dati, poi paga. Prezzo e dati bancari provengono dai nostri record in tempo reale.', '3ステップ：車両を確認し、情報を入力して、お支払いください。価格と銀行情報は最新の記録から取得されます。', '3단계: 차량 확인, 정보 입력, 결제. 가격과 은행 정보는 실시간 기록에서 가져옵니다.', 'Три шага: проверьте автомобиль, укажите данные, затем оплатите. Цена и банковские реквизиты берутся из наших актуальных данных.', 'ثلاث خطوات: راجع مركبتك، أضف بياناتك، ثم ادفع. يتم قراءة السعر والتفاصيل البنكية من سجلاتنا المباشرة.'),
+    '1 Review': L('1 查看', '1 Prüfen', '1 Vérification', '1 Revisión', '1 Revisione', '1 確認', '1 확인', '1 Проверка', '1 المراجعة'),
+    '2 Details': L('2 信息', '2 Daten', '2 Coordonnées', '2 Datos', '2 Dati', '2 詳細', '2 정보', '2 Данные', '2 البيانات'),
+    '3 Payment': L('3 付款', '3 Zahlung', '3 Paiement', '3 Pago', '3 Pagamento', '3 支払い', '3 결제', '3 Оплата', '3 الدفع'),
+    '← Back to vehicle': L('← 返回车辆', '← Zurück zum Fahrzeug', '← Retour au véhicule', '← Volver al vehículo', '← Torna al veicolo', '← 車両に戻る', '← 차량으로 돌아가기', '← Назад к автомобилю', '← عودة إلى المركبة'),
+    'This is the exact vehicle record you are purchasing.': L('这是您要购买的确切车辆记录。', 'Dies ist genau der Fahrzeugdatensatz, den Sie kaufen.', 'Voici la fiche exacte du véhicule que vous achetez.', 'Este es el registro exacto del vehículo que compras.', 'Questo è il record esatto del veicolo che stai acquistando.', 'これは購入する車両の正確な記録です。', '구매하시는 차량의 정확한 기록입니다.', 'Это точная запись автомобиля, который вы покупаете.', 'هذا هو السجل الدقيق للمركبة التي تشتريها.'),
   };
   var DICT = {};
   ['zh', 'de', 'fr', 'es', 'it', 'ja', 'ko', 'ru', 'ar'].forEach(function (code) {
@@ -184,9 +227,18 @@
     return { lang: 'en', source: 'default' };
   }
 
+  /* dynamic-count patterns (text varies with the number) */
+  var PATTERNS = [
+    [/^(\d+) vehicles? found · showing all$/, {
+      zh: '找到 $1 辆车 · 显示全部', de: '$1 Fahrzeuge gefunden · alle angezeigt', fr: '$1 véhicules trouvés · tous affichés',
+      es: '$1 vehículos encontrados · mostrando todos', it: '$1 veicoli trovati · tutti visualizzati', ja: '$1台の車両 · すべて表示',
+      ko: '차량 $1대 · 전체 표시', ru: 'Найдено автомобилей: $1 · показаны все', ar: 'وجدنا $1 مركبة · عرض الكل',
+    }],
+  ];
+
   var api = {
     DICT: DICT, LANGS: LANGS, AFRICA: AFRICA, resolveLang: resolveLang, langFromBrowser: langFromBrowser,
-    current: 'en',
+    current: 'en', PATTERNS: PATTERNS,
   };
 
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
@@ -203,10 +255,16 @@
   if (queryLang && initial.source === 'url') { try { localStorage.setItem(LS_KEY, initial.lang); } catch (e) {} }
 
   function setHtmlLang() {
-    document.documentElement.lang = api.current === 'zh' ? 'zh-CN' : api.current;
-    document.documentElement.dir = RTL[api.current] ? 'rtl' : 'ltr';
+    var wantLang = api.current === 'zh' ? 'zh-CN' : api.current;
+    var wantDir = RTL[api.current] ? 'rtl' : 'ltr';
+    if (document.documentElement.lang !== wantLang) document.documentElement.lang = wantLang;
+    if (document.documentElement.dir !== wantDir) document.documentElement.dir = wantDir;
     var btn = document.getElementById('langBtnCode');
-    if (btn) { var meta = LANGS.find(function (l) { return l.code === api.current; }); btn.textContent = meta ? meta.short : 'EN'; }
+    if (btn) {
+      var meta = LANGS.find(function (l) { return l.code === api.current; });
+      var want = meta ? meta.short : 'EN';
+      if (btn.textContent !== want) btn.textContent = want;
+    }
   }
   function translateString(text) {
     if (api.current === 'en' || !DICT[api.current]) return text;
@@ -238,14 +296,30 @@
           var raw = n.nodeValue;
           var key = raw.trim();
           var t = dict[key];
+          var suffix = '';
+          if (t == null) {
+            /* tolerate trailing decorations like "Company information →" */
+            var stripped = key.replace(/[\s→›»]+$/, '');
+            if (stripped !== key && dict[stripped] != null) { t = dict[stripped]; suffix = key.slice(stripped.length); }
+          }
+          if (t == null) {
+            for (var pi = 0; pi < PATTERNS.length; pi++) {
+              var m = key.match(PATTERNS[pi][0]);
+              var tpl = PATTERNS[pi][1][api.current];
+              if (m && tpl) { t = tpl.replace('$1', m[1]); break; }
+            }
+          }
           if (t == null) return;
           var lead = raw.slice(0, raw.length - raw.trimStart().length);
           var trail = raw.slice(raw.trimEnd().length);
-          n.nodeValue = lead + t + trail;
+          var nextVal = lead + t + suffix + trail;
+          /* only write on a real change — reassigning identical text would
+           * re-trigger the observer forever (tight microtask loop) */
+          if (nextVal !== raw) n.nodeValue = nextVal;
         });
         document.querySelectorAll('[placeholder]').forEach(function (el) {
           var v = el.getAttribute('placeholder');
-          if (v && dict[v.trim()] != null) el.setAttribute('placeholder', dict[v.trim()]);
+          if (v && dict[v.trim()] != null && dict[v.trim()] !== v) el.setAttribute('placeholder', dict[v.trim()]);
         });
       }
       translateDynamic(root || document.body);
@@ -261,7 +335,7 @@
   function translateDynamic(root) {
     if (api.current === 'en' || dynInFlight) return;
     if (Date.now() < dynCooldownUntil) return;
-    var els = Array.prototype.slice.call((root || document).querySelectorAll('.detail-desc'));
+    var els = Array.prototype.slice.call((root || document).querySelectorAll('.detail-desc, .d-sec p'));
     var todo = [];
     els.forEach(function (el) {
       if (el.dataset.i18nDone || el.dataset.i18nPending) return;
@@ -298,15 +372,13 @@
   function scheduleApply() {
     if (scheduled || applying) return;
     scheduled = true;
-    var run = function () {
+    /* microtask debounce: runs promptly even in background tabs (rAF and
+     * timers are throttled there, which delayed translations) */
+    Promise.resolve().then(function () {
       if (!scheduled) return;
       scheduled = false;
       applyTranslations(document.body);
-    };
-    /* rAF pauses in background tabs; the timer fallback guarantees the
-     * pass still runs (first one wins, the other becomes a no-op) */
-    requestAnimationFrame(run);
-    setTimeout(run, 150);
+    });
   }
 
   function initSelector() {
