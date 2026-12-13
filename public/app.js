@@ -1516,8 +1516,15 @@ document.addEventListener('click', (e) => {
 });
 
 /* -------- Back button: browser + Android -------- */
-window.addEventListener('popstate', () => {
-  // history.length < 2 → we are already at the deepest point
+window.addEventListener('popstate', (e) => {
+  /* Chat-open consumed a history entry (see openVehicleChat): the FIRST
+   * Back press only closes the chat and lands back on the exact page and
+   * scroll position the customer came from — no re-render, no exit. */
+  if (chatState.open && chatState._histPushed) {
+    chatState._histPushed = false;
+    if (typeof doCloseVehicleChat === 'function') doCloseVehicleChat();
+    return;
+  }
   route(location.pathname + location.search, false, true);
 });
 window.route = route;
@@ -5424,14 +5431,36 @@ function chatDetachViewport(room) {
   if (panel) { panel.style.marginBottom = ''; panel.style.height = ''; }
 }
 
-function closeVehicleChat() {
+function doCloseVehicleChat() {
   const room = document.getElementById('chatRoom');
+  chatState._histPushed = false;
+  if (chatState._histTimer) { clearTimeout(chatState._histTimer); chatState._histTimer = null; }
   if (!room) return;
   room.classList.remove('open');
   chatDetachViewport(room);
   document.body.classList.remove('chat-open');
   chatState.open = false;
   if (chatState.pollTimer) { clearInterval(chatState.pollTimer); chatState.pollTimer = null; }
+  /* restore the exact page scroll position from before the chat opened
+   * (removing the body scroll lock can otherwise reset it to the top) */
+  const savedY = chatState._scrollBeforeChat;
+  if (savedY != null) {
+    chatState._scrollBeforeChat = null;
+    requestAnimationFrame(() => { window.scrollTo(0, savedY); setTimeout(() => window.scrollTo(0, savedY), 60); });
+  }
+}
+function closeVehicleChat() {
+  /* If opening the chat pushed a history marker, leaving through history
+   * keeps Back/Forward behaviour consistent and lands exactly on the page
+   * the customer came from (the popstate handler above closes the chat
+   * without re-rendering or losing scroll position). The timer is only a
+   * safety net for browsers that swallow the popstate. */
+  if (chatState.open && chatState._histPushed) {
+    chatState._histTimer = setTimeout(() => { if (chatState.open) doCloseVehicleChat(); }, 700);
+    try { history.back(); } catch { doCloseVehicleChat(); }
+    return;
+  }
+  doCloseVehicleChat();
 }
 window.closeVehicleChat = closeVehicleChat;
 
@@ -5773,10 +5802,17 @@ async function onChatSend(e) {
 }
 
 async function openVehicleChat(v) {
+  const wasOpen = !!chatState.open;
   const room = chatEnsureRoom();
   room.classList.add('open');
   document.body.classList.add('chat-open');
   chatState.open = true;
+  /* one history entry per chat session: Android/browser Back closes the
+   * chat (handled in the popstate listener) instead of leaving the page */
+  if (!wasOpen && !chatState._histPushed) {
+    try { history.pushState({ dmChat: true }, '', location.href); chatState._histPushed = true; } catch {}
+    chatState._scrollBeforeChat = Math.round(window.scrollY || document.documentElement.scrollTop || 0);
+  }
   chatAttachViewport(room);
   chatState.vehicleId = v ? v.id : null;
   const nameEl = room.querySelector('#chatVehicleName');
