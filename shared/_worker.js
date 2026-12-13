@@ -228,6 +228,7 @@ function companyTrustHtml(base) {
     <div class="co-public-card"><span class="co-ico">▣</span><h3>Registered company</h3>
       <div class="info-rows" style="margin-top:8px">
         <div><span>Company name</span><b>DM Motor Group</b></div>
+        <div><span>Owner</span><b>Donna Mourra</b></div>
         <div><span>Business type</span><b>LLC</b></div>
         <div><span>License verified</span><b>November 25, 2026</b></div>
       </div>

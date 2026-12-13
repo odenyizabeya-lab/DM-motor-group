@@ -3213,7 +3213,7 @@ async function viewBankTransfer(m, sp) {
         <!-- Bank account details -->
         <section class="bt-card bt-card-bank">
           <div class="bt-section-title"><span class="bt-ico-bank">▣</span><h2>Bank account details</h2></div>
-          <p class="bt-sub">Send <b>exactly ${fmtMoney(amount, currency)}</b> to the account below. Include your <b>order reference</b> as the payment reference where your bank supports it. Copy each field accurately.</p>
+          <p class="bt-sub">Send <b>exactly ${fmtMoney(amount, currency)}</b> to the account below. Include your <b>order reference</b> as the payment reference where your bank supports it. Copy each field accurately. The account is held in the name of <b>Donna Mourra</b>, owner of DM Motor Group — please use these exact details.</p>
           <div class="bt-account-panel">
             <div class="bt-bankhead">
               <div><b>${esc(bank.bankName || 'Bank transfer')}</b><small>Bank transfer instructions · DM Motor Group</small></div>
@@ -4418,7 +4418,7 @@ async function viewVehicle(m) {
     <section class="section sec-faq">${dBanner('quote', 'Before you buy', 'Vehicle questions, answered')}
       <div class="vdp-faq">
         <details><summary>Can I inspect this vehicle before buying?</summary><p>${v.inspectionStatus && v.inspectionStatus !== 'none' ? 'This vehicle has an inspection on record — ask our team for the report before you buy. ' : ''}Yes. You can arrange a viewing in Garland, Texas, or commission an independent pre-purchase inspection. Message us on this page and we will coordinate it.</p></details>
-        <details><summary>How does payment work?</summary><p>You place the order here, we issue a unique order reference, and you transfer the exact amount to the bank account shown at checkout quoting that reference. Upload your receipt, and our accounts team verifies the funds by hand. Your order is confirmed in writing only after verification — never automatically.</p></details>
+        <details><summary>How does payment work?</summary><p>You place the order here, we issue a unique order reference, and you transfer the exact amount to the bank account shown at checkout quoting that reference. Our bank account is held in the name of Donna Mourra, owner of DM Motor Group — please use the exact details shown at checkout. Upload your receipt, and our accounts team verifies the funds by hand. Your order is confirmed in writing only after verification — never automatically.</p></details>
         <details><summary>How long does delivery take?</summary><p>Timing depends on your location, the transport route and paperwork, and is confirmed in writing before dispatch. Collection in Garland, Texas is also available. See <a href="/delivery" style="color:var(--gold2);text-decoration:underline">Delivery information</a>.</p></details>
         <details><summary>What documents will I receive?</summary><p>The bill of sale, title packet and the registration/documents listed for this vehicle, together with your payment receipt and invoice. Anything held for this specific vehicle is confirmed in writing before purchase.</p></details>
         <details><summary>Can I buy from outside the USA?</summary><p>Yes. We sell nationwide in the United States and assist international buyers with export paperwork and shipping arrangements. Tell us your destination port or address and we will confirm costs and timing in writing before you commit.</p></details>
@@ -5033,6 +5033,7 @@ function companyCards(c) {
     <div class="co-public-card"><span class="co-ico">▣</span><h3>Registered company</h3>
       <div class="info-rows" style="margin-top:8px">
         <div><span>Company name</span><b>${v(c.biz_legal_name) || 'Not provided'}</b></div>
+        <div><span>Owner</span><b>Donna Mourra</b></div>
         <div><span>Business type</span><b>${v(c.biz_type) || 'Not provided'}</b></div>
         ${c.biz_registration_no ? `<div><span>Registration number</span><b>${v(c.biz_registration_no)}</b></div>` : ''}
         <div><span>Verification</span><b>${verified ? `Verified${c.biz_verified_at ? ' · ' + v(c.biz_verified_at) : ''}` : 'Not verified'}</b></div>
@@ -5127,6 +5128,10 @@ async function viewContact() {
         <p class="detail-desc" style="font-size:15px">${esc(s.inspection_note || '')}</p>
       </div>
       ${company ? `<div class="panel" style="margin-top:16px"><h3 style="margin-bottom:8px">Registered business</h3>${companyCards(company)}<p style="margin-top:10px"><a class="btn btn-ghost sm" href="/company">Full company information →</a></p></div>` : ''}
+      <div class="panel" style="margin-top:16px"><h3 style="margin-bottom:10px">Find us</h3>
+        <iframe title="Map — DM Motor Group, Garland TX" src="https://maps.google.com/maps?q=3005%20Flameleaf%20St%2C%20Garland%2C%20TX%2075044&z=14&output=embed" style="width:100%;height:260px;border:0;border-radius:12px" loading="lazy"></iframe>
+        <p class="muted" style="font-size:13px;margin-top:8px">3005 Flameleaf St, Garland, TX 75044-6539, USA — please contact us before travelling so the vehicle and documents are ready for you.</p>
+      </div>
     </div>
   </div>`;
   $('#enqForm').onsubmit = async (e) => {
