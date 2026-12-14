@@ -631,7 +631,7 @@ function videoPlayer(url, poster, { caption = '', autoPlay = false, loop = false
     const el = document.createElement('div');
     el.className = 'player player-yt';
     const src = 'https://www.youtube-nocookie.com/embed/' + yt + '?rel=0&playsinline=1' + (autoPlay ? '&autoplay=1' : '') + (muted ? '&mute=1' : '') + (loop ? '&loop=1&playlist=' + yt : '');
-    el.innerHTML = `<iframe src="${esc(src)}" title="${esc(caption || 'Vehicle presentation video')}" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>${caption ? `<div style="position:absolute;top:10px;left:12px;z-index:4;color:#dfe3ea;font-size:13.5px;padding:5px 10px;background:rgba(8,9,11,.7);border-radius:8px">${esc(caption)}</div>` : ''}`;
+    el.innerHTML = `<iframe src="${esc(src)}" title="${esc(caption || 'Vehicle presentation video')}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>${caption ? `<div style="position:absolute;top:10px;left:12px;z-index:4;color:#dfe3ea;font-size:13.5px;padding:5px 10px;background:rgba(8,9,11,.7);border-radius:8px">${esc(caption)}</div>` : ''}`;
     return el;
   }
   const el = document.createElement('div');
