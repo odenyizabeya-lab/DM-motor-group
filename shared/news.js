@@ -405,6 +405,23 @@ export async function notifyDeleted(env, vehicle) {
   }
 }
 
+/* After a YouTube upload for a vehicle succeeds, tell WorldFront the video
+ * URL so the published article can embed the YouTube player. Best effort:
+ * failures are logged by the caller path and never fail the YouTube publish. */
+export async function notifyYoutubePublished(env, vehicle, youtubeUrl, videoId) {
+  try {
+    const s = await getSettings(env).catch(() => null);
+    if (!s || !s.enabled) return;
+    await postToWorldFront(env, s, {
+      event: 'youtube_published',
+      vehicle: { id: vehicle.id, slug: vehicle.slug },
+      youtube: { url: youtubeUrl, videoId: videoId || '' },
+    });
+  } catch (e) {
+    console.error('WorldFront YouTube notification failed:', e && e.message);
+  }
+}
+
 /* Catch-up: publish/update cars whose webhook was missed.
  * SUBREQUEST BUDGET: Cloudflare Workers allow ~50 subrequests per invocation.
  * Batch-load candidates (settings + secret + vehicles + media + publications
@@ -493,6 +510,6 @@ export async function history(env, limit = 50) {
 
 const newsAutomation = {
   getSettings, getPublicSettings, saveSettings, getSecrets, setSecret, getConnectionStatus,
-  generateArticle, buildTemplateArticle, publishVehicle, syncVehicle, notifyDeleted, tick, getStatus, history,
+  generateArticle, buildTemplateArticle, publishVehicle, syncVehicle, notifyDeleted, notifyYoutubePublished, tick, getStatus, history,
 };
 export default newsAutomation;

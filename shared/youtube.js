@@ -8,6 +8,7 @@
    (client id/secret). No token is ever sent to the browser.
    ================================================================= */
 import L from './api-lib.js';
+import newsAutomation from './news.js';
 import { BRAND, getBrandingSettings, saveBrandingSettings, detectFormat, probeVideoUrl } from './branding.js';
 const rest = L.rest;
 const err = L.err;
@@ -201,17 +202,38 @@ export async function getConnectionStatus(env) {
   };
 }
 
+/* Slugs of WorldFront.News articles that are LIVE right now (its public
+ * sitemap is the source of truth). Used to (a) prioritize YouTube uploads
+ * for cars whose news article already published, and (b) only link the
+ * description/comment to a WorldFront URL that actually resolves. */
+export async function fetchLiveWfSlugs(env) {
+  try {
+    const s = await newsAutomation.getSettings(env).catch(() => null);
+    const base = String((s && s.wf_base_url) || env.WORLDFRONT_BASE_URL || 'https://www.worldfront.news').replace(/\/+$/, '');
+    const res = await fetch(`${base}/sitemap.xml`, { signal: AbortSignal.timeout(15000) });
+    if (!res.ok) return new Set();
+    const xml = await res.text();
+    const slugs = new Set();
+    const re = /\/news\/([^<\s]+)/g;
+    let m;
+    while ((m = re.exec(xml)) !== null) slugs.add(m[1]);
+    return slugs;
+  } catch { return new Set(); }
+}
+const wfSlugOf = (url) => { const m = String(url || '').match(/\/news\/([^/?#]+)/); return m ? m[1] : ''; };
+
 /* ------------------------------------------------------------------ vehicle selection */
 export async function eligibleVehicles(env, frequencyDays = 30, limit = 100) {
   const vehicles = await rest.get(env, 'vehicles', {
-    select: 'id,slug,brand,model,year,price,currency,mileage,engine,transmission,fuel,body_type,exterior_color,interior_color,condition,location,category,status,is_featured,cover,updated_at',
+    select: 'id,slug,brand,model,year,price,currency,mileage,engine,transmission,fuel,body_type,exterior_color,interior_color,condition,location,category,status,is_featured,cover,news_article_url,updated_at',
     status: 'eq.published', order: 'updated_at.asc', limit: String(limit),
   }).catch(() => []);
   if (!vehicles || !vehicles.length) return [];
   const ids = vehicles.map((v) => v.id);
-  const [vids, pubs] = await Promise.all([
+  const [vids, pubs, liveWfSlugs] = await Promise.all([
     rest.get(env, 'media', { vehicle_id: `in.(${ids.join(',')})`, type: 'eq.video', select: 'id,vehicle_id,url,caption', order: 'position.asc,id.asc' }).catch(() => []),
     rest.get(env, 'youtube_publications', { vehicle_id: `in.(${ids.join(',')})`, select: 'vehicle_id,status,published_at,created_at', order: 'created_at.desc' }).catch(() => []),
+    fetchLiveWfSlugs(env),
   ]);
   const byVehicle = new Map(); for (const m of vids || []) { if (!byVehicle.has(m.vehicle_id)) byVehicle.set(m.vehicle_id, []); byVehicle.get(m.vehicle_id).push(m); }
   const recent = new Map(); const inflight = new Set();
@@ -226,8 +248,13 @@ export async function eligibleVehicles(env, frequencyDays = 30, limit = 100) {
   const scoreOf = (v) => catScores[String(v.body_type || 'other').toLowerCase()] || 0;
   return vehicles
     .filter((v) => byVehicle.has(v.id) && !recent.has(v.id) && !inflight.has(v.id))
-    .map((v) => ({ ...v, videos: byVehicle.get(v.id) }))
+    .map((v) => {
+      const wfSlug = wfSlugOf(v.news_article_url);
+      const wfLive = !!(wfSlug && liveWfSlugs.has(wfSlug));
+      return { ...v, videos: byVehicle.get(v.id), _wfLive: wfLive, _wfArticleUrl: wfLive ? v.news_article_url : '' };
+    })
     .sort((a, b) => {
+      if (!!b._wfLive !== !!a._wfLive) return b._wfLive ? 1 : -1; /* news-published cars first */
       const la = lastPub(a.id, pubs || []), lb = lastPub(b.id, pubs || []);
       if (la !== lb) return la - lb; /* least recently promoted first */
       if (!!b.is_featured !== !!a.is_featured) return b.is_featured ? 1 : -1;
@@ -297,6 +324,7 @@ export function buildMetadata(v, baseUrl, settings, opts = {}) {
     'View full details, specifications, price and availability:',
     listing,
     '',
+    ...(opts.wfArticleUrl ? ['Read the full story on WorldFront.News:', opts.wfArticleUrl, ''] : []),
     ...(trendLine ? [trendLine, ''] : []),
     specLines,
     '',
@@ -929,7 +957,13 @@ export async function publishOne(env, vehicle, { force = false } = {}) {
    * tags and, when grounded, a "popular right now" line in the description */
   const research = await researchTrends(env, vehicle).catch(() => ({ phrases: evergreenPhrases(vehicle), grounded: false, source: 'evergreen' }));
   await logActivity(env, 'system', 'youtube_research', `#${vehicle.id} ${vehicle.brand || ''} ${vehicle.model || ''} -------- source=${research.source} phrases=${(research.phrases || []).length}`).catch(() => {});
-  let meta = buildMetadata(vehicle, env.SITE_ORIGIN || env.PUBLIC_ORIGIN || SITE_URL, s, { branding: prepared.branding, formatInfo, research });
+  /* WorldFront link only when the news article is actually live (sitemap) */
+  let wfArticleUrl = vehicle._wfArticleUrl || '';
+  if (!wfArticleUrl && vehicle.news_article_url) {
+    const liveWf = await fetchLiveWfSlugs(env).catch(() => new Set());
+    if (liveWf.has(wfSlugOf(vehicle.news_article_url))) wfArticleUrl = vehicle.news_article_url;
+  }
+  let meta = buildMetadata(vehicle, env.SITE_ORIGIN || env.PUBLIC_ORIGIN || SITE_URL, s, { branding: prepared.branding, formatInfo, research, wfArticleUrl: wfArticleUrl || undefined });
   /* pre-publish quality gate: website link, slogan and CTA are mandatory — auto-fix if absent */
   meta = fixMetadata(meta, prepared.branding);
   const metaCheck = verifyMetadata(meta, prepared.branding);
@@ -971,7 +1005,9 @@ export async function publishOne(env, vehicle, { force = false } = {}) {
     /* first comment with the website link (posts when the token scope allows) */
     const listingPlain = `${SITE_URL}/vehicles/${vehicle.slug}`;
     const bs = prepared.branding || {};
-    const comment = await postFirstComment(env, videoId, `Explore this ${vehicle.brand} ${vehicle.model} ${vehicle.year || ''} and our full collection at ${SITE_URL} — full specifications, price and availability: ${listingPlain}\n${bs.slogan || BRAND.slogan} ${bs.cta || BRAND.cta}\n\n${BRAND.promoBlock}`).catch((e) => ({ posted: false, reason: String(e && e.message || e).slice(0, 160) }));
+    const comment = await postFirstComment(env, videoId, `Explore this ${vehicle.brand} ${vehicle.model} ${vehicle.year || ''} and our full collection at ${SITE_URL} — full specifications, price and availability: ${listingPlain}\n${wfArticleUrl ? `Read the full story on WorldFront.News: ${wfArticleUrl}\n` : ''}${bs.slogan || BRAND.slogan} ${bs.cta || BRAND.cta}\n\n${BRAND.promoBlock}`).catch((e) => ({ posted: false, reason: String(e && e.message || e).slice(0, 160) }));
+    /* tell WorldFront the video is live so the article can embed it */
+    await newsAutomation.notifyYoutubePublished(env, vehicle, `https://youtu.be/${videoId}`, videoId).catch(() => {});
     return { ok: true, published: true, videoId, url: `https://youtu.be/${videoId}`, vehicleId: vehicle.id, thumbnail: thumb, linkVerified: true, commentPosted: !!comment.posted, commentReason: comment.posted ? undefined : comment.reason, branded: !!prepared.branded, format: formatInfo.format, research: research.source, captionsUploaded: !!(captions && captions.uploaded) };
   } catch (e) {
     const msg = String(e && (e.message || e)).slice(0, 500);
