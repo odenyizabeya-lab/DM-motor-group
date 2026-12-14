@@ -1593,10 +1593,13 @@ function mediaManager(v) {
   const imgs = (v.media || []).filter((m) => m.type === 'image');
   const vids = (v.media || []).filter((m) => m.type === 'video');
   const sorted = [...vids, ...imgs].sort((a, b) => a.position - b.position);
-  const videoItem = (m, i) => `
+  const videoItem = (m, i) => {
+    const ytM = String(m.url || '').match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{6,})/i);
+    const ytId = ytM ? ytM[1] : '';
+    return `
     <div class="mitem vitem" data-id="${m.id}" data-type="video">
       <div class="th vth" title="Click to play this video">
-        <video src="${esc(m.url)}" muted playsinline loop preload="metadata" controlslist="nodownload noplaybackrate"></video>
+        ${ytId ? `<img src="https://i.ytimg.com/vi/${esc(ytId)}/hqdefault.jpg" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover">` : `<video src="${esc(m.url)}" muted playsinline loop preload="metadata" controlslist="nodownload noplaybackrate"></video>`}
         <span class="vtag">VIDEO ${i === 0 ? '· MAIN' : '· ' + (i + 1)}</span>
         <span class="ord">#${i + 1}</span>
         <span class="vstatus" data-vstatus="${m.id}">checking…</span>
@@ -1607,11 +1610,13 @@ function mediaManager(v) {
           <button data-a="up" title="Move earlier">▲</button><button data-a="down" title="Move later">▼</button>
           <button data-a="main" title="Play this video first"${i === 0 ? ' disabled' : ''}>Main</button>
           <button data-a="check" title="Check that this video plays">Test</button>
+          ${ytId ? `<a class="btn btn-ghost sm" href="${esc(m.url)}" target="_blank" rel="noopener" title="Open the source video on YouTube">YouTube ↗</a>` : `<a class="btn btn-ghost sm" href="${esc(m.url)}" download title="Download this video file">⬇ Download</a>`}
           <button data-a="replace" title="Replace this video file">Replace</button>
           <button data-a="del" class="del">✕</button>
         </div>
       </div>
     </div>`;
+  };
   const imageItem = (m, i) => `
     <div class="mitem" data-id="${m.id}" data-type="image">
       <a class="th" href="${esc(m.url)}" target="_blank" rel="noopener" title="Open full-size picture">

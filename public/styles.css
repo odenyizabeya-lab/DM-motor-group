@@ -636,6 +636,7 @@ video.dm-intro-photo{height:108px;background:#000}
 .vid-yt.playing .yt-play{display:none}
 .yt-play{width:54px;height:54px;border-radius:50%;background:rgba(10,12,15,.72);border:1.5px solid rgba(255,255,255,.55);display:grid;place-items:center;font-size:20px;color:#fff;backdrop-filter:blur(4px);transition:.25s}
 .vcard:hover .yt-play,.vidcard:hover .yt-play{background:rgba(201,164,92,.92);color:#171105;border-color:transparent;transform:scale(1.08)}
+.video-dl-row{margin-top:10px}
 .flag.demo{color:#0c1a2e;background:linear-gradient(135deg,#9fc3e8,#6ea8dc);border:0;font-weight:700}
 .demo-notice{margin:0 0 18px;padding:14px 18px;border:1px solid rgba(110,168,220,.45);border-left:4px solid #6ea8dc;border-radius:12px;background:rgba(110,168,220,.09);font-size:14.5px;line-height:1.55;color:var(--ink)}}
 .player .voverlay{position:absolute;inset:0;display:grid;place-items:center;transition:opacity .25s;z-index:3}

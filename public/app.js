@@ -4337,6 +4337,7 @@ async function viewVehicle(m) {
       <div class="videoshow" id="videoshow">
         <div class="videoMain" id="videoMain">${videos.length ? '' : `<div class="vid-none vid-poster"${(v.coverFull || v.cover) ? ` style="background-image:url('${esc(v.coverFull || v.cover)}')"` : ''}>${(v.coverFull || v.cover) ? '<span class="vid-none-tag">Video unavailable · view photos below</span>' : VIDEO_UNAVAILABLE}</div>`}</div>
         ${videos.length > 1 ? `<div class="videoList" id="videoList">${videos.map((x, i) => `<button class="vchip${i === 0 ? ' on' : ''}" data-vi="${i}">▶ Video ${i + 1}${x.caption ? ' · ' + esc(x.caption) : ''}</button>`).join('')}</div>` : ''}
+        ${videos.length ? `<div class="video-dl-row"><a class="btn btn-ghost sm" id="videoDownloadLink" href="${esc(videos[0].url)}"${isYtUrl(videos[0].url) ? ' target="_blank" rel="noopener noreferrer"' : ' download'}>${isYtUrl(videos[0].url) ? 'Watch on YouTube ↗' : '⬇ Download this video'}</a></div>` : ''}
         ${learnMoreHtml(v)}
       </div>
       <div class="detail-info">
@@ -4557,6 +4558,12 @@ async function viewVehicle(m) {
         },
       }));
       $$('#videoList .vchip').forEach((b, j) => b.classList.toggle('on', j === i));
+      const dl = $('#videoDownloadLink');
+      if (dl) {
+        dl.href = vid.url;
+        if (isYtUrl(vid.url)) { dl.removeAttribute('download'); dl.target = '_blank'; dl.rel = 'noopener noreferrer'; dl.textContent = 'Watch on YouTube ↗'; }
+        else { dl.removeAttribute('target'); dl.removeAttribute('rel'); dl.setAttribute('download', ''); dl.textContent = '⬇ Download this video'; }
+      }
     };
     if (videos.length) mountVideo(0);
     /* decorative frames from THIS vehicle's own video — runs in the background
