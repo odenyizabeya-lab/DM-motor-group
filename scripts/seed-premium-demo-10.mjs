@@ -253,7 +253,8 @@ function vehicleRow(v) {
 }
 
 async function req(path, opts = {}) {
-  const r = await fetch(BASE + path, { headers: H, ...opts });
+  const headers = { ...H, ...(opts.method && opts.method !== 'GET' ? { Prefer: 'return=representation' } : {}), ...(opts.headers || {}) };
+  const r = await fetch(BASE + path, { ...opts, headers });
   const t = await r.text();
   let j = null; try { j = t ? JSON.parse(t) : null; } catch { j = t; }
   if (!r.ok) throw new Error(`${opts.method || 'GET'} ${path} -> ${r.status}: ${String(t).slice(0, 300)}`);
