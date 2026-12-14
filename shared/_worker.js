@@ -107,7 +107,7 @@ function trustShell(title, desc, path, bodyHtml, base, ld) {
 <meta name="twitter:card" content="summary">
 <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="/styles.css?v=73">
+<link rel="stylesheet" href="/styles.css?v=105">
 <script type="application/ld+json">${JSON.stringify(ld)}</script>
 </head>
 <body>
@@ -123,7 +123,7 @@ ${bodyHtml}
 DM Motor Group · 3005 Flameleaf St, Garland, TX 75044-6539, USA · Documentation office: 1325 Money St, Apt 23A, Augusta, KS 67010-1664, USA<br>
 <a href="/company">Company information</a> · <a href="/privacy">Privacy policy</a> · <a href="/terms">Terms</a> · <a href="/vehicles">Showroom</a>
 </div></footer>
-<script src="/app.js?v=112" defer></script>
+<script src="/app.js?v=156" defer></script>
 </body>
 </html>`;
 }
