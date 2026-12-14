@@ -992,6 +992,10 @@ export async function publishOne(env, vehicle, { force = false } = {}) {
       attempts: (pub.attempts || 0) + 1, published_at: nowIso(), updated_at: nowIso(), error_message: null,
     }, true);
     await rest.update(env, 'youtube_settings', { id: 1 }, { last_run_at: nowIso(), last_error: null, updated_at: nowIso() }, true);
+    /* tell WorldFront the video is live so the article can embed it — notify
+     * NOW, before thumbnail/captions/comment steps consume the Worker's
+     * subrequest budget */
+    await newsAutomation.notifyYoutubePublished(env, vehicle, `https://youtu.be/${videoId}`, videoId).catch(() => {});
     let thumb = null;
     if (s && s.auto_thumbnail !== false) thumb = await setThumbnailFromFrames(env, video.id, videoId).catch(() => null);
     /* subtitles: auto-generated SRT caption track (best-effort — needs the
@@ -1006,8 +1010,6 @@ export async function publishOne(env, vehicle, { force = false } = {}) {
     const listingPlain = `${SITE_URL}/vehicles/${vehicle.slug}`;
     const bs = prepared.branding || {};
     const comment = await postFirstComment(env, videoId, `Explore this ${vehicle.brand} ${vehicle.model} ${vehicle.year || ''} and our full collection at ${SITE_URL} — full specifications, price and availability: ${listingPlain}\n${wfArticleUrl ? `Read the full story on WorldFront.News: ${wfArticleUrl}\n` : ''}${bs.slogan || BRAND.slogan} ${bs.cta || BRAND.cta}\n\n${BRAND.promoBlock}`).catch((e) => ({ posted: false, reason: String(e && e.message || e).slice(0, 160) }));
-    /* tell WorldFront the video is live so the article can embed it */
-    await newsAutomation.notifyYoutubePublished(env, vehicle, `https://youtu.be/${videoId}`, videoId).catch(() => {});
     return { ok: true, published: true, videoId, url: `https://youtu.be/${videoId}`, vehicleId: vehicle.id, thumbnail: thumb, linkVerified: true, commentPosted: !!comment.posted, commentReason: comment.posted ? undefined : comment.reason, branded: !!prepared.branded, format: formatInfo.format, research: research.source, captionsUploaded: !!(captions && captions.uploaded) };
   } catch (e) {
     const msg = String(e && (e.message || e)).slice(0, 500);
