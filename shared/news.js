@@ -271,8 +271,8 @@ async function latestPublication(env, vehicleId) {
   return (rows && rows[0]) || null;
 }
 
-async function postToWorldFront(env, settings, payload) {
-  const secret = await wfSecret(env);
+async function postToWorldFront(env, settings, payload, secretOverride) {
+  const secret = secretOverride || await wfSecret(env);
   if (!secret) throw err(503, 'WorldFront webhook secret is not configured. Set it in Admin → WorldFront News.');
   const base = wfBaseUrl(env, settings);
   const res = await fetch(`${base}/api/dm-vehicle`, {
@@ -286,7 +286,7 @@ async function postToWorldFront(env, settings, payload) {
   return j;
 }
 
-async function recordFailure(env, vehicleId, slug, hash, message, pubId) {
+async function recordFailure(env, vehicleId, slug, hash, message, pubId, touchSettings = true) {
   const msg = String(message || '').slice(0, 500);
   try {
     if (pubId) {
@@ -298,32 +298,42 @@ async function recordFailure(env, vehicleId, slug, hash, message, pubId) {
       }, { prefer: 'return=minimal' }).catch(() => {});
     }
   } catch {}
-  try { await rest.update(env, 'news_settings', { id: 1 }, { last_run_at: nowIso(), last_error: msg, updated_at: nowIso() }, true); } catch {}
+  if (touchSettings) {
+    try { await rest.update(env, 'news_settings', { id: 1 }, { last_run_at: nowIso(), last_error: msg, updated_at: nowIso() }, true); } catch {}
+  }
 }
 
 /* ------------------------------------------------------------------ publish */
-export async function publishVehicle(env, vehicleId, { force = false } = {}) {
-  const s = await getSettings(env).catch(() => null);
+export async function publishVehicle(env, vehicleId, opts = {}) {
+  const { force = false } = opts;
+  const touchSettings = opts.touchSettings !== false;
+  const s = opts.settings || await getSettings(env).catch(() => null);
   if (!s) return { ok: false, error: 'WorldFront news tables are not ready (apply migration 00015_news_integration.sql).', vehicleId };
   if (!s.enabled && !force) return { ok: true, skipped: 'disabled', vehicleId };
-  const rows = await rest.get(env, 'vehicles', { id: `eq.${+vehicleId}`, select: '*' }).catch(() => []);
-  const v = rows && rows[0];
+  let v = opts.vehicleRow || null;
+  if (!v) {
+    const rows = await rest.get(env, 'vehicles', { id: `eq.${+vehicleId}`, select: '*' }).catch(() => []);
+    v = rows && rows[0];
+  }
   if (!v) throw err(404, 'Vehicle not found.');
-  const mediaMap = await L.mediaFor(env, [v.id]).catch(() => new Map());
-  const media = mediaMap.get(v.id) || [];
+  let media = opts.media || null;
+  if (!media) {
+    const mediaMap = await L.mediaFor(env, [v.id]).catch(() => new Map());
+    media = mediaMap.get(v.id) || [];
+  }
   const hash = await coreHash(v, media);
-  const latest = await latestPublication(env, v.id);
+  const latest = opts.latestPub !== undefined ? opts.latestPub : await latestPublication(env, v.id);
 
   /* draft / unverified / coming-soon: take the news article down if one exists */
   if (!['published', 'reserved', 'sold'].includes(v.status)) {
     if (latest && latest.status === 'sent' && latest.article_url) {
       try {
-        await postToWorldFront(env, s, { event: 'vehicle_unlisted', vehicle: { id: v.id, slug: v.slug } });
+        await postToWorldFront(env, s, { event: 'vehicle_unlisted', vehicle: { id: v.id, slug: v.slug } }, opts.secret);
         await rest.update(env, 'news_publications', { id: latest.id }, { wf_status: 'removed', updated_at: nowIso() }, true).catch(() => {});
         await rest.update(env, 'vehicles', { id: v.id }, { news_article_url: null }, true).catch(() => {});
         return { ok: true, unlisted: true, vehicleId: v.id };
       } catch (e) {
-        await recordFailure(env, v.id, v.slug, hash, e.message, latest.id);
+        await recordFailure(env, v.id, v.slug, hash, e.message, latest.id, touchSettings);
         return { ok: false, error: String(e.message || e).slice(0, 300), vehicleId: v.id };
       }
     }
@@ -342,14 +352,14 @@ export async function publishVehicle(env, vehicleId, { force = false } = {}) {
     pub = Array.isArray(inserted) ? inserted[0] : inserted;
   } catch (e) {
     if (/duplicate key|unique/i.test(String(e.message || e))) return { ok: true, skipped: 'in-flight', vehicleId: v.id };
-    await recordFailure(env, v.id, v.slug, hash, e.message, null);
+    await recordFailure(env, v.id, v.slug, hash, e.message, null, touchSettings);
     return { ok: false, error: String(e.message || e).slice(0, 300), vehicleId: v.id };
   }
 
   try {
     const { article, source } = await generateArticle(env, v, media);
     const payload = buildPayload(v, media, article, s);
-    const res = await postToWorldFront(env, s, payload);
+    const res = await postToWorldFront(env, s, payload, opts.secret);
     const articleUrl = res && res.article ? res.article.url : null;
     const wfStatus = res && res.article ? res.article.status : null;
     if (pub && pub.id) {
@@ -364,11 +374,11 @@ export async function publishVehicle(env, vehicleId, { force = false } = {}) {
       /* backlink target on the listing — column exists after migration 00015 */
       await rest.update(env, 'vehicles', { id: v.id }, { news_article_url: articleUrl }, true).catch(() => {});
     }
-    await rest.update(env, 'news_settings', { id: 1 }, { last_run_at: nowIso(), last_error: null, updated_at: nowIso() }, true).catch(() => {});
-    await logActivity(env, 'system', 'news_published', `#${v.id} ${v.brand} ${v.model} → ${articleUrl || 'WorldFront'} (${wfStatus || '?'}, via ${source})`).catch(() => {});
+    if (touchSettings) await rest.update(env, 'news_settings', { id: 1 }, { last_run_at: nowIso(), last_error: null, updated_at: nowIso() }, true).catch(() => {});
+    if (opts.log !== false) await logActivity(env, 'system', 'news_published', `#${v.id} ${v.brand} ${v.model} → ${articleUrl || 'WorldFront'} (${wfStatus || '?'}, via ${source})`).catch(() => {});
     return { ok: true, published: true, vehicleId: v.id, articleUrl, wfStatus, generatedBy: source };
   } catch (e) {
-    await recordFailure(env, v.id, v.slug, hash, e.message, pub && pub.id);
+    await recordFailure(env, v.id, v.slug, hash, e.message, pub && pub.id, touchSettings);
     return { ok: false, error: String(e.message || e).slice(0, 300), vehicleId: v.id };
   }
 }
@@ -395,26 +405,57 @@ export async function notifyDeleted(env, vehicle) {
   }
 }
 
-/* Catch-up: publish/update cars whose webhook was missed (newest changes first). */
+/* Catch-up: publish/update cars whose webhook was missed.
+ * SUBREQUEST BUDGET: Cloudflare Workers allow ~50 subrequests per invocation.
+ * Batch-load candidates (settings + secret + vehicles + media + publications
+ * = 6 queries for the whole run), then each push costs ~6 (insert pub, AI,
+ * WorldFront POST, update pub, update vehicle + occasional retry). Cap
+ * pushes at 7 per tick so one invocation stays safely under the limit; the
+ * 30-minute cron and repeated manual ticks drain the queue. */
 export async function tick(env, { force = false } = {}) {
   const s = await getSettings(env).catch(() => null);
   if (!s) return { ok: false, error: 'News settings are not ready (apply migration 00015).' };
   if (!s.enabled && !force) return { ok: true, skipped: 'disabled' };
   if (s.paused && !force) return { ok: true, skipped: 'paused' };
-  const vehicles = await rest.get(env, 'vehicles', {
+  const secret = await wfSecret(env).catch(() => '');
+  const idRows = await rest.get(env, 'vehicles', {
     status: 'in.(published,reserved)', select: 'id', order: 'updated_at.asc', limit: '200',
   }).catch(() => []);
+  const ids = (idRows || []).map((r) => r.id).filter(Boolean);
   const out = { ok: true, checked: 0, published: 0, updated: 0, unchanged: 0, failed: 0, errors: [] };
+  if (!ids.length) return out;
+  const [vehRows, mediaMap, pubRows] = await Promise.all([
+    rest.get(env, 'vehicles', { id: `in.(${ids.join(',')})`, select: '*', limit: '200' }).catch(() => []),
+    L.mediaFor(env, ids).catch(() => new Map()),
+    rest.get(env, 'news_publications', { vehicle_id: `in.(${ids.join(',')})`, select: '*', order: 'created_at.desc', limit: '500' }).catch(() => []),
+  ]);
+  const byId = new Map((vehRows || []).map((v) => [v.id, v]));
+  const latestByVehicle = new Map();
+  for (const p of pubRows || []) if (!latestByVehicle.has(p.vehicle_id)) latestByVehicle.set(p.vehicle_id, p);
   let pushes = 0;
-  for (const row of vehicles || []) {
-    if (pushes >= 10) break;
+  let lastError = null;
+  for (const id of ids) {
+    if (pushes >= 7) break;
+    const v = byId.get(id);
+    if (!v) continue;
     out.checked++;
-    const r = await publishVehicle(env, row.id, { force }).catch((e) => ({ ok: false, error: String(e.message || e) }));
-    if (r.published) { pushes++; if (r.articleUrl) out.published++; }
+    const media = mediaMap.get(id) || [];
+    const latest = latestByVehicle.get(id) || null;
+    /* unchanged check without spending subrequests */
+    if (!force && latest && latest.status === 'sent') {
+      const h = await coreHash(v, media);
+      if (latest.payload_hash === h) { out.unchanged++; continue; }
+    }
+    const r = await publishVehicle(env, id, {
+      force, settings: s, secret, vehicleRow: v, media, latestPub: latest,
+      log: false, touchSettings: false,
+    }).catch((e) => ({ ok: false, error: String(e.message || e) }));
+    if (r.published) { pushes++; out.published++; }
     else if (r.skipped === 'unchanged') out.unchanged++;
-    else if (r.skipped) { /* disabled/in-flight */ }
-    else { out.failed++; if (r.error) out.errors.push({ vehicleId: row.id, error: String(r.error).slice(0, 160) }); }
+    else if (r.skipped) { /* in-flight */ }
+    else { out.failed++; lastError = r.error || null; if (r.error) out.errors.push({ vehicleId: id, error: String(r.error).slice(0, 160) }); }
   }
+  await rest.update(env, 'news_settings', { id: 1 }, { last_run_at: nowIso(), last_error: lastError, updated_at: nowIso() }, true).catch(() => {});
   return out;
 }
 
