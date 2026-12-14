@@ -183,6 +183,7 @@ const NAV = [
     { r: 'video_scanner', label: 'AI Vehicle Video Scanner', i: 'video' },
     { r: 'youtube', label: 'YouTube automation', i: 'video' },
     { r: 'tiktok', label: 'TikTok automation', i: 'video' },
+    { r: 'news', label: 'WorldFront News', i: 'globe' },
     { r: 'banners', label: 'Homepage banners', i: 'palette' },
     { r: 'testimonials', label: 'Testimonials', i: 'star' },
   ]},
@@ -341,7 +342,7 @@ const PAGES = {
   payment_settings: paymentSettingsPage, flutterwave_settings: flutterwaveSettingsPage,
   bank_accounts: bankAccountsPage, ai_api_settings: aiApiSettingsPage,
   email_settings: emailSettingsPage, supabase_settings: supabaseSettingsPage,
-  ai: aiScanner, video_scanner: videoScannerPage, youtube: youtubeAutomation, tiktok: tiktokAutomationPage, banners, testimonials,
+  ai: aiScanner, video_scanner: videoScannerPage, youtube: youtubeAutomation, tiktok: tiktokAutomationPage, news: newsAutomationPage, banners, testimonials,
   integrations: integrationsPage, activity, system_health: systemHealth,
   company: companyPage, settings: settingsPage, settings_general: settingsGeneral, settings_business: settingsPage,
   settings_website: settingsWebsite, settings_regional: settingsRegional, settings_profile: settingsProfile,
@@ -2174,6 +2175,119 @@ video.list — show view/like/comment/share totals for published videos in the a
     } catch (e) { toast(e.message, true); }
     btn.disabled = false;
   };
+  load();
+}
+
+async function newsAutomationPage() {
+  const pg = document.getElementById('pg');
+  pg.innerHTML = `<div class="pg-head"><div><span class="crumb">Marketing · Automation</span><h1>📰 WorldFront News</h1></div></div>
+    <div class="panel"><h3>Connection</h3>
+      <p class="muted">When a car is published here, a professional automotive article is generated (AI from the vehicle's own facts, template fallback) and sent to <b>WorldFront.News</b>. WorldFront holds it as a <b>draft for approval</b> unless auto-publishing is ON there. Published articles link back to the listing with a View Vehicle button, and the listing page shows a "featured on WorldFront News" link back.</p>
+      <div id="newsConnBody" class="muted">Loading connection…</div>
+      <div class="fgrid" style="margin-top:10px">
+        <div><label>Webhook secret (must match WorldFront)</label><input id="newsSecret" type="password" autocomplete="new-password" placeholder="Paste secret to save / rotate"></div>
+        <div><label>WorldFront base URL</label><input id="newsBaseUrl" type="text" placeholder="https://www.worldfront.news"></div>
+      </div>
+      <div class="rowbtns" style="margin-top:12px">
+        <button class="btn btn-gold" id="newsSaveSecret">Save secret</button>
+        <span class="muted" id="newsConnState"></span>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:16px"><h3>Publishing settings</h3>
+      <div class="fgrid">
+        <div><label>Automation</label><select id="newsEnabled"><option value="false">Disabled</option><option value="true">Enabled</option></select></div>
+        <div><label>Status</label><select id="newsPaused"><option value="false">Running</option><option value="true">Paused</option></select></div>
+        <div><label>Request immediate publish</label><select id="newsAutoPublish"><option value="false">Off — WorldFront holds drafts for approval</option><option value="true">On — ask WorldFront to publish immediately (only if enabled there)</option></select></div>
+      </div>
+      <div class="rowbtns" style="margin-top:12px">
+        <button class="btn btn-gold" id="newsSaveSettings">Save settings</button>
+        <button class="btn btn-ghost" id="newsSyncNow">Sync missing/changed cars now</button>
+        <button class="btn btn-ghost" id="newsRefresh">↻ Refresh</button>
+        <span class="muted" id="newsSaveState"></span>
+      </div>
+      <div id="newsStatusBox" class="muted" style="margin-top:12px">Loading status…</div>
+    </div>
+
+    <div class="panel" style="margin-top:16px"><h3>Publishing history</h3>
+      <div id="newsHistory" class="muted">Loading history…</div>
+    </div>`;
+
+  const fmtDate = (d) => { if (!d) return '—'; try { return new Date(d).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }); } catch { return d; } };
+
+  const load = async () => {
+    let st = null;
+    try { st = await api('/api/admin/news/status'); } catch (e) { $('#newsConnBody').innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
+    const s = st.settings || {}, conn = st.connection || {};
+    const mig = st.migrationReady === false;
+    $('#newsConnBody').innerHTML = mig
+      ? `<p style="color:#b58900"><b>Database migration 00015 not applied yet.</b> Apply <code>supabase/migrations/00015_news_integration.sql</code>, then refresh.</p>`
+      : `<p>${conn.configured ? '<span class="badge-verified">Webhook secret configured</span>' : '<span class="badge-verified" style="border-color:#7a3b3b">Webhook secret NOT set</span>'} · Target: <code>${esc(conn.baseUrl || '')}</code></p>`;
+    if ($('#newsBaseUrl')) $('#newsBaseUrl').value = s.wfBaseUrl || conn.baseUrl || 'https://www.worldfront.news';
+    if ($('#newsEnabled')) $('#newsEnabled').value = String(!!s.enabled);
+    if ($('#newsPaused')) $('#newsPaused').value = String(!!s.paused);
+    if ($('#newsAutoPublish')) $('#newsAutoPublish').value = String(!!s.autoPublish);
+    const counts = st.counts || {};
+    $('#newsStatusBox').innerHTML = `${counts.vehiclesWithArticles || 0} vehicles with live/draft WorldFront articles · last run: ${fmtDate(s.lastRunAt)}${s.lastError ? `<br><span style="color:#b58900">Last error: ${esc(s.lastError)}</span>` : ''}`;
+    const renderHist = (items) => {
+      $('#newsHistory').innerHTML = (items && items.length)
+        ? items.map((p) => `<div style="display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)">
+            <span style="flex:1">${esc(p.title || (p.slug || ''))}<br><span class="muted" style="font-size:12px">${esc(p.status)}${p.wfStatus ? ' · WorldFront: ' + esc(p.wfStatus) : ''} · ${fmtDate(p.updatedAt)}${p.error ? ' · ' + esc(p.error) : ''}</span></span>
+            ${p.articleUrl ? `<a class="btn btn-ghost" style="width:auto" href="${esc(p.articleUrl)}" target="_blank" rel="noopener">Article ↗</a>` : ''}
+            <button class="btn btn-ghost" data-news-publish="${p.vehicleId}">Re-send</button>
+          </div>`).join('')
+        : '<p class="muted">Nothing sent yet. Publish a vehicle (automation on) or press “Sync missing/changed cars now”.</p>';
+      document.querySelectorAll('[data-news-publish]').forEach((b) => {
+        b.onclick = async () => {
+          b.disabled = true;
+          try { const r = await api('/api/admin/news/publish/' + b.dataset.newsPublish, { method: 'POST', body: {} }); toast(r.ok ? ('Sent: ' + (r.articleUrl || r.skipped || 'ok')) : ('Failed: ' + (r.error || 'see history'))); }
+          catch (e) { toast(e.message, true); }
+          b.disabled = false; load();
+        };
+      });
+    };
+    if (Array.isArray(st.recent) && st.recent.length) renderHist(st.recent);
+    else {
+      try { const h = await api('/api/admin/news/history'); renderHist(h.items || []); }
+      catch { renderHist([]); }
+    }
+  };
+
+  $('#newsSaveSecret').onclick = async () => {
+    try {
+      const secret = $('#newsSecret').value.trim();
+      if (!secret) { toast('Paste the webhook secret first.', true); return; }
+      await api('/api/admin/news/credentials', { method: 'PUT', body: { secret } });
+      $('#newsSecret').value = '';
+      $('#newsConnState').textContent = 'Saved ✓';
+      toast('Webhook secret saved on the server.');
+      load();
+    } catch (e) { toast(e.message, true); }
+  };
+  $('#newsSaveSettings').onclick = async () => {
+    try {
+      await api('/api/admin/news/settings', { method: 'PUT', body: {
+        enabled: $('#newsEnabled').value === 'true',
+        paused: $('#newsPaused').value === 'true',
+        auto_publish: $('#newsAutoPublish').value === 'true',
+        wf_base_url: $('#newsBaseUrl').value.trim(),
+      } });
+      $('#newsSaveState').textContent = 'Saved ✓';
+      toast('WorldFront News settings saved.');
+      load();
+    } catch (e) { toast(e.message, true); }
+  };
+  $('#newsSyncNow').onclick = async () => {
+    const b = $('#newsSyncNow');
+    b.disabled = true; b.textContent = 'Syncing…';
+    try {
+      const r = await api('/api/admin/news/tick', { method: 'POST', body: {} });
+      toast(r.ok === false ? ('Sync failed: ' + (r.error || 'see status')) : `Sync done — checked ${r.checked || 0}, published/updated ${r.published || 0}, unchanged ${r.unchanged || 0}, failed ${r.failed || 0}`);
+    } catch (e) { toast(e.message, true); }
+    b.disabled = false; b.textContent = 'Sync missing/changed cars now';
+    load();
+  };
+  $('#newsRefresh').onclick = load;
   load();
 }
 

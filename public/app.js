@@ -4357,6 +4357,8 @@ async function viewVehicle(m) {
       <div class="note">Specifications and history shown here come from this vehicle's registration file and dealership record.</div>
     </section>
 
+    ${v.newsArticleUrl ? `<section class="section sec-news"><div class="note" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><span><b>As featured on WorldFront.News</b> — read the automotive news article about this vehicle.</span><a class="btn btn-ghost wide" style="width:auto" href="${esc(v.newsArticleUrl)}" target="_blank" rel="noopener">Read the article ↗</a></div></section>` : ''}
+
     ${learnMoreHtml(v)}
 
     ${v.features?.length || v.safetyFeatures?.length ? `

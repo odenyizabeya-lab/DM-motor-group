@@ -443,6 +443,7 @@ function vehicleOut(v, media = []) {
     inspectionReport: parseInspection(v.inspection_report).notes,
     spec: parseInspection(v.inspection_report).spec,
     category: v.category || 'sedan',
+    newsArticleUrl: v.news_article_url || '',
     isFeatured: !!v.is_featured, views: v.views || 0,
     createdAt: v.created_at, updatedAt: v.updated_at,
     cover: cover ? (cover.thumb_url || cover.url) : '',

@@ -10,6 +10,7 @@ import { ORDER_STAGES, RESERVATION_STAGES, RESERVATION_TERMS, stageByKey, stageI
 import aiService from '../../shared/ai-service.js';
 import youtubeAutomation, { getConnectionStatus as youtubeConnectionStatus } from '../../shared/youtube.js';
 import tiktokAutomation from '../../shared/tiktok.js';
+import newsAutomation from '../../shared/news.js';
 import { normalizeSettings, toDbSettingsPatch, publicSettings } from '../../shared/settings.js';
 import aiChat from '../../lib/ai-chat.cjs';
 
@@ -765,6 +766,61 @@ route('POST', '/api/internal/youtube/tick', async ({ env, request, url }) => {
   if (diff !== 0) throw L.err(403, 'Forbidden.');
   const force = url.searchParams.get('force') === '1';
   return L.json(await youtubeAutomation.tick(env, { force }));
+});
+
+/* ================= WorldFront.News automation ================= */
+route('GET', '/api/admin/news/status', async ({ env, request }) => {
+  await L.staff(env, request);
+  const st = await newsAutomation.getStatus(env);
+  const recent = await newsAutomation.history(env, 10).catch(() => []);
+  return L.json({ ...st, recent });
+});
+route('PUT', '/api/admin/news/settings', async ({ env, request }) => {
+  const u = await L.writeStaff(env, request);
+  const b = await readJson(request);
+  const row = await newsAutomation.saveSettings(env, {
+    enabled: b.enabled, paused: b.paused, auto_publish: b.auto_publish, wf_base_url: b.wf_base_url,
+  });
+  if (u) L.logActivity(env, u.email, 'news_settings', `enabled=${!!row.enabled} paused=${!!row.paused} auto_publish=${!!row.auto_publish} base=${row.wf_base_url}`).catch(() => {});
+  return L.json({ ok: true, settings: newsAutomation.getPublicSettings(row) });
+});
+route('PUT', '/api/admin/news/credentials', async ({ env, request }) => {
+  const u = await L.writeStaff(env, request);
+  const b = await readJson(request);
+  const secret = String(b.secret || '').trim();
+  if (secret) await newsAutomation.setSecret(env, 'worldfront_webhook_secret', secret);
+  if (u) L.logActivity(env, u.email, 'news_credentials_updated', secret ? 'webhook secret updated' : 'unchanged').catch(() => {});
+  const conn = await newsAutomation.getConnectionStatus(env);
+  return L.json({ ok: true, connection: conn });
+});
+route('POST', '/api/admin/news/publish/:vehicleId', async ({ env, request, g }) => {
+  const u = await L.writeStaff(env, request);
+  const out = await newsAutomation.publishVehicle(env, +g.vehicleId || 0, { force: true });
+  if (u) L.logActivity(env, u.email, 'news_publish_manual', `#${g.vehicleId} → ${out.ok ? (out.articleUrl || out.skipped || 'ok') : out.error}`).catch(() => {});
+  return L.json(out);
+});
+route('POST', '/api/admin/news/tick', async ({ env, request }) => {
+  const u = await L.writeStaff(env, request);
+  const out = await newsAutomation.tick(env, { force: true });
+  if (u) L.logActivity(env, u.email, 'news_tick_manual', JSON.stringify(out).slice(0, 200)).catch(() => {});
+  return L.json(out);
+});
+route('GET', '/api/admin/news/history', async ({ env, request }) => {
+  await L.staff(env, request);
+  return L.json({ ok: true, items: await newsAutomation.history(env, 50) });
+});
+/* POST /api/internal/news/tick — cron entry point (internal key only) */
+route('POST', '/api/internal/news/tick', async ({ env, request, url }) => {
+  const supplied = request.headers.get('x-internal-key') || '';
+  let cfg;
+  try { cfg = await aiCustomer.loadConfig(env); } catch { throw L.err(503, 'AI database is not ready.'); }
+  const expected = cfg.internalKey || env.AI_INTERNAL_KEY || env.INTERNAL_KEY || '';
+  if (!expected || supplied.length !== expected.length) throw L.err(403, 'Forbidden.');
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) diff |= supplied.charCodeAt(i) ^ expected.charCodeAt(i);
+  if (diff !== 0) throw L.err(403, 'Forbidden.');
+  const force = url.searchParams.get('force') === '1';
+  return L.json(await newsAutomation.tick(env, { force }));
 });
 
 /* ================= TikTok Automation ================= */
@@ -2422,6 +2478,11 @@ route('PUT', '/api/admin/vehicles/:id', async ({ env, request, g, ctx }) => {
     ctx.waitUntil(aiCustomer.notifyVehicleChange(env, v.id, { priceFrom: v.price, priceTo: patch.price })
       .catch((e) => console.error('AI price notification failed:', e && e.message)));
   }
+  /* WorldFront News: keep the automotive article in sync on price/status edits */
+  if (ctx && (patch.price != null || patch.status != null)) {
+    ctx.waitUntil(newsAutomation.syncVehicle(env, v.id)
+      .catch((e) => console.error('WorldFront news sync failed:', e && e.message)));
+  }
   return L.json({ ok: true });
 });
 
@@ -2471,6 +2532,7 @@ route('DELETE', '/api/admin/vehicles/:id', async ({ env, request, g, ctx }) => {
   const media = await L.rest.get(env, 'media', { vehicle_id: `eq.${v.id}`, select: 'url,thumb_url' });
   const vframes = await L.rest.get(env, 'vehicle_frames', { vehicle_id: `eq.${v.id}`, select: 'url' }).catch(() => []);
   await L.rest.del(env, 'vehicles', { id: v.id }); /* cascades to media rows and vehicle_frames rows */
+  if (ctx) ctx.waitUntil(newsAutomation.notifyDeleted(env, { id: v.id, slug: v.slug }));
   if (ctx) ctx.waitUntil(L.storageDelete(env, (media || []).flatMap((m) => [m.url, m.thumb_url]).concat((vframes || []).map((f) => f.url))));
   if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'vehicle_deleted', `${v.brand} ${v.model} (#${v.id})`));
   return L.json({ ok: true });
@@ -2498,12 +2560,16 @@ route('POST', '/api/admin/vehicles/:id/status', async ({ env, request, g, ctx })
       }
     }
   }
-  const before = (await L.rest.get(env, 'vehicles', { id: `eq.${+g.id || 0}`, select: 'id,status' }).catch(() => []))[0];
+  const before = (await L.rest.get(env, 'vehicles', { id: `eq.${+g.id || 0}`, select: 'id,status,slug' }).catch(() => []))[0];
   await L.rest.update(env, 'vehicles', { id: +g.id || 0 }, { status: b.status, updated_at: new Date().toISOString() }, true);
   if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'vehicle_status', `#${g.id} → ${b.status}`));
   if (ctx && before && before.status !== b.status) {
     ctx.waitUntil(aiCustomer.notifyVehicleChange(env, before.id, { statusFrom: before.status, statusTo: b.status })
       .catch((e) => console.error('AI availability notification failed:', e && e.message)));
+    /* WorldFront News: published/reserved/sold -> push or update the article;
+     * back to draft -> take the article down. Never blocks the car publish. */
+    ctx.waitUntil(newsAutomation.syncVehicle(env, before.id)
+      .catch((e) => console.error('WorldFront news sync failed:', e && e.message)));
   }
   return L.json({ ok: true, status: b.status });
 });
@@ -2579,6 +2645,8 @@ route('POST', '/api/admin/vehicle-verification/:id', async ({ env, request, g, c
     }
     await L.rest.update(env, 'vehicles', { id }, { status: 'published', updated_at: new Date().toISOString() }, true);
     if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'vehicle_verification_approved', `#${id} ${v.brand} ${v.model} → available at ${price}`));
+    if (ctx) ctx.waitUntil(newsAutomation.syncVehicle(env, id)
+      .catch((e) => console.error('WorldFront news sync failed:', e && e.message)));
     return L.json({ ok: true, status: 'published' });
   }
   if (b.action === 'reject') {

@@ -21,8 +21,8 @@ async function run(env) {
     console.log('[dm-cron] INTERNAL_KEY is not set — nothing to do. Add it with: wrangler secret put INTERNAL_KEY');
     return;
   }
-  /* one worker drives both YouTube and TikTok scheduling ticks */
-  for (const [label, path] of [['youtube', '/api/internal/youtube/tick'], ['tiktok', '/api/internal/tiktok/tick']]) {
+  /* one worker drives the YouTube, TikTok and WorldFront News scheduling ticks */
+  for (const [label, path] of [['youtube', '/api/internal/youtube/tick'], ['tiktok', '/api/internal/tiktok/tick'], ['news', '/api/internal/news/tick']]) {
     const url = label === 'youtube' ? (env.TICK_URL || `https://dmmotorgroup.com${path}`) : `https://dmmotorgroup.com${path}`;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 55_000);
