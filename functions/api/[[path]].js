@@ -117,6 +117,27 @@ function updatedFields(b, currentVehicle) {
   }
   if (b.category != null) patch.category = String(b.category);
   if (b.isFeatured != null) patch.is_featured = !!b.isFeatured;
+  /* market price and demonstration flag: market price is its own column;
+   * the demo flag and the chassis/country identifiers live on the
+   * specification sheet (merged here so the vehicle editor can set them
+   * without a separate spec save) */
+  if (b.marketValueEstimate !== undefined) {
+    const n = Number(b.marketValueEstimate);
+    patch.market_value_estimate = b.marketValueEstimate === null || b.marketValueEstimate === '' || !Number.isFinite(n) ? null : Math.round(n);
+  }
+  const specExtras = {};
+  if (b.isDemo !== undefined) specExtras.isDemo = b.isDemo ? 'true' : '';
+  if (b.chassisNumber !== undefined) specExtras.chassisNumber = String(b.chassisNumber || '').trim();
+  if (b.countryOfOrigin !== undefined) specExtras.countryOfOrigin = String(b.countryOfOrigin || '').trim();
+  if (Object.keys(specExtras).length) {
+    const cur = L.parseInspection(currentVehicle && currentVehicle.inspection_report);
+    const base = (b.spec != null && typeof b.spec === 'object') ? L.cleanSpec(b.spec) : (cur.spec || {});
+    const merged = { ...base };
+    for (const [k, val] of Object.entries(specExtras)) {
+      if (val === '') delete merged[k]; else merged[k] = val;
+    }
+    patch.inspection_report = L.serialiseInspection(merged, b.inspectionNotes != null ? String(b.inspectionNotes) : (b.spec != null && typeof b.spec === 'object' ? cur.notes : (b.inspectionReport != null ? String(b.inspectionReport) : cur.notes)));
+  }
   return patch;
 }
 
@@ -2337,7 +2358,18 @@ route('POST', '/api/admin/vehicles', async ({ env, request, ctx }) => {
     inspection_report: String(b.inspectionReport || ''),
     category: String(b.category || 'sedan'),
     is_featured: !!b.isFeatured,
+    market_value_estimate: b.marketValueEstimate != null && Number.isFinite(Number(b.marketValueEstimate)) && Number(b.marketValueEstimate) > 0 ? Math.round(Number(b.marketValueEstimate)) : null,
   });
+  /* specification sheet + demonstration flag/chassis/country extras */
+  if ((b.spec && typeof b.spec === 'object' && Object.keys(b.spec).length) || b.isDemo !== undefined || b.chassisNumber !== undefined || b.countryOfOrigin !== undefined) {
+    const merged = L.cleanSpec(b.spec || {});
+    if (b.isDemo) merged.isDemo = 'true';
+    if (b.chassisNumber) merged.chassisNumber = String(b.chassisNumber).trim().slice(0, 4000);
+    if (b.countryOfOrigin) merged.countryOfOrigin = String(b.countryOfOrigin).trim().slice(0, 4000);
+    if (Object.keys(merged).length) {
+      await L.rest.update(env, 'vehicles', { id: row.id }, { inspection_report: L.serialiseInspection(merged, String(b.inspectionReport || '')) }, true);
+    }
+  }
   if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'vehicle_created', `${b.brand} ${b.model} ${b.year} (#${row.id})`));
   return L.json({ ok: true, id: row.id, slug: row.slug });
 });
@@ -2841,6 +2873,17 @@ route('POST', '/api/admin/vehicles/:id/frames', async ({ env, request, g, ctx })
  * -------------------------------------------------------------------------- */
 async function probeVideo(url) {
   if (!url || typeof url !== 'string') return { ok: false, reason: 'No video file is attached.' };
+  /* embedded YouTube presentations (e.g. labelled reference footage on
+   * demonstration listings) are playable when YouTube allows embedding */
+  if (/youtube\.com\/watch|youtu\.be\//i.test(url)) {
+    try {
+      const r = await fetch('https://www.youtube.com/oembed?url=' + encodeURIComponent(url) + '&format=json');
+      if (r.ok) return { ok: true, status: r.status, contentType: 'youtube/embed' };
+      return { ok: false, reason: 'This YouTube video cannot be embedded or played.' };
+    } catch {
+      return { ok: false, reason: 'This YouTube video could not be reached.' };
+    }
+  }
   try {
     const r = await fetch(url, { headers: { Range: 'bytes=0-1023' } });
     const ct = (r.headers.get('content-type') || '').toLowerCase();
@@ -3528,7 +3571,7 @@ async function checkoutVehicle(env, input, { requirePrice = true } = {}) {
   let rows;
   try {
     rows = await L.rest.get(env, 'vehicles', {
-      ...filter, select: 'id,slug,brand,model,year,price,currency,status,vin',
+      ...filter, select: 'id,slug,brand,model,year,price,currency,status,vin,inspection_report',
     });
   } catch {
     throw Object.assign(L.err(503, 'Vehicle information is temporarily unavailable. Please try again shortly.'), { expose: true });
@@ -3543,6 +3586,11 @@ async function checkoutVehicle(env, input, { requirePrice = true } = {}) {
   if (vehicle.status === 'coming_soon') throw L.err(409, `${vehicle.brand} ${vehicle.model} ${vehicle.year} is coming soon and is not available for purchase yet.`);
   if (vehicle.status === 'draft' || vehicle.status === 'under_verification') throw L.err(409, `${vehicle.brand} ${vehicle.model} ${vehicle.year} is under verification and cannot be purchased yet.`);
   if (vehicle.status !== 'published') throw L.err(409, `${vehicle.brand} ${vehicle.model} ${vehicle.year} is not available for purchase right now.`);
+  /* demonstration inventory can never be bought online: it becomes
+   * purchasable only when a genuine vehicle replaces it (admin clears
+   * the demonstration flag after verifying the real car's documents) */
+  const spec = L.parseInspection(vehicle.inspection_report).spec || {};
+  if (spec.isDemo === 'true' || spec.isDemo === true) throw L.err(409, `${vehicle.brand} ${vehicle.model} ${vehicle.year} is a demonstration listing and cannot be purchased online. Please contact the dealership to enquire about this model.`);
   if (requirePrice && !(Number(vehicle.price) > 0)) throw L.err(400, 'This vehicle has no confirmed selling price yet. Please contact the dealership rather than making a payment.');
   return vehicle;
 }

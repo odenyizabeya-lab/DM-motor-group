@@ -463,7 +463,7 @@ async function vehicles() {
     $('#vtbl').innerHTML = `<thead><tr><th>Photo</th><th>Vehicle</th><th>Price</th><th>Status</th><th>Featured</th><th>Media</th><th>Updated</th><th>Actions</th></tr></thead><tbody>
       ${list.map((v) => `<tr data-id="${v.id}">
         <td>${v.cover ? `<img class="veh-th" src="${esc(v.cover)}" alt="">` : '<div class="veh-th" style="display:grid;place-items:center;color:var(--faint)">—</div>'}</td>
-        <td><b>${esc(v.brand)} ${esc(v.model)}</b><br><span class="muted">${v.year} · ${fmtKm(v.mileage)} · ${esc(v.bodyType || '')}</span></td>
+        <td><b>${esc(v.brand)} ${esc(v.model)}</b> ${v.isDemo ? '<span class="status draft">DEMO</span>' : ''}<br><span class="muted">${v.year} · ${fmtKm(v.mileage)} · ${esc(v.bodyType || '')}</span></td>
         <td><b>${money(v.price, v.currency)}</b></td>
         <td><span class="status ${v.status}">${esc(vStatusLabel(v.status))}</span></td>
         <td><button class="star-toggle ${v.isFeatured ? 'on' : ''}" data-a="feat" title="Feature on homepage">${v.isFeatured ? '★' : '☆'}</button></td>
@@ -519,7 +519,8 @@ const SPEC_LAYOUT = [
     ['make', 'Make', 'text'], ['model', 'Model', 'text'], ['year', 'Year of manufacture', 'number'],
     ['exteriorColour', 'Exterior colour', 'text'], ['interiorColour', 'Interior colour', 'text'],
     ['bodyType', 'Body type', 'text'], ['trim', 'Trim and variant', 'text'],
-    ['engineNumber', 'Engine number', 'text'], ['vin', 'VIN / chassis number', 'text'],
+    ['engineNumber', 'Engine number', 'text'], ['vin', 'VIN', 'text'], ['chassisNumber', 'Chassis number', 'text'],
+    ['countryOfOrigin', 'Country of origin', 'text'], ['isDemo', 'Demonstration listing', 'select'],
     ['registrationYear', 'Registration year', 'number'], ['drivetrain', 'Drivetrain', 'text'],
     ['doors', 'Number of doors', 'number'], ['seats', 'Number of seats', 'number'],
   ]],
@@ -608,6 +609,10 @@ async function specEditorPage(id, defaults) {
   const field = (key, label, type) => {
     const val = current[key] == null ? '' : current[key];
     const from = dealerSet.has(key) ? '<span class="chip dealer">your value</span>' : '<span class="chip gen">generated</span>';
+    if (type === 'select') {
+      const sel = String(val) === 'true' ? ' selected' : '';
+      return `<div><label>${label} ${from}</label><select name="${key}"><option value="">No — genuine vehicle</option><option value="true"${sel}>Yes — demonstration listing</option></select><p class="muted" style="margin-top:4px">Demonstration listings cannot be bought online and must be labelled as such.</p></div>`;
+    }
     if (type === 'textarea') {
       return `<div class="full"><label>${label} ${from}</label><textarea name="${key}" rows="3">${esc(val)}</textarea></div>`;
     }
@@ -629,6 +634,7 @@ async function specEditorPage(id, defaults) {
       <div><label>Asking price</label><input name="price" type="number" min="0" step="100" value="${esc(v.price || '')}"></div>
       <div><label>Currency</label><input name="currency" type="text" maxlength="4" value="${esc(v.currency || 'USD')}"></div>
       <div><label>Mileage on the listing record (km)</label><input name="dbMileage" type="number" min="0" step="1" value="${esc(v.mileage == null ? '' : v.mileage)}"></div>
+      <div><label>Market price (USD, 0/blank = not recorded)</label><input name="marketPrice" type="number" min="0" step="1" value="${esc(v.marketPrice == null ? '' : v.marketPrice)}"></div>
       <div><label>Registration information</label><input name="dbRegistration" type="text" value="${esc(v.registration || '')}" placeholder="e.g. GCC import · duty paid"></div>
     </div>
   </div>
@@ -655,6 +661,7 @@ async function specEditorPage(id, defaults) {
           price: fd.price === '' ? 0 : +fd.price,
           currency: fd.currency || 'USD',
           mileage: fd.dbMileage === '' ? 0 : +fd.dbMileage,
+          marketValueEstimate: fd.marketPrice === '' ? null : +fd.marketPrice,
           registration: fd.dbRegistration || '',
         },
       });
@@ -1352,13 +1359,17 @@ async function editorPage(id) {
       </div></div>
       <div class="panel"><h3>Pricing & condition</h3><div class="fgrid">
         ${f('Selling price (0 = price on request)', 'price', 'number', 'min=0 step=1')}${f('Currency', 'currency')}
+        <div><label>Market price (USD, blank = not recorded)</label><input name="marketValueEstimate" type="number" min="0" step="1" value="${esc(v?.marketPrice == null ? '' : v.marketPrice)}" placeholder="e.g. 124500"></div>
         ${f('Mileage (km)', 'mileage', 'number', 'min=0')}${f('Condition', 'condition')}
         <div><label>Availability / location</label><input name="location" value="${esc(v?.location || '')}" placeholder="e.g. Garland, TX, USA"></div>
+        <div class="full"><label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" name="isDemo" ${v?.isDemo ? 'checked' : ''} style="width:auto;margin-top:3px"> <span><b>Demonstration listing</b> — tick when no genuine vehicle backs this record yet. It is labelled on the website and cannot be bought online. Only untick after verifying a real VIN, mileage and documents.</span></label></div>
       </div></div>
       <div class="panel"><h3>Specification</h3><div class="fgrid">
         ${f('Engine size', 'engine')}${f('Transmission', 'transmission')}
         <div><label>Fuel type</label><select name="fuel" id="selFuel"></select></div>
         ${f('Exterior colour', 'exteriorColor')}${f('Interior colour', 'interiorColor')}
+        <div><label>Chassis number (only if verified from documents)</label><input name="chassisNumber" value="${esc(v?.spec?.chassisNumber || '')}" placeholder="Leave blank if not verified"></div>
+        <div><label>Country of origin</label><input name="countryOfOrigin" value="${esc(v?.spec?.countryOfOrigin || '')}" placeholder="e.g. Germany"></div>
       </div></div>
       <div class="panel"><h3 id="dynTitle">Vehicle-type details</h3><div class="fgrid" id="dynFields"></div>
         <p class="muted" style="margin-top:10px">These fields change automatically with the category selected above (motorcycle CC, truck load capacity, bus passenger capacity, EV range…) and are saved on the vehicle's specification sheet — shown on the public vehicle page.</p></div>
@@ -1512,6 +1523,8 @@ async function editorPage(id) {
     $$('#dynFields input').forEach((i) => { const val = i.value.trim(); if (val) spec[i.name.replace('spec_', '')] = val; });
     return {
       brand: d.brand, model: d.model, year: +d.year, price: +d.price, currency: d.currency || 'USD', mileage: +d.mileage,
+      marketValueEstimate: d.marketValueEstimate === '' || d.marketValueEstimate == null ? null : +d.marketValueEstimate,
+      isDemo: !!d.isDemo, chassisNumber: d.chassisNumber || '', countryOfOrigin: d.countryOfOrigin || '',
       engine: d.engine, transmission: d.transmission, fuel: d.fuel, bodyType: d.bodyType,
       exteriorColor: d.exteriorColor, interiorColor: d.interiorColor, vin: d.vin, condition: d.condition || 'Used',
       registration: d.registration, location: d.location, description: d.description,

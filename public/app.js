@@ -90,6 +90,14 @@ function partCardHtml(p) {
 async function loadPartsGallery(v, videoUrl) {
   const box = $('#partsGallery');
   if (!box) return;
+  /* embedded presentation footage cannot be frame-extracted in-browser,
+   * and its frames would not be this vehicle's own components anyway —
+   * remove the section entirely rather than imply otherwise */
+  if (isYtUrl(videoUrl) || (v && v.isDemo)) {
+    const sec = box.closest('section');
+    if (sec) sec.remove();
+    return;
+  }
 
   /* Build the component gallery from video frames only.
    * Only components with a clear frame from THIS vehicle's video are shown.
@@ -396,7 +404,8 @@ let __vidObserver = null;
  * return to the listing. Wikipedia opens its own search for the exact
  * make/model, which lands on the matching article. */
 function learnMoreHtml(v) {
-  const trim = (v.trim && !isUnknownSpec(v.trim)) ? String(v.trim).trim() : '';
+  const trimRaw = v.trim || (v.spec && v.spec.trim) || '';
+  const trim = (trimRaw && !isUnknownSpec(trimRaw)) ? String(trimRaw).trim() : '';
   const parts = [yearText(v), v.brand, v.model, trim].filter(Boolean).join(' ');
   const query = `${parts} specifications, features, reviews and history`;
   const googleUrl = 'https://www.google.com/search?q=' + encodeURIComponent(query);
@@ -417,7 +426,16 @@ function learnMoreHtml(v) {
     </div>
   </div>`;
 }
+/* embedded presentation videos (YouTube): the card preview shows the
+ * video's own thumbnail with a play badge; the detail page embeds it */
+const ytIdOf = (url) => {
+  const m = String(url || '').match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{6,})/i);
+  return m ? m[1] : '';
+};
+const isYtUrl = (url) => !!ytIdOf(url);
 function vidPreview(url, { cls = '', label = '', autoplay = true, poster = '', frame = false } = {}) {
+  const yt = ytIdOf(url);
+  if (yt) return `<div class="vidprev vid-yt ${esc(cls)}" role="img" aria-label="${esc(label || 'Vehicle video')}" style="background-image:url('https://i.ytimg.com/vi/${esc(yt)}/hqdefault.jpg')"><span class="yt-play" aria-hidden="true">▶</span></div>`;
   if (!url) return `<div class="vid-none vid-poster"${poster ? ` style="background-image:url('${esc(poster)}')"` : ''}>${poster ? '<span class="vid-none-tag">Video unavailable · view photos</span>' : VIDEO_UNAVAILABLE}</div>`;
   /* A media fragment makes the browser show a real first frame immediately,
    * even when there is no generated thumbnail. The full file is still played
@@ -475,6 +493,10 @@ function vehicleAvailability(v) {
     note: 'This vehicle is not yet available for sale. Contact us and we will let you know as soon as it is released.' };
   if (v.status === 'draft' || v.status === 'under_verification') return { key: 'verification', label: 'Under Verification', tone: '', buyable: false, action: 'contact',
     note: 'This listing is being verified by our team. It becomes available for purchase once its details and selling price are confirmed.' };
+  /* demonstration listings are showroom examples built from manufacturer
+   * specifications: clearly labelled, never purchasable, enquiries only */
+  if (v.isDemo) return { key: 'demo', label: 'Demonstration listing', tone: '', buyable: false, action: 'contact',
+    note: 'This is a demonstration listing showing the manufacturer specification for this model. It is not a specific vehicle for sale — contact us to discuss this model or a genuine vehicle when one is supplied.' };
   if (!(Number(v.price) > 0)) return { key: 'no-price', label: 'Price on request', tone: '', buyable: false, action: 'price',
     note: 'The selling price for this vehicle has not been published yet. Request it and our team will confirm it in writing before any payment.' };
   if (v.status !== 'published') return { key: 'unavailable', label: 'Unavailable', tone: 's', buyable: false, action: 'contact',
@@ -487,7 +509,7 @@ function vCard(v, opts = {}) {
   const fav = state.favourites.has(v.id);
   const inCmp = cmpList().some((x) => x.slug === v.slug);
   const av = vehicleAvailability(v);
-  const drives = v.status === 'reserved' ? `<span class="flag res">Reserved</span>` : v.status === 'sold' ? `<span class="flag sold">Sold</span>` : v.status === 'coming_soon' ? `<span class="flag">Coming Soon</span>` : (v.status === 'draft' || v.status === 'under_verification') ? `<span class="flag">Under Verification</span>` : '';
+  const drives = v.isDemo ? `<span class="flag demo">Demonstration</span>` : v.status === 'reserved' ? `<span class="flag res">Reserved</span>` : v.status === 'sold' ? `<span class="flag sold">Sold</span>` : v.status === 'coming_soon' ? `<span class="flag">Coming Soon</span>` : (v.status === 'draft' || v.status === 'under_verification') ? `<span class="flag">Under Verification</span>` : '';
   const filmBadge = v.mainVideo ? '<span class="v-film"><span aria-hidden="true">▶</span> Film</span>' : '';
   return `<article class="vcard reveal" data-vid="${v.id}">
     <div class="ph vidph">
@@ -512,7 +534,7 @@ function vCard(v, opts = {}) {
         ${v.isFeatured && opts.offer ? '<span class="offer-tag">Special offer</span>' : ''}
       </div>
       <div class="foot">
-        <span class="avail card-avail ${av.tone}"><i></i>${esc(av.buyable ? 'AVAILABLE' : av.key === 'reserved' ? 'RESERVED' : av.key === 'sold' ? 'SOLD OUT' : av.label.toUpperCase())}</span>
+        <span class="avail card-avail ${av.tone}"><i></i>${esc(av.buyable ? 'AVAILABLE' : av.key === 'demo' ? 'DEMO LISTING' : av.key === 'reserved' ? 'RESERVED' : av.key === 'sold' ? 'SOLD OUT' : av.label.toUpperCase())}</span>
         <a class="btn btn-gold sm" href="/vehicles/${esc(v.slug)}">VIEW DETAILS</a>
       </div>
       <button type="button" class="btn btn-ghost sm card-share" data-act="share" data-slug="${esc(v.slug)}" data-brand="${esc(v.brand)}" data-model="${esc(v.model)}" data-year="${esc(v.year || '')}" data-price="${esc(Number(v.price) || 0)}" data-currency="${esc(v.currency || 'USD')}" aria-label="Share ${esc(`${v.brand} ${v.model} ${yearText(v)}`)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;flex:none"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg> SHARE VEHICLE</button>
@@ -604,6 +626,14 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeMod
 
 /* ---------------- custom video player (full-length, adaptive seek, full controls) ---------------- */
 function videoPlayer(url, poster, { caption = '', autoPlay = false, loop = false, muted = true, onEnded = null, onError = null } = {}) {
+  const yt = ytIdOf(url);
+  if (yt) {
+    const el = document.createElement('div');
+    el.className = 'player player-yt';
+    const src = 'https://www.youtube-nocookie.com/embed/' + yt + '?rel=0&playsinline=1' + (autoPlay ? '&autoplay=1' : '') + (muted ? '&mute=1' : '') + (loop ? '&loop=1&playlist=' + yt : '');
+    el.innerHTML = `<iframe src="${esc(src)}" title="${esc(caption || 'Vehicle presentation video')}" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>${caption ? `<div style="position:absolute;top:10px;left:12px;z-index:4;color:#dfe3ea;font-size:13.5px;padding:5px 10px;background:rgba(8,9,11,.7);border-radius:8px">${esc(caption)}</div>` : ''}`;
+    return el;
+  }
   const el = document.createElement('div');
   el.className = 'player paused';
   el.innerHTML = `
@@ -1221,14 +1251,15 @@ async function viewPromotion(m) {
         ${year ? `<div class="co-line"><span>Manufacturing year</span><b>${esc(year)}</b></div>` : ''}
         <div class="co-line"><span>Price</span><b>${esc(priceText)}</b></div>
         <div class="co-line"><span>Availability</span><b>${esc(statusText)}</b></div>
-        <div class="co-line"><span>Body style</span><b>${esc(v.bodyType || 'Not verified')}</b></div>
-        <div class="co-line"><span>Fuel</span><b>${esc(v.fuel || 'Not verified')}</b></div>
-        <div class="co-line"><span>Transmission</span><b>${esc(v.transmission || 'Not verified')}</b></div>
+        ${realSpec(v.bodyType) ? `<div class="co-line"><span>Body style</span><b>${esc(realSpec(v.bodyType))}</b></div>` : ''}
+        ${realSpec(v.fuel) ? `<div class="co-line"><span>Fuel</span><b>${esc(realSpec(v.fuel))}</b></div>` : ''}
+        ${realSpec(v.transmission) ? `<div class="co-line"><span>Transmission</span><b>${esc(realSpec(v.transmission))}</b></div>` : ''}
+        ${realSpec((v.trim || (v.spec && v.spec.trim))) ? `<div class="co-line"><span>Trim</span><b>${esc(realSpec(v.trim || v.spec.trim))}</b></div>` : ''}
         <div style="display:flex;flex-direction:column;gap:10px;margin-top:18px">
           <a class="btn btn-gold wide" id="btnExploreVehicle" href="/vehicles/${esc(v.slug)}">Explore Vehicle</a>
           ${av.buyable
             ? `<button type="button" class="btn btn-gold wide buy-now-btn" id="btnPromoBuyNow">Buy Now${hasPrice ? ` · ${fmtMoney(Number(v.price), cur)}` : ''}</button>`
-            : `<button type="button" class="btn btn-ghost wide" disabled title="${esc(av.key === 'reserved' ? 'This vehicle is reserved' : av.key === 'sold' ? 'This vehicle has been sold' : 'This vehicle has not been verified for purchase')}">Buy Now — ${esc(statusText === 'UNDER VERIFICATION' ? 'NOT VERIFIED' : statusText)}</button>`}
+            : `<button type="button" class="btn btn-ghost wide" disabled title="${esc(av.key === 'demo' ? 'Demonstration listing — not for sale' : av.key === 'reserved' ? 'This vehicle is reserved' : av.key === 'sold' ? 'This vehicle has been sold' : 'This vehicle is not available for online purchase')}">Buy Now — ${esc(av.key === 'demo' ? 'DEMO LISTING' : statusText)}</button>`}
         </div>
         ${!verified ? `<p class="note" style="margin-top:14px;text-align:center">${esc(av.note || 'Purchasing is not available for this vehicle.')}</p>` : `<p class="muted" style="margin-top:14px;font-size:14px">The price shown is the confirmed selling price. Final delivery or registration costs are confirmed in writing before you commit.</p>`}
       </aside>
@@ -1760,6 +1791,8 @@ function decorateDetailBanners(v) {
 async function decorateVehicleWithFrames(vehicleId, url, serverFrames, customBanner = '') {
   /* an administrator-chosen banner picture always wins over video frames */
   if (customBanner) return;
+  /* embedded (e.g. YouTube) footage cannot be frame-extracted in-browser */
+  if (isYtUrl(url)) return;
   vfRevoke();
   window.__dmFrameBlobs = null;
   try {
@@ -2547,10 +2580,19 @@ async function renderVehicleDetails(slug, v) {
    * honestly - never invent anything, leave unknown fields out. */
   const rows = [
     ['Manufacturer', v.brand], ['Model', v.model], ['Manufacturing year', yearText(v)],
+    ['Trim and variant', v.trim || (v.spec && v.spec.trim)],
     ['Vehicle category', v.bodyType], ['Fuel type', v.fuel], ['Engine', v.engine],
-    ['Transmission', v.transmission], ['Drivetrain', v.drivetrain], ['Mileage', mileageText(v)],
+    ['Engine capacity', (v.spec && v.spec.engineCapacity)], ['Engine number', v.engineNumber || (v.spec && v.spec.engineNumber)],
+    ['Transmission', v.transmission], ['Drivetrain', v.drivetrain || (v.spec && v.spec.drivetrain)], ['Mileage', mileageText(v)],
+    ['Horsepower', v.horsepower || (v.spec && v.spec.horsepower)],
+    ['Number of doors', v.doors || (v.spec && v.spec.doors)], ['Number of seats', v.seats || (v.spec && v.spec.seats)],
     ['Exterior colour', v.exteriorColor], ['Interior colour', v.interiorColor], ['Condition', v.condition],
-    ['Registration', v.registration], ['VIN', v.vin], ['Location', v.location], ['Selling price', Number(v.price) > 0 ? fmtMoney(Number(v.price), v.currency || 'USD') : 'Price on request'],
+    ['Registration year', v.registrationYear || (v.spec && v.spec.registrationYear)],
+    ['Registration', v.registration], ['VIN', v.vin], ['Chassis number', v.chassisNumber || (v.spec && v.spec.chassisNumber)],
+    ['Country of origin', v.countryOfOrigin || (v.spec && v.spec.countryOfOrigin)],
+    ['Location', v.location],
+    ['Market price', v.marketPrice > 0 ? fmtMoney(Number(v.marketPrice), v.currency || 'USD') + (v.isDemo ? ' (illustrative manufacturer market price)' : '') : ''],
+    ['Selling price', Number(v.price) > 0 ? fmtMoney(Number(v.price), v.currency || 'USD') + (v.isDemo ? ' (illustrative demonstration price)' : '') : 'Price on request'],
     ['Engine capacity (CC)', v.spec?.engineCc], ['Motorcycle type', v.spec?.bikeType],
     ['Truck type', v.spec?.truckType], ['Load capacity', v.spec?.loadCapacity],
     ['Trailer type', v.spec?.trailerType], ['Passenger capacity', v.spec?.passengerCapacity],
@@ -2559,7 +2601,7 @@ async function renderVehicleDetails(slug, v) {
   ].filter(([, x]) => realSpec(x));
   const features = [...(v.features || []), ...(v.safetyFeatures || [])].filter(Boolean);
   box.innerHTML = `<div class="d-sec dv-spec"><h3><span class="d-num">1</span> Complete vehicle specification</h3>
-    ${rows.length ? `<table class="d-table">${rows.map(([k, x]) => `<tr><td>${esc(k)}</td><td>${esc(realSpec(x))}</td></tr>`).join('')}</table>` : `<p class="d-muted">Specifications are being verified by our team. No unverified details are shown.</p>`}
+    ${rows.length ? `<table class="d-table">${rows.map(([k, x]) => `<tr><td>${esc(k)}</td><td>${esc(realSpec(x))}</td></tr>`).join('')}</table>` : `<p class="d-muted">No additional specifications are recorded for this vehicle.</p>`}
     ${features.length ? `<h4 style="margin-top:14px">Confirmed features</h4><ul class="feat-cols">${features.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
     <p class="d-muted" style="margin-top:12px">Specifications not recorded are not shown. We never invent details.</p></div>`;
 }
@@ -2890,8 +2932,8 @@ async function viewCheckout(m) {
   const price = Number(v.price || 0);
   const cur = String(v.currency || 'USD');
   const unavailable = v.status !== 'published';
-  if (unavailable || !(price > 0) || !v.id) {
-    const reason = v.status === 'sold' ? 'This vehicle has been sold.' : v.status === 'reserved' ? 'This vehicle is reserved for another buyer.' : v.status === 'coming_soon' ? 'This vehicle is coming soon and is not on sale yet.' : (v.status === 'draft' || v.status === 'under_verification') ? 'This listing is under verification and is not on sale yet.' : !(price > 0) ? 'The selling price has not been confirmed yet — our team will provide it before any payment is taken.' : 'This vehicle is not available for online purchase.';
+  if (unavailable || v.isDemo || !(price > 0) || !v.id) {
+    const reason = v.isDemo ? 'This is a demonstration listing and cannot be purchased online. Contact us and we will help you source this model.' : v.status === 'sold' ? 'This vehicle has been sold.' : v.status === 'reserved' ? 'This vehicle is reserved for another buyer.' : v.status === 'coming_soon' ? 'This vehicle is coming soon and is not on sale yet.' : (v.status === 'draft' || v.status === 'under_verification') ? 'This listing is under verification and is not on sale yet.' : !(price > 0) ? 'The selling price has not been confirmed yet — our team will provide it before any payment is taken.' : 'This vehicle is not available for online purchase.';
     app.innerHTML = `<div class="wrap" style="padding:60px 0"><div class="err-card">
       <h2>Checkout unavailable</h2><p>${esc(reason)}</p>
       <p class="muted">Vehicle: ${esc(v.brand)} ${esc(v.model)} ${esc(yearText(v))}</p>
@@ -4249,6 +4291,7 @@ async function viewVehicle(m) {
     const avail = [av.label, av.tone];
     app.innerHTML = `
     <div class="crumb"><a href="/">Home</a> → <a href="/vehicles">Showroom</a> → ${esc(v.brand)} ${esc(v.model)} ${yearText(v)}</div>
+    ${v.isDemo ? `<div class="demo-notice" role="note"><b>Demonstration listing.</b> This page shows the manufacturer specification for this model as a showroom example. It is not a specific vehicle in stock: individual records such as VIN, chassis and engine numbers, mileage and registration are only added when a genuine vehicle is supplied and verified. The prices shown are illustrative, and this example cannot be purchased online — please enquire and our team will help you source this model.</div>` : ''}
     <div class="detail-top">
       <div class="videoshow" id="videoshow">
         <div class="videoMain" id="videoMain">${videos.length ? '' : `<div class="vid-none vid-poster"${(v.coverFull || v.cover) ? ` style="background-image:url('${esc(v.coverFull || v.cover)}')"` : ''}>${(v.coverFull || v.cover) ? '<span class="vid-none-tag">Video unavailable · view photos below</span>' : VIDEO_UNAVAILABLE}</div>`}</div>
@@ -4264,7 +4307,7 @@ async function viewVehicle(m) {
         <h1>${esc(v.brand)} ${esc(v.model)} <span style="color:var(--ink-faint)">${yearText(v)}</span></h1>
         ${Number(v.price) > 0 ? `<div class="price-line">
           <span class="price"><span class="cur">${esc(v.currency)}</span>${Number(v.price).toLocaleString()}</span>
-          <span style="color:var(--ink-faint);font-size:14.5px">Transparent pricing · the final drive-away figure is confirmed in writing before any payment.</span>
+          <span style="color:var(--ink-faint);font-size:14.5px">${v.isDemo ? 'Illustrative demonstration price — this example is not for sale online.' : 'Transparent pricing · the final drive-away figure is confirmed in writing before any payment.'}</span>
         </div>` : ''}
         <div class="buy-panel">
           <div class="buy-panel-head">
@@ -4315,17 +4358,28 @@ async function viewVehicle(m) {
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:34px" class="spec-2col">
         <div><table class="spec-table">${
           [
-            ['Manufacturer', v.brand], ['Model', v.model], ['Year', v.year], ['Selling price', priceText(v.price, v.currency)],
-            ['Mileage', mileageText(v) || 'Available on request'], ['Engine', v.engine], ['Transmission', v.transmission], ['Fuel type', v.fuel],
-            ['Body type', v.bodyType], ['Exterior colour', v.exteriorColor], ['Interior colour', v.interiorColor],
-            ['VIN', realSpec(v.vin) || 'Available on request'], ['Condition', v.condition], ['Registration', v.registration], ['Location', realSpec(v.location) || 'Available on request'],
+            ['Manufacturer', v.brand], ['Model', v.model], ['Year', v.year],
+            ['Trim and variant', v.trim || (v.spec && v.spec.trim)],
+            ['Market price', v.marketPrice > 0 ? fmtMoney(Number(v.marketPrice), v.currency || 'USD') + (v.isDemo ? ' (illustrative)' : '') : ''],
+            ['Selling price', priceText(v.price, v.currency) + (v.isDemo && Number(v.price) > 0 ? ' (illustrative demonstration price)' : '')],
+            ['Mileage', mileageText(v)], ['Engine', v.engine], ['Engine capacity', (v.spec && v.spec.engineCapacity)],
+            ['Engine number', v.engineNumber || (v.spec && v.spec.engineNumber)],
+            ['Transmission', v.transmission], ['Drivetrain', v.drivetrain || (v.spec && v.spec.drivetrain)], ['Fuel type', v.fuel],
+            ['Body type', v.bodyType], ['Number of doors', v.doors || (v.spec && v.spec.doors)], ['Number of seats', v.seats || (v.spec && v.spec.seats)],
+            ['Exterior colour', v.exteriorColor], ['Interior colour', v.interiorColor],
+            ['VIN', realSpec(v.vin)],
+            ['Chassis number', v.chassisNumber || (v.spec && v.spec.chassisNumber)],
+            ['Registration year', v.registrationYear || (v.spec && v.spec.registrationYear)],
+            ['Condition', v.condition], ['Registration', v.registration],
+            ['Country of origin', v.countryOfOrigin || (v.spec && v.spec.countryOfOrigin)],
+            ['Location', realSpec(v.location)],
           ].map(([k, x]) => [k, realSpec(x)]).filter(([, x]) => x !== '').map(([k, x]) => `<tr><td>${esc(k)}</td><td>${partAnchor(v, k, x)}</td></tr>`).join('')
         }</table></div>
         <div>
           ${realSpec(v.vin) ? `<div class="note" style="margin-top:0"><b>VIN ${esc(realSpec(v.vin))}</b> <button class="btn btn-ghost sm" id="copyVin" style="border:0;padding:2px 8px">copy</button><br>Copy the VIN and check it with any official history provider — our documentation matches it.</div>` : ''}
           <table class="spec-table">
-            <tr><td>Ownership</td><td>${esc(v.ownershipInfo || 'Available on request')}</td></tr>
-            <tr><td>Inspection</td><td>${esc(v.inspectionStatus === 'none' ? 'Report available on request' : (v.inspectionStatus === 'third_party_inspected' ? 'Third-party inspected' : 'Dealership 150-point inspected'))}</td></tr>
+            ${realSpec(v.ownershipInfo) ? `<tr><td>Ownership</td><td>${esc(realSpec(v.ownershipInfo))}</td></tr>` : ''}
+            <tr><td>Inspection</td><td>${esc(v.isDemo ? 'Demonstration listing — no individual vehicle inspection' : v.inspectionStatus === 'none' ? 'Report available on request' : (v.inspectionStatus === 'third_party_inspected' ? 'Third-party inspected' : 'Dealership 150-point inspected'))}</td></tr>
             ${(v.inspectionReport ? `<tr><td>Inspection notes</td><td>${esc(v.inspectionReport)}</td></tr>` : '')}
           </table>
         </div>

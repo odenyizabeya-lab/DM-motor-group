@@ -431,9 +431,22 @@ function vehicleOut(v, media = []) {
   const vs = [...videos].sort((a, b) => (a.position || 0) - (b.position || 0) || (a.id || 0) - (b.id || 0));
   const mainVideo = vs[0] || null;
   const cover = (v.cover_media_id && images.find((m) => m.id === v.cover_media_id)) || images[0] || null;
+  const spec = parseInspection(v.inspection_report).spec || {};
+  const specStr = (k) => (spec[k] != null && String(spec[k]).trim() !== '' ? String(spec[k]).trim() : '');
   return {
     id: v.id, slug: v.slug, status: v.status, brand: v.brand, model: v.model, year: v.year,
     price: v.price, currency: v.currency, mileage: v.mileage,
+    /* dealer specification-sheet fields, surfaced top-level so every
+     * customer page (price panel, Learn More query, spec tables) reads
+     * the same record the admin dashboard edits */
+    trim: specStr('trim'), drivetrain: specStr('drivetrain'),
+    doors: specStr('doors'), seats: specStr('seats'),
+    engineNumber: specStr('engineNumber'), chassisNumber: specStr('chassisNumber'),
+    registrationYear: specStr('registrationYear'), countryOfOrigin: specStr('countryOfOrigin'),
+    horsepower: specStr('horsepower'),
+    /* demonstration inventory: clearly labelled, never purchasable online */
+    isDemo: spec.isDemo === 'true' || spec.isDemo === true,
+    marketPrice: v.market_value_estimate != null ? Number(v.market_value_estimate) : null,
     engine: v.engine || '', transmission: v.transmission || '', fuel: v.fuel || '',
     bodyType: v.body_type || '', exteriorColor: v.exterior_color || '', interiorColor: v.interior_color || '',
     vin: v.vin || '', condition: v.condition || '', registration: v.registration || '',
@@ -510,7 +523,8 @@ const VEHICLE_STATUSES_ = ['draft', 'published', 'reserved', 'sold', 'coming_soo
  * -------------------------------------------------------------------------- */
 const SPEC_FIELDS_ = [
   'make', 'model', 'year', 'exteriorColour', 'interiorColour', 'bodyType', 'trim',
-  'engineNumber', 'vin', 'engineCapacity', 'engineType', 'fuel', 'transmission',
+  'engineNumber', 'vin', 'chassisNumber', 'countryOfOrigin', 'isDemo',
+  'engineCapacity', 'engineType', 'fuel', 'transmission', 'horsepower',
   'mileage', 'registrationYear', 'drivetrain', 'doors', 'seats', 'airConditioning',
   'navigation', 'reverseCamera', 'parkingSensors', 'sunroof', 'alloyWheels',
   'safetyFeatures', 'otherEquipment',
