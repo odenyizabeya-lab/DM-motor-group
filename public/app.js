@@ -435,7 +435,7 @@ const ytIdOf = (url) => {
 const isYtUrl = (url) => !!ytIdOf(url);
 function vidPreview(url, { cls = '', label = '', autoplay = true, poster = '', frame = false } = {}) {
   const yt = ytIdOf(url);
-  if (yt) return `<div class="vidprev vid-yt ${esc(cls)}" role="img" aria-label="${esc(label || 'Vehicle video')}" style="background-image:url('https://i.ytimg.com/vi/${esc(yt)}/hqdefault.jpg')"><span class="yt-play" aria-hidden="true">▶</span></div>`;
+  if (yt) return `<div class="vidprev vid-yt ${esc(cls)}" role="img" aria-label="${esc(label || 'Vehicle video')}"${autoplay ? ` data-yt="${esc(yt)}"` : ''} style="background-image:url('https://i.ytimg.com/vi/${esc(yt)}/hqdefault.jpg')"><span class="yt-play" aria-hidden="true">▶</span></div>`;
   if (!url) return `<div class="vid-none vid-poster"${poster ? ` style="background-image:url('${esc(poster)}')"` : ''}>${poster ? '<span class="vid-none-tag">Video unavailable · view photos</span>' : VIDEO_UNAVAILABLE}</div>`;
   /* A media fragment makes the browser show a real first frame immediately,
    * even when there is no generated thumbnail. The full file is still played
@@ -451,7 +451,48 @@ function startPreview(v) {
   const p = v.play();
   if (p && p.catch) p.catch(() => { /* autoplay may be refused - the user can press play */ });
 }
+let __ytObserver = null;
+function ytCmd(el, func) {
+  const f = el.querySelector('iframe.yt-frame');
+  try { f && f.contentWindow && f.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args: '' }), 'https://www.youtube-nocookie.com'); } catch {}
+}
+function startYtPreview(el) {
+  if (!el || !el.dataset.yt) return;
+  if (!el.dataset.loaded) {
+    el.dataset.loaded = '1';
+    const id = el.dataset.yt;
+    const iframe = document.createElement('iframe');
+    iframe.className = 'yt-frame';
+    iframe.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(id) + '?autoplay=1&mute=1&loop=1&playlist=' + encodeURIComponent(id) + '&playsinline=1&controls=0&rel=0&modestbranding=1&enablejsapi=1';
+    iframe.title = el.getAttribute('aria-label') || 'Vehicle video';
+    iframe.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture');
+    iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+    el.appendChild(iframe);
+    el.classList.add('playing');
+  } else {
+    ytCmd(el, 'playVideo');
+  }
+}
 function watchPreviews(root = document) {
+  /* embedded-video previews: load a muted looping embed when the card
+   * scrolls into view (same behaviour as uploaded-video previews) */
+  const ytEls = [...root.querySelectorAll('.vid-yt[data-yt]')].filter((el) => !el.dataset.bound);
+  if (ytEls.length) {
+    ytEls.forEach((el) => { el.dataset.bound = '1'; });
+    if (!('IntersectionObserver' in window)) {
+      ytEls.forEach(startYtPreview);
+    } else {
+      if (!__ytObserver) {
+        __ytObserver = new IntersectionObserver((entries) => {
+          for (const e of entries) {
+            if (e.isIntersecting) startYtPreview(e.target);
+            else ytCmd(e.target, 'pauseVideo');
+          }
+        }, { threshold: 0.2, rootMargin: '150px' });
+      }
+      ytEls.forEach((el) => __ytObserver.observe(el));
+    }
+  }
   const els = [...root.querySelectorAll('video[data-autoplay]')];
   if (!els.length) return;
   els.forEach((v) => {
