@@ -2607,7 +2607,7 @@ body.vd-ref.shared-landing .vd-media .videoMain .player video{object-fit:contain
 @media(max-width:760px){.foot-intl-video{width:100%}}
 /* ---- professional DM header logo (badge + wordmark) on every page ---- */
 #header .logo{gap:12px;text-decoration:none}
-#header .logo-mark{display:grid;place-items:center;width:46px;height:46px;flex:none;border-radius:12px;background:linear-gradient(135deg,#14538c,#082c5e);border:1.5px solid #c9a45c;color:#e8c877;font-family:Georgia,'Times New Roman',serif;font-weight:700;font-size:18px;letter-spacing:.5px;box-shadow:0 8px 18px -8px rgba(11,61,145,.6)}
+#header .logo-mark{display:grid;place-items:center;width:46px;height:46px;flex:none;border-radius:11px;background:linear-gradient(135deg,#dcba67,#b8913f);border:1px solid rgba(184,145,63,.65);color:#171105;font-family:var(--serif);font-weight:800;font-size:17px;letter-spacing:.5px;box-shadow:0 4px 12px -4px rgba(201,162,82,.6)}
 #header .logo-text{display:block;white-space:nowrap;font-size:17px;font-weight:700;letter-spacing:1.6px;color:#0a2c5a}
 #header .logo-text em{font-style:normal;color:#b8913f}
 body.vd-ref #header .logo-mark,body.shop-ref #header .logo-mark{display:grid;place-items:center;width:46px;height:46px}
