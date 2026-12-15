@@ -1,0 +1,12 @@
+-- Wording refresh for the remaining six customer profiles. Safe to run after 00017 (idempotent by slug).
+update public.customer_profiles set body = '“I honestly could not have asked for a better car. The paintwork gleams, the interior looks almost new, and everything works exactly as it should.”', highlights = 'Paintwork gleams and the interior looks almost new|Everything works exactly as it should|Prepared with pride — a joy to drive' where slug = 'marcus-bennett';
+
+update public.customer_profiles set body = '“First-class delivery from start to finish. The driver called ahead, arrived on time to my driveway, and patiently went through all the paperwork with me.”', highlights = 'Driver called ahead and arrived right on time|Car brought straight to my driveway|Paperwork explained patiently — never rushed' where slug = 'james-whitfield';
+
+update public.customer_profiles set body = '“The communication was wonderful. Every question got a clear, kind reply the same day, and I never felt ignored or rushed. That peace of mind meant everything.”', highlights = 'Clear, kind replies the same day to every question|Inspection and paperwork explained simply|Never ignored or rushed — real peace of mind' where slug = 'amara-okafor';
+
+update public.customer_profiles set body = '“After the long journey from Texas, it arrived absolutely spotless inside and out — just as described, right down to the handbook and spare key.”', highlights = 'Arrived absolutely spotless after the long journey|Inside and out exactly as it left Texas|Handbook and spare key included as described' where slug = 'daniel-kowalski';
+
+update public.customer_profiles set body = '“Buying a car from another continent sounded complicated, but DM Motor Group made it feel effortless. The export paperwork and shipping updates were handled professionally, and the car reached Sweden exactly as presented.”', highlights = 'Effortless buying from another continent|Export paperwork and shipping updates handled professionally|Car reached Sweden exactly as presented — every promise kept' where slug = 'lars-johansson';
+
+update public.customer_profiles set body = '“I checked it against the photos and video piece by piece — same marks, same mileage, absolutely nothing hidden. That honesty earned my complete trust.”', highlights = 'Checked against listing photos and video piece by piece|Same marks, mileage and specification — nothing hidden|Honest dealing that earns complete trust' where slug = 'oliver-thompson';

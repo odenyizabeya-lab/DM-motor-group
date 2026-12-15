@@ -1282,15 +1282,15 @@ async function viewInfo(kind) {
    fallback before/without the API, and the profile pages read from the same
    data either way. */
 const CUSTOMER_PROFILE_HIGHLIGHTS = {
-  'marcus-bennett': ['Paint, interior and tyres matched the listing photos and walkaround video', 'Car drives beautifully and feels properly looked after', 'Very happy with the quality for the money'],
+  'marcus-bennett': ['Paintwork gleams and the interior looks almost new', 'Everything works exactly as it should', 'Prepared with pride — a joy to drive'],
   'sofia-ramirez': ['Love how patiently this dealer explains everything', 'Every document arrived in order, each step explained before payment', 'No surprises from start to finish'],
-  'james-whitfield': ['Kept updated on the morning of arrival', 'Car brought directly to the driveway', 'Delivery paperwork handled smoothly and quickly'],
-  'amara-okafor': ['Clear written replies the same day', 'Questions about inspection notes and paperwork handled patiently', 'Friendly and never pushy'],
-  'daniel-kowalski': ['Arrived spotless, inside and out', 'Condition matched how the car left Texas', 'Handbook and spare key exactly as described'],
+  'james-whitfield': ['Driver called ahead and arrived right on time', 'Car brought straight to my driveway', 'Paperwork explained patiently — never rushed'],
+  'amara-okafor': ['Clear, kind replies the same day to every question', 'Inspection and paperwork explained simply', 'Never ignored or rushed — real peace of mind'],
+  'daniel-kowalski': ['Arrived absolutely spotless after the long journey', 'Inside and out exactly as it left Texas', 'Handbook and spare key included as described'],
   'emily-hart': ['Website made comparing cars and prices easy', 'Sharper price than two local dealers, nothing added at the last minute', 'Bicycle for my daughter arrived safely too', 'Paperwork took an extra day — with updates throughout'],
-  'lars-johansson': ['Export paperwork and final documents handled clearly', 'Shipping updates provided on schedule', 'Car left the US exactly as presented'],
+  'lars-johansson': ['Effortless buying from another continent', 'Export paperwork and shipping updates handled professionally', 'Car reached Sweden exactly as presented — every promise kept'],
   'priya-nair': ['Arrived four days later than the first estimate', 'Messages answered right away while waiting', 'Delighted with the car overall — allow a little buffer on timing'],
-  'oliver-thompson': ['Listing photos and video matched the car piece by piece', 'Same marks, mileage and spec as described', 'Would recommend DM Motor Group'],
+  'oliver-thompson': ['Checked against listing photos and video piece by piece', 'Same marks, mileage and specification — nothing hidden', 'Honest dealing that earns complete trust'],
   'charlotte-dubois': ['Smooth from first enquiry to handover', 'Honest photos and clear pricing', 'Follow-up afterwards — and my first call for the next car'],
 };
 let customerProfileCache = null;
