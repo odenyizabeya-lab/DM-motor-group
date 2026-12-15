@@ -2315,6 +2315,7 @@ body.shop-ref .home-rev-summary{margin:0 0 16px}
 .v-rate-avatar{width:22px;height:22px;border-radius:50%;object-fit:cover;vertical-align:-6px;margin:0 3px 0 4px;border:2px solid #e9ce8f;background:#eef2f7}
 /* adaptive video boxes: width-driven for landscape, height-driven for portrait (JS sets --v-ratio-num + aspect-ratio per video) */
 .videoMain{width:min(100%,calc(92dvh*var(--v-ratio-num,1.7778)));margin-left:auto;margin-right:auto}
+body.vd-ref .vd-media{width:min(100%,calc(92dvh*var(--v-ratio-num,1.7778)));margin-left:auto;margin-right:auto}
 .player{width:min(100%,calc(92dvh*var(--v-ratio-num,1.7778)));margin-left:auto;margin-right:auto;aspect-ratio:var(--v-ratio,16/9)}
 .videoMain .player{width:100%;margin:0}
 .promo-video .player{width:100%}

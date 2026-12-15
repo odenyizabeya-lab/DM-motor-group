@@ -859,6 +859,8 @@ function fitVideoBox(v) {
     if (!target) return;
     target.style.aspectRatio = `${v.videoWidth} / ${v.videoHeight}`;
     target.style.setProperty('--v-ratio-num', ratio.toFixed(4));
+    const media = v.closest('.vd-media');
+    if (media) media.style.setProperty('--v-ratio-num', ratio.toFixed(4));
     if (player && player !== target) {
       player.style.setProperty('--v-ratio-num', ratio.toFixed(4));
       player.style.aspectRatio = `${v.videoWidth} / ${v.videoHeight}`;
