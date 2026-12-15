@@ -1346,13 +1346,37 @@ function loadCustomerProfiles() {
         countryCode: r.countryCode || '',
       })).filter((p) => p.slug && p.name);
       if (!customerProfileCache.length) { customerProfileCache = null; return null; }
-      const grid = document.querySelector('.site-rev-grid');
-      const cta = grid ? grid.querySelector('.site-rev-cta') : null;
-      if (grid) grid.innerHTML = customerProfileCache.map(customerCardHtml).join('') + (cta ? cta.outerHTML : '');
+      renderSiteReviewGrid();
       return customerProfileCache;
     }).catch(() => null);
   }
   return customerProfilesPromise;
+}
+/* Site-wide section shows at most 3 profiles per page (rotated by pathname,
+   excluding the profile being viewed on its own page). The /reviews hub and
+   profile pages keep using the full list via customerProfilesAll(). */
+function selectSiteProfiles(list) {
+  if (!Array.isArray(list) || list.length <= 3) return list || [];
+  let pool = list;
+  const m = location.pathname.match(/^\/reviews\/([a-z0-9-]+)/);
+  if (m) pool = pool.filter((p) => p.slug !== m[1]);
+  const limit = m ? 2 : 3;
+  if (pool.length <= limit) return pool;
+  const start = vehicleHashIndex(location.pathname, 0, pool.length);
+  const out = [];
+  for (let i = 0; i < limit; i++) out.push(pool[(start + i) % pool.length]);
+  return out;
+}
+function renderSiteReviewGrid() {
+  const grid = document.querySelector('#siteReviews .site-rev-grid');
+  if (!grid) return;
+  const cta = grid.querySelector('.site-rev-cta');
+  if (customerProfileCache && customerProfileCache.length) {
+    grid.innerHTML = selectSiteProfiles(customerProfileCache).map(customerCardHtml).join('') + (cta ? cta.outerHTML : '');
+  } else {
+    const selected = new Set(selectSiteProfiles(customerProfilesAll()).map((p) => p.slug));
+    grid.querySelectorAll('.site-rev-card[data-slug]').forEach((c) => { c.style.display = selected.has(c.dataset.slug) ? '' : 'none'; });
+  }
 }
 let templatePoolCache = null;
 let templateProfilesPromise = null;
@@ -2119,7 +2143,7 @@ async function doRoute(path, initial = false, fromPopState = false) {
   document.body.classList.remove('shop-ref', 'shop-showroom');
   if (match) {
     match.re.test(url.pathname); const m = url.pathname.match(match.re);
-    cardReviewerUsed.clear(); templateUsedSlugs.clear();
+    cardReviewerUsed.clear(); templateUsedSlugs.clear(); renderSiteReviewGrid();
     match.title && title(match.title);
     app.innerHTML = `<div class="dm-loader" role="status" aria-live="polite">
       <div class="dm-loader-mark">DM</div>
