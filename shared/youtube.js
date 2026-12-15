@@ -327,7 +327,19 @@ export function buildMetadata(v, baseUrl, settings, opts = {}) {
   const featureLines = bulletList(v.features, 12, 700);
   const safetyLines = bulletList(v.safety_features, 8, 400);
   const bodyTag = String(v.body_type || '').replace(/[^A-Za-z0-9]/g, '');
-  const hashtags = ['#DMMotorGroup', '#USA', '#UnitedStates', '#Europe', '#UK', '#' + String(v.brand || '').replace(/[^A-Za-z0-9]/g, ''), '#' + String(v.model || '').replace(/[^A-Za-z0-9]/g, ''), v.year ? `#${v.year}Car` : null, bodyTag ? `#${bodyTag}` : null, '#CarsForSale', '#LuxuryCars', '#BuyCarsUSA', '#CarsInUSA', '#CarDealer', '#VehiclePresentation', '#InternationalShipping', '#CarForSaleUSA'].filter(Boolean).join(' ');
+  /* Rotating buyer places: every video tags DIFFERENT US states/cities and
+   * European places (by vehicle id) so the whole collection covers every
+   * market place buyers search in — never the same places every time. */
+  const US_STATES = ['Texas', 'California', 'Florida', 'New York', 'Georgia', 'Illinois', 'Arizona', 'Nevada', 'Ohio', 'Michigan', 'North Carolina', 'Virginia', 'Washington', 'Massachusetts', 'Colorado', 'Tennessee', 'Indiana', 'Missouri', 'Maryland', 'Wisconsin', 'Minnesota', 'Pennsylvania', 'New Jersey', 'South Carolina', 'Louisiana', 'Kentucky', 'Oklahoma', 'Connecticut', 'Utah', 'Iowa', 'Arkansas', 'Kansas', 'Mississippi', 'New Mexico', 'Nebraska', 'Idaho', 'West Virginia', 'Hawaii', 'New Hampshire', 'Maine', 'Montana', 'Rhode Island', 'Delaware', 'South Dakota', 'North Dakota', 'Alaska', 'Vermont', 'Wyoming'];
+  const US_CITIES = ['New York', 'Los Angeles', 'Miami', 'Houston', 'Dallas', 'Atlanta', 'Chicago', 'Washington DC', 'San Francisco', 'Las Vegas', 'Seattle', 'Denver', 'Phoenix', 'Boston'];
+  const EU_PLACES = ['London', 'Manchester', 'Birmingham', 'Paris', 'Berlin', 'Munich', 'Amsterdam', 'Brussels', 'Madrid', 'Rome', 'Stockholm', 'Oslo', 'Zurich', 'Vienna', 'Warsaw', 'Prague', 'Dublin', 'Lisbon', 'Barcelona', 'Milan', 'United Kingdom', 'Germany', 'France', 'Italy', 'Spain', 'Netherlands', 'Belgium', 'Switzerland', 'Sweden', 'Norway', 'Ireland', 'Poland'];
+  const rot = (arr, seed, n) => Array.from({ length: n }, (_, i) => arr[(seed + i) % arr.length]);
+  const vidNum = Number(v.id) || 0;
+  const placeStates = rot(US_STATES, vidNum, 3);
+  const placeCities = rot(US_CITIES, vidNum * 2, 2);
+  const placeEurope = rot(EU_PLACES, vidNum * 3, 2);
+  const placeTags = [...placeStates, ...placeCities, ...placeEurope].map((p) => `cars for sale in ${p}`);
+  const hashtags = ['#DMMotorGroup', '#USA', '#UnitedStates', '#Europe', '#UK', '#' + String(v.brand || '').replace(/[^A-Za-z0-9]/g, ''), '#' + String(v.model || '').replace(/[^A-Za-z0-9]/g, ''), v.year ? `#${v.year}Car` : null, bodyTag ? `#${bodyTag}` : null, placeStates[0] ? '#' + placeStates[0].replace(/[^A-Za-z0-9]/g, '') : null, placeEurope[0] ? '#' + placeEurope[0].replace(/[^A-Za-z0-9]/g, '') : null, '#CarsForSale', '#LuxuryCars', '#BuyCarsUSA', '#CarsInUSA', '#CarDealer', '#VehiclePresentation', '#InternationalShipping', '#CarForSaleUSA'].filter(Boolean).join(' ');
   const research = opts.research || {};
   const trendLine = research.grounded && Array.isArray(research.phrases) && research.phrases.length
     ? `Popular right now in the USA & Europe: ${research.phrases.slice(0, 5).join(' · ')}`
@@ -401,18 +413,14 @@ export function buildMetadata(v, baseUrl, settings, opts = {}) {
     v.brand, v.model, `${v.brand} ${v.model} for sale`, v.year ? `${v.year} ${v.brand} ${v.model}` : null,
     /* researched buyer-search phrases first so the 24-tag cap keeps them */
     ...((opts.research && opts.research.phrases) || []),
-    `${v.brand} for sale USA`, `luxury ${v.body_type || 'cars'} for sale`, 'cars for sale in USA', 'cars for sale in Europe',
-    'buy cars from USA dealer', 'buy car in Europe', 'USA car dealer', 'American cars for sale', 'European car buyers',
-    'international car shipping', 'export cars from USA', 'DM Motor Group', 'dmmotorgroup.com',
+    `${v.brand} for sale USA`, 'cars for sale in USA', 'cars for sale in Europe',
+    'DM Motor Group', 'dmmotorgroup.com',
+    /* rotating places: 3 US states + 2 US cities + 2 European places,
+     * different on every video by vehicle id */
+    ...placeTags,
+    `luxury ${v.body_type || 'cars'} for sale`, 'buy cars from USA dealer', 'buy car in Europe', 'USA car dealer', 'American cars for sale', 'European car buyers',
+    'international car shipping', 'export cars from USA',
     'United States', 'USA', 'Europe', 'UK',
-    /* rotating buyer-city tags: each video tags a different set of USA (and
-     * European) places so the collection covers every major market place */
-    ...(() => {
-      const CITIES = ['New York', 'Los Angeles', 'Miami', 'Houston', 'Dallas', 'Atlanta', 'Chicago', 'Washington DC', 'San Francisco', 'Las Vegas', 'Seattle', 'Denver', 'Phoenix', 'Boston', 'London', 'Manchester', 'Birmingham', 'Paris', 'Berlin', 'Munich', 'Amsterdam', 'Brussels', 'Madrid', 'Rome', 'Stockholm', 'Oslo', 'Zurich', 'Toronto', 'Vancouver'];
-      const start = (Number(v.id) || 0) % CITIES.length;
-      return Array.from({ length: 6 }, (_, i) => `${CITIES[(start + i) % CITIES.length]} cars for sale`);
-    })(),
-    'Germany', 'France',
     ...((settings && settings.tags) || []),
   ].filter(Boolean).map((t) => String(t).trim().replace(/^#+/, '').replace(/[<>"\r\n]/g, '').trim()).filter(Boolean))];
   /* YouTube rejects keywords whose total length exceeds 500 chars —
