@@ -2276,6 +2276,25 @@ body.shop-ref .home-rev-summary{margin:0 0 16px}
 .site-rev-who p{font-size:13px;color:var(--ink-faint)}
 .site-rev-verified{display:inline-flex;align-items:center;gap:4px;margin-top:5px;font-size:11px;font-weight:700;letter-spacing:.3px;color:#177245;background:#e2f4e4;border-radius:99px;padding:2px 9px;white-space:nowrap}
 .rev-verified-inline{color:#177245;font-weight:700;white-space:nowrap}
+/* vehicle pages: big full-width video + larger write-up/cards (desktop/tablet) */
+@media(min-width:768px){
+  body.vd-ref .vd-column{max-width:min(1180px,100%)}
+  body.vd-ref .vd-info{max-width:820px;margin:0 auto}
+  body.vd-ref .vd-title{font-size:30px}
+  body.vd-ref .vd-sub{font-size:16px}
+  body.vd-ref .vd-rev-quote p{font-size:15px;line-height:1.6}
+  body.vd-ref .vd-rev-foot{font-size:14px}
+  body.vd-ref .vd-spec-txt b{font-size:12.5px}
+  body.vd-ref .vd-spec-txt small{font-size:12px}
+  body.vd-ref .vd-price{font-size:28px}
+  body.vd-ref .vd-fin{font-size:16px}
+  body.vd-ref .vd-avail-note{font-size:15px}
+  body.vd-ref .vd-btn{min-height:48px;font-size:12.5px}
+}
+@media(max-width:767px){
+  body.vd-ref .vd-media{width:calc(100% + 32px);margin-left:-16px;border-left:0;border-right:0;border-radius:0}
+  body.vd-ref.shared-landing .vd-media{width:100%;margin-left:0;border-radius:12px}
+}
 /* per-car customer excerpt on vehicle cards (different customer per car) */
 .v-rate-profile{display:block;margin:2px 0 0}
 .v-rate-profile .v-stars{margin-right:6px}
