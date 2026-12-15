@@ -280,7 +280,10 @@ async function loadPartsGallery(v, videoUrl) {
         try { blobs = await vfGetFrames(v.id, videoUrl) || []; } catch {}
       }
       if (!blobs.length) {
-        box.innerHTML = `<div class="empty" style="grid-column:1/-1"><b>No video available.</b>Upload a walkaround video to generate the component gallery.</div>`;
+        const photoItems = ((v && v.media) || []).filter((m) => m.type === 'image' && m.url);
+        box.innerHTML = photoItems.length
+          ? `<div class="co-thumbs" style="grid-column:1/-1">${photoItems.slice(0, 8).map((m) => `<a href="${esc(m.url)}" target="_blank" rel="noopener"><img src="${esc(m.url)}" alt="${esc(m.caption || 'Vehicle photo')}" loading="lazy"></a>`).join('')}</div>`
+          : `<div class="vid-none" style="grid-column:1/-1;min-height:160px" aria-hidden="true">${carIconSvg}</div>`;
         return;
       }
       const frames = [];
@@ -536,7 +539,8 @@ function markNav() {
  * The showroom shows real vehicle videos only: no static photographs, no
  * image galleries, no slideshows. Previews load lazily and only start when
  * they scroll into view, which keeps the page fast and the layout stable. */
-const VIDEO_UNAVAILABLE = 'Vehicle video currently unavailable';
+const VIDEO_UNAVAILABLE = 'Vehicle presentation';
+const carIconSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 16l1.4-5.2A2 2 0 0 1 8.3 9.3h7.4a2 2 0 0 1 1.9 1.5L19 16v4h-2.6v-2H7.6v2H5z"/><circle cx="7.6" cy="18" r="1.7"/><circle cx="16.4" cy="18" r="1.7"/></svg>';
 let __vidObserver = null;
 /* "Learn more about this vehicle" — Google + Wikipedia shortcuts whose
  * queries are built from THIS vehicle's own year/make/model (and trim only
@@ -578,7 +582,7 @@ const isYtUrl = (url) => !!ytIdOf(url);
 function vidPreview(url, { cls = '', label = '', autoplay = true, poster = '', frame = false } = {}) {
   const yt = ytIdOf(url);
   if (yt) return `<div class="vidprev vid-yt ${esc(cls)}" role="img" aria-label="${esc(label || 'Vehicle video')}"${autoplay ? ` data-yt="${esc(yt)}"` : ''} style="background-image:url('https://i.ytimg.com/vi/${esc(yt)}/hqdefault.jpg')"><span class="yt-play" aria-hidden="true">▶</span></div>`;
-  if (!url) return `<div class="vid-none vid-poster"${poster ? ` style="background-image:url('${esc(poster)}')"` : ''}>${poster ? '<span class="vid-none-tag">Video unavailable · view photos</span>' : VIDEO_UNAVAILABLE}</div>`;
+  if (!url) return poster ? `<img class="vidprev ${esc(cls)}" src="${esc(poster)}" alt="" loading="lazy">` : `<div class="vid-none vid-poster" aria-hidden="true">${carIconSvg}</div>`;
   /* A media fragment makes the browser show a real first frame immediately,
    * even when there is no generated thumbnail. The full file is still played
    * from the beginning in the viewer (which uses the original, clean URL). */
@@ -644,7 +648,7 @@ function watchPreviews(root = document) {
       v.dataset.failed = '1';
       const msg = document.createElement('div');
       msg.className = 'vid-none';
-      msg.textContent = VIDEO_UNAVAILABLE;
+      msg.innerHTML = carIconSvg;
       if (v.parentElement) v.parentElement.appendChild(msg);
       v.style.display = 'none';
     });
@@ -938,7 +942,7 @@ function videoPlayer(url, poster, { caption = '', autoPlay = false, loop = false
     el.classList.add('failed');
     const msg = document.createElement('div');
     msg.className = 'vid-none';
-    msg.textContent = VIDEO_UNAVAILABLE;
+    msg.innerHTML = carIconSvg;
     el.appendChild(msg);
     if (onError) { try { onError(); } catch (e) { console.error(e); } }
   };
@@ -2659,7 +2663,7 @@ async function viewHome() {
     let pi = 0;
     const slideHtml = (v) => `
       <div class="promo-slide promo-fade">
-        <div class="promo-media">${v.mainVideo ? vidPreview(v.mainVideo, { label: `${esc(v.brand)} ${esc(v.model)} video`, poster: v.coverFull || v.cover || '' }) : (v.coverFull || v.cover ? `<img src="${esc(v.coverFull || v.cover)}" alt="${esc(v.brand)} ${esc(v.model)}">` : '<div class="vid-none">Video presentation</div>')}</div>
+        <div class="promo-media">${vidPreview(v.mainVideo || '', { label: `${esc(v.brand)} ${esc(v.model)} video`, poster: v.coverFull || v.cover || '' })}</div>
         <div class="promo-info">
           <span class="promo-kicker">Featured Vehicle</span>
           <h3 class="promo-name">${esc(v.brand)} ${esc(v.model)} ${esc(yearText(v))}</h3>
@@ -3631,7 +3635,7 @@ async function checkoutModal(v) {
   modal(`<h2>Buy ${esc(v.brand)} ${esc(v.model)} ${yearText(v)}</h2>
     <div class="bn-vehicle" style="display:flex;gap:14px;align-items:center;margin-bottom:16px">
       <div style="width:88px;height:66px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;overflow:hidden;flex:none">
-        ${v.cover ? `<img src="${esc(v.cover)}" style="width:100%;height:100%;object-fit:cover">` : `<div style="width:100%;height:100%;display:grid;place-items:center;color:var(--ink-faint);font-size:12.5px">No photo</div>`}
+        ${v.cover ? `<img src="${esc(v.cover)}" style="width:100%;height:100%;object-fit:cover">` : (v.mainVideo ? vidPreview(v.mainVideo, { cls: 'bn-thumb-vid', label: `${v.brand} ${v.model} video`, autoplay: false, frame: true }) : `<div style="width:100%;height:100%;display:grid;place-items:center;color:var(--ink-faint)"><span style="width:34px;height:34px;display:block">${carIconSvg}</span></div>`)}
       </div>
       <div>
         <div style="font-size:12.5px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-faint)">Vehicle</div>
@@ -3753,7 +3757,7 @@ async function viewCheckout(m) {
         <section class="checkout-card co-step" id="coStep1">
           ${stepHead(1, 'Review vehicle', 'This is the exact vehicle record you are purchasing.')}
           <div class="co-vehicle">
-            <div class="co-photo">${cover ? `<img src="${esc(cover)}" alt="${esc(v.brand)} ${esc(v.model)}">` : '<span>No photo available</span>'}</div>
+            <div class="co-photo">${cover ? `<img src="${esc(cover)}" alt="${esc(v.brand)} ${esc(v.model)}">` : (v.mainVideo ? vidPreview(v.mainVideo, { label: `${v.brand} ${v.model} video`, autoplay: false, frame: true }) : `<span class="co-photo-fallback" aria-hidden="true">${carIconSvg}</span>`)}</div>
             <div class="co-vehicle-info">
               <span class="status ${esc(v.status)}">${v.status === 'published' ? 'Available now' : esc(v.status)}</span>
               <h3>${esc(v.brand)} ${esc(v.model)} ${esc(yearText(v))}</h3>
@@ -5190,7 +5194,7 @@ async function viewVehicle(m) {
       <a class="vd-back" href="/vehicles" aria-label="Back to Showroom"><span aria-hidden="true">←</span> Back to Showroom</a>
       <nav class="vd-crumb" aria-label="Breadcrumb"><a href="/vehicles">Showroom</a><span aria-hidden="true">›</span><span aria-current="page">${esc(v.brand)} ${esc(v.model)}</span></nav>
       <div class="videoshow vd-media" id="videoshow">
-        <div class="videoMain" id="videoMain">${videos.length ? '' : `<div class="vid-none vid-poster"${(v.coverFull || v.cover) ? ` style="background-image:url('${esc(v.coverFull || v.cover)}')"` : ''}>${(v.coverFull || v.cover) ? '<span class="vid-none-tag">Video unavailable · view photos below</span>' : VIDEO_UNAVAILABLE}</div>`}</div>
+        <div class="videoMain" id="videoMain">${videos.length ? '' : `${photos.length ? `<img class="vd-photo-hero" src="${esc(photos[0].url)}" alt="${esc(v.brand + ' ' + v.model)}">` : `<div class="vid-none vid-poster"${(v.coverFull || v.cover) ? ` style="background-image:url('${esc(v.coverFull || v.cover)}')"` : ''} aria-hidden="true">${carIconSvg}</div>`}`}</div>
         ${(v.isFeatured || videos.length || isInspected || (ratingVals.length >= 5 && avgRating >= 4.5)) ? `<div class="vd-media-badges">${v.isFeatured ? '<span class="vd-badge">▶ Featured</span>' : ((ratingVals.length >= 5 && avgRating >= 4.5) ? '<span class="vd-badge">▶ Top Rated</span>' : (videos.length ? '<span class="vd-badge">▶ Walkaround Video</span>' : ''))}${isInspected ? '<span class="vd-badge">✓ Verified Vehicle</span>' : ''}</div>` : ''}
         ${videos.length > 1 ? `<div class="vd-dots" id="vdDots">${videos.map((x, i) => `<button type="button" class="vd-dot${i === 0 ? ' on' : ''}" data-vi="${i}" aria-label="Play video ${i + 1} of ${videos.length}"></button>`).join('')}</div><span class="vd-counter" id="vdCounter">1 of ${videos.length}</span>` : ''}
         ${videos.length > 1 ? `<div class="videoList" id="videoList">${videos.map((x, i) => `<button class="vchip${i === 0 ? ' on' : ''}" data-vi="${i}">▶ Video ${i + 1}${x.caption ? ' · ' + esc(x.caption) : ''}</button>`).join('')}</div>` : ''}
@@ -5571,7 +5575,7 @@ async function viewVideos() {
     <p style="color:var(--ink-dim);max-width:70ch">Every film here is the complete, original presentation as recorded by our team — never split into short clips and never cropped to hide part of the vehicle. Press play to watch in full with sound, and use ⛶ for full-screen. Portrait and landscape recordings supported.</p>
   </div></div>
   <div class="vid-count" id="vidCount">Showing ${shown} of ${items.length} video${items.length === 1 ? '' : 's'}</div>
-  <div class="vidpage-grid" id="vidGrid">${items.slice(0, shown).map(videoCard).join('') || '<div class="empty" style="grid-column:1/-1"><b>No videos published yet</b>Videos uploaded through the admin dashboard appear here and on vehicle pages automatically.</div>'}</div>
+  <div class="vidpage-grid" id="vidGrid">${items.slice(0, shown).map(videoCard).join('') || '<div class="empty" style="grid-column:1/-1"><b>Vehicle presentations coming soon</b>New walkaround videos appear here and on vehicle pages automatically.</div>'}</div>
   ${shown < items.length ? `<div class="vid-more" id="vidSentinel"><button class="btn btn-ghost wide" id="vidMore">Load more videos ↓</button></div>` : ''}`;
   const grid = $('#vidGrid');
   bindVidCards(grid);

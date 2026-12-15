@@ -2507,6 +2507,10 @@ body.vd-ref.shared-landing .vd-media .videoMain .player video{object-fit:contain
 .co-photo{border-radius:12px;box-shadow:0 10px 22px -12px rgba(11,61,145,.4)}
 .co-photo-fallback{display:grid;place-items:center;width:160px;height:110px;flex:0 0 auto;background:#e8eef4;border:1px solid var(--line);border-radius:12px;color:#14538c}
 .co-photo-fallback svg{width:52px;height:52px}
+.vd-photo-hero{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.co-photo video{width:100%;height:100%;object-fit:cover;display:block}
+.bn-thumb-vid{width:100%;height:100%;object-fit:cover;display:block}
+.vid-none svg{width:54px;height:54px;opacity:.6}
 .co-method{text-transform:none;padding:16px 18px;border-radius:12px;background:#fff}
 .co-method b{text-transform:none;color:#0a2c5a;font-size:15.5px}
 .co-method p{text-transform:none;color:#47617e;line-height:1.55}
