@@ -2960,35 +2960,66 @@ async function customers() {
 /* ================================================== TESTIMONIALS */
 async function testimonials() {
   const rows = await api('/api/admin/testimonials');
+  const vehicles = await api('/api/admin/vehicles').catch(() => []);
+  const vlist = Array.isArray(vehicles) ? vehicles : (vehicles.items || vehicles.vehicles || []);
+  const vTitle = (v) => `${v.year || ''} ${v.brand || ''} ${v.model || ''}`.trim();
+  const slugOf = (t) => t.vehicleSlug || t.vehicle_slug || '';
+  const vehicleNameFor = (t) => { const s = slugOf(t); const v = s && vlist.find((x) => x.slug === s); return v ? vTitle(v) : ((t.vehicleLabel || t.vehicle_label || '') || 'No specific vehicle'); };
+  const filterValues = [...new Set(rows.map((t) => slugOf(t) || '__none__'))];
   pg.innerHTML = `
-  <div class="pg-head"><div><span class="crumb">Reputation</span><h1>Testimonials</h1></div>
-    <button class="btn btn-gold" id="addT">＋ Add collected testimonial</button></div>
-  <div class="panel">${rows.map((t) => `
-    <div class="enq-card" data-id="${t.id}">
-      <div class="top"><b>${esc(t.name)}</b><span class="status ${t.status === 'approved' ? 'published' : ''}">${t.status}</span></div>
+  <div class="pg-head"><div><span class="crumb">Reputation</span><h1>Testimonials</h1>
+    <p class="muted" style="margin-top:6px;max-width:640px">Genuine customer reviews, managed <b>per vehicle</b>. Customer-submitted reviews publish automatically on their own vehicle's page. Edit any review, move it to another vehicle, change its photo, topic or rating — or add a collected genuine review below.</p></div>
+    <button class="btn btn-gold" id="addT">＋ Add review for a vehicle</button></div>
+  <div style="margin-bottom:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label style="margin:0">Show reviews for</label>
+    <select id="t_filter" style="max-width:380px"><option value="all">All vehicles (${rows.length})</option>${filterValues.map((f) => { const sample = rows.find((t) => (slugOf(t) || '__none__') === f); return `<option value="${esc(f)}">${esc(f === '__none__' ? 'No specific vehicle' : vehicleNameFor(sample))} (${rows.filter((t) => (slugOf(t) || '__none__') === f).length})</option>`; }).join('')}</select></div>
+  <div class="panel">${rows.map((t) => { const av = t.avatarUrl || t.avatar_url || t.avatar || ''; return `
+    <div class="enq-card" data-id="${t.id}" data-vehicle="${esc(slugOf(t) || '__none__')}">
+      <div class="top"><b>${av ? `<img src="${esc(av)}" alt="" style="width:38px;height:38px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px;border:2px solid #e9ce8f">` : ''}${esc(t.name)}</b><span class="status ${t.status === 'approved' ? 'published' : ''}">${t.status}</span></div>
       <div class="msg">“${esc(t.text)}”</div>
-      <div class="muted" style="margin-top:6px">${'★'.repeat(t.rating)} · ${esc(t.location)} · ${esc(t.created_at)}</div>
+      <div class="muted" style="margin-top:6px">${'★'.repeat(+t.rating || 0)}${'☆'.repeat(5 - (+t.rating || 0))} · ${esc(t.location || '')}${t.topic ? ` · ${esc(t.topic)}` : ''} · ${esc(t.created_at || t.createdAt || '')}</div>
+      <div class="muted" style="margin-top:4px">Vehicle: <b>${esc(vehicleNameFor(t))}</b>${slugOf(t) ? ` (${esc(slugOf(t))})` : ''}</div>
       <div class="acts" style="margin-top:10px">
-        <button class="btn btn-ghost sm" data-a="pub" data-id="${t.id}">${t.status === 'approved' ? 'Unpublish' : 'Publish to website'}</button>
+        <button class="btn btn-gold sm" data-a="edit" data-id="${t.id}">Edit review</button>
+        <button class="btn btn-ghost sm" data-a="pub" data-id="${t.id}">${t.status === 'approved' ? 'Unpublish' : 'Publish'}</button>
         <button class="btn btn-danger sm" data-a="del" data-id="${t.id}">Delete</button>
       </div>
-    </div>`).join('') || '<div class="empty">No testimonials yet. Add only genuine customer feedback — this system never fabricates reviews.</div>'}</div>`;
-  $('#addT').onclick = () => modal(`<h2>Add a collected testimonial</h2><p class="muted" style="margin-bottom:12px">Record feedback collected by the dealership. Nothing is invented automatically.</p>
-    <div><label>Name</label><input id="t_name"></div><div><label>Location / context</label><input id="t_loc" placeholder="e.g. Garland, TX - bought LX 600"></div>
-    <div><label>Rating (1–5)</label><input id="t_rate" type="number" min="1" max="5" value="5"></div>
-    <div style="margin-top:8px"><label>Testimonial text</label><textarea id="t_text"></textarea></div>
-    <button class="btn btn-gold" style="margin-top:14px" id="tGo">Save (published)</button>`);
-  $('#tGo') && ($('#tGo').onclick = async () => {
-    try { await api('/api/admin/testimonials', { method: 'POST', body: { name: $('#t_name').value, location: $('#t_loc').value, rating: +$('#t_rate').value, text: $('#t_text').value, status: 'approved' } }); toast('Testimonial published on website.'); testimonials(); }
-    catch (e) { toast(e.message, true); }
-  });
-  $$('[data-a]').forEach((b) => b.onclick = async () => {
-    const id = b.dataset.id;
+    </div>`; }).join('') || '<div class="empty">No testimonials yet. Customer reviews submitted on vehicle pages appear here automatically, linked to their exact vehicle.</div>'}</div>`;
+  const TOPICS = ['Overall satisfaction', 'Vehicle quality & condition', 'Buying experience', 'Payment experience', 'Delivery experience', 'Customer service', 'Communication', 'Vehicle performance'];
+  const openTForm = (t = {}) => modal(`<h2>${t.id ? 'Edit review' : 'Add review'}</h2>
+    <p class="muted" style="margin-bottom:12px">This review will show <b>only</b> on the selected vehicle's page${t.id ? ` (currently: <b>${esc(vehicleNameFor(t))}</b>)` : ''}. Only genuine customer feedback — nothing is invented automatically.</p>
+    <div><label>Customer name *</label><input id="t_name" value="${esc(t.name || '')}"></div>
+    <div style="margin-top:8px"><label>Location</label><input id="t_loc" value="${esc(t.location || '')}" placeholder="City, Country"></div>
+    <div style="margin-top:8px;display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div><label>Rating</label><select id="t_rate">${[5, 4, 3, 2, 1].map((n) => `<option value="${n}"${(+t.rating || 5) === n ? ' selected' : ''}>${n} star${n > 1 ? 's' : ''} ${'★'.repeat(n)}</option>`).join('')}</select></div>
+      <div><label>Topic</label><select id="t_topic"><option value="">No topic</option>${TOPICS.map((tp) => `<option value="${esc(tp)}"${(t.topic || '') === tp ? ' selected' : ''}>${esc(tp)}</option>`).join('')}</select></div>
+    </div>
+    <div style="margin-top:8px"><label>Vehicle this review belongs to</label><select id="t_vehicle"><option value="">No specific vehicle (dealer review)</option>${vlist.map((v) => `<option value="${esc(v.slug)}"${slugOf(t) === v.slug ? ' selected' : ''}>${esc(vTitle(v))} (${esc(v.slug)})</option>`).join('')}</select></div>
+    <div style="margin-top:8px"><label>Profile photo URL (optional)</label><input id="t_avatar" value="${esc(t.avatarUrl || t.avatar_url || t.avatar || '')}" placeholder="https://… (leave blank for initials)"></div>
+    <div style="margin-top:8px"><label>Review text *</label><textarea id="t_text" rows="4">${esc(t.text || '')}</textarea></div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="t_published" ${t.status !== 'pending' ? 'checked' : ''} style="width:auto"> Published (visible on that vehicle's page)</label>
+    <button class="btn btn-gold" style="margin-top:14px" id="tGo">${t.id ? 'Save changes' : 'Add review'}</button>
+    <button class="btn btn-ghost" style="margin-top:14px" onclick="closeModal()">Cancel</button>`);
+  const saveT = async (t = {}) => {
+    const vs = $('#t_vehicle') ? $('#t_vehicle').value : '';
+    const vv = vs ? vlist.find((x) => x.slug === vs) : null;
+    const body = {
+      name: $('#t_name').value, location: $('#t_loc').value, rating: +$('#t_rate').value, topic: $('#t_topic').value,
+      vehicleSlug: vs, vehicleLabel: vv ? vTitle(vv) : '', avatarUrl: $('#t_avatar').value.trim(),
+      text: $('#t_text').value, status: $('#t_published').checked ? 'approved' : 'pending',
+    };
+    if (t.id) await api(`/api/admin/testimonials/${t.id}`, { method: 'PUT', body });
+    else await api('/api/admin/testimonials', { method: 'POST', body });
+    closeModal(); toast('Review saved.'); testimonials();
+  };
+  $('#addT').onclick = () => { openTForm(); $('#tGo').onclick = () => saveT().catch((e) => toast(e.message, true)); };
+  const filt = $('#t_filter');
+  if (filt) filt.onchange = () => { const f = filt.value; $$('#pg .enq-card').forEach((c) => { c.style.display = (f === 'all' || c.dataset.vehicle === f) ? '' : 'none'; }); };
+  $$('#pg [data-a]').forEach((b) => b.onclick = async () => {
+    const id = b.dataset.id; const row = rows.find((r) => String(r.id) === String(id));
     try {
-      if (b.dataset.a === 'del' && !confirm('Delete this testimonial permanently?')) return;
-      if (b.dataset.a === 'del') await api(`/api/admin/testimonials/${id}`, { method: 'DELETE' });
-      else await api(`/api/admin/testimonials/${id}`, { method: 'PUT', body: { status: (rows.find((r) => String(r.id) === id).status === 'approved') ? 'pending' : 'approved' } });
-      toast('Saved.'); testimonials();
+      if (b.dataset.a === 'edit') { openTForm(row); $('#tGo').onclick = () => saveT(row).catch((e) => toast(e.message, true)); }
+      else if (b.dataset.a === 'del') { if (!confirm(`Delete this review for ${vehicleNameFor(row)}?`)) return; await api(`/api/admin/testimonials/${id}`, { method: 'DELETE' }); toast('Review deleted.'); testimonials(); }
+      else if (b.dataset.a === 'pub') { await api(`/api/admin/testimonials/${id}`, { method: 'PUT', body: { status: row.status === 'approved' ? 'pending' : 'approved' } }); toast('Saved.'); testimonials(); }
     } catch (e) { toast(e.message, true); }
   });
 }

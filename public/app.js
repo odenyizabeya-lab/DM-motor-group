@@ -723,7 +723,7 @@ function vCard(v, opts = {}) {
       </div>
       <div class="vmeta">${[cBody || 'Motor vehicle', cMileage, v.location || 'Location on request'].filter(Boolean).map((x, i) => `${i ? '<span class="v-dot"></span>' : ''}<span>${esc(x)}</span>`).join('')}</div>
       ${v.fuel ? `<div class="specs"><span>${esc(v.fuel)}</span></div>` : ''}
-      ${vehicleCardProfileHtml(v) || (state.dealerRating && state.dealerRating.count ? `<div class="v-rate"><span class="v-stars" aria-hidden="true">${starRowG(state.dealerRating.avg)}</span><b>${state.dealerRating.avg.toFixed(1)}</b><span>(${state.dealerRating.count} Customer Reviews)</span></div>` : '')}
+      ${vehicleOwnReviewHtml(v)}
       ${vehicleTemplateChipHtml(v)}
       ${vehicleMapRowHtml(v)}
       ${cGrid}
@@ -1437,6 +1437,28 @@ function profileSnippet(text, max = 72) {
   if (t.length <= max) return t;
   const cut = t.slice(0, max + 1); const last = cut.lastIndexOf(' ');
   return (last > 40 ? cut.slice(0, last) : t.slice(0, max)).trim() + '…';
+}
+function ownReviewsForVehicle(v) {
+  const list = Array.isArray(state.testimonials) ? state.testimonials : [];
+  const label = `${yearText(v)} ${v.brand} ${v.model}`.trim();
+  return list.filter((t) => {
+    if (!t || !t.text) return false;
+    const s = t.vehicleSlug || t.vehicle_slug || '';
+    const l = t.vehicleLabel || t.vehicle_label || '';
+    return (s && s === v.slug) || (l && (l === label || l.startsWith(label + ' ')));
+  });
+}
+function vehicleOwnReviewHtml(v) {
+  if (state.testimonials === undefined) {
+    return (state.dealerRating && state.dealerRating.count) ? `<div class="v-rate"><span class="v-stars" aria-hidden="true">${starRowG(state.dealerRating.avg)}</span><b>${state.dealerRating.avg.toFixed(1)}</b><span>(${state.dealerRating.count} Customer Reviews)</span></div>` : '';
+  }
+  const revs = ownReviewsForVehicle(v);
+  if (!revs.length) {
+    return `<div class="v-rate v-rate-empty" aria-label="No customer reviews yet for this vehicle"><span class="v-stars v-stars-empty" aria-hidden="true">☆☆☆☆☆</span><a class="v-rate-none" href="/vehicles/${esc(v.slug)}">No reviews yet — write the first</a></div>`;
+  }
+  const t = revs[vehicleHashIndex(vehicleKey(v), 0, revs.length)];
+  const avg = revs.reduce((a, x) => a + (+x.rating || 0), 0) / revs.length;
+  return `<div class="v-rate v-rate-profile" role="img" aria-label="Rated ${avg.toFixed(1)} out of 5 from ${revs.length} customer review${revs.length === 1 ? '' : 's'} for this vehicle"><span class="v-stars" aria-hidden="true">${starRowG(avg)}</span><b>${avg.toFixed(1)}</b><span class="v-rate-count">(${revs.length} review${revs.length === 1 ? '' : 's'} for this vehicle)</span><p class="v-rate-quote">&ldquo;${esc(profileSnippet(t.text))}&rdquo; ${avatarHtmlG(t)}<a href="/vehicles/${esc(v.slug)}"><b>${esc(t.name)}</b>${t.location ? `, ${esc(t.location)}` : ''}</a>${t.topic ? ` · ${esc(t.topic)}` : ''}</p></div>`;
 }
 function vehicleCardProfileHtml(v) {
   const p = profileForVehicle(v, 0);
@@ -4956,7 +4978,7 @@ async function viewVehicle(m) {
     const ratingVals = testimonials.map((t) => Number(t.rating)).filter((r) => r > 0 && r <= 5);
     const avgRating = ratingVals.length ? ratingVals.reduce((a, b) => a + b, 0) / ratingVals.length : 0;
     const recommendedPct = ratingVals.length ? Math.round((100 * ratingVals.filter((r) => r >= 4).length) / ratingVals.length) : 0;
-    if (ratingVals.length) state.dealerRating = { avg: avgRating, count: testimonials.length };
+    applyDealerRating(testimonials);
     state.vdSpecs = mapSpecsG(detailsData);
     const starRow = (n) => { const f = Math.max(0, Math.min(5, Math.round(Number(n) || 0))); return '★'.repeat(f) + '☆'.repeat(5 - f); };
     currentDetailVehicle = v;
@@ -5073,11 +5095,9 @@ async function viewVehicle(m) {
     const vdVehicleTestimonials = isDemoReviews() ? testimonials : testimonials.filter((t) => t.vehicleSlug === v.slug || t.vehicle_slug === v.slug || t.vehicleLabel === vdTitle || t.vehicle_label === vdTitle);
     const vdTIdx = vdVehicleTestimonials.length > 1 ? vehicleHashIndex(vehicleKey(v), 3, vdVehicleTestimonials.length) : 0;
     const vdOrderedTestimonials = vdTIdx ? [...vdVehicleTestimonials.slice(vdTIdx), ...vdVehicleTestimonials.slice(0, vdTIdx)] : vdVehicleTestimonials;
-    const vdShownTestimonials = vdOrderedTestimonials.slice(0, vehicleCountForPool(v, 3, vdOrderedTestimonials.length));
+    const vdShownTestimonials = vdOrderedTestimonials;
     const vdShownAvg = vdShownTestimonials.length ? vdShownTestimonials.reduce((a, t) => a + (+t.rating || 0), 0) / vdShownTestimonials.length : 0;
     const vdShownRec = vdShownTestimonials.length ? Math.round((100 * vdShownTestimonials.filter((t) => +t.rating >= 4).length) / vdShownTestimonials.length) : 0;
-    const vdProfileShown = vehicleReviewSet(v, 3);
-    const vdProfileAvg = vdProfileShown.length ? vdProfileShown.reduce((a, p) => a + (+p.rating || 0), 0) / vdProfileShown.length : 0;
     app.innerHTML = `
     <div class="detail-top vd-top">
     <div class="vd-column">
@@ -5094,7 +5114,7 @@ async function viewVehicle(m) {
       <div class="detail-info vd-info">
         <h1 class="vd-title">${esc(vdTitle)}</h1>
         ${vdSub.length ? `<p class="vd-sub">${vdSub.map((s) => esc(s)).join('<span aria-hidden="true"> • </span>')}</p>` : ''}
-        ${vdShownTestimonials.length ? `<p class="vd-ratingline"><span class="vd-stars" data-rev-stars aria-hidden="true">${starRow(vdShownAvg)}</span><b data-rev-avg>${vdShownAvg.toFixed(1)}</b><a href="#vdReviewsCard" id="vdRatingLink"><span data-rev-count="paren">(${vdShownTestimonials.length} Customer Review${vdShownTestimonials.length === 1 ? '' : 's'})</span></a></p>` : (vdProfileShown.length ? `<p class="vd-ratingline"><span class="vd-stars" aria-hidden="true">${customerStarsHtml(Math.round(vdProfileAvg))}</span><b>${vdProfileAvg.toFixed(1)}</b><a href="#vdReviewsCard" id="vdRatingLink">(${vdProfileShown.length} Customer Review${vdProfileShown.length === 1 ? '' : 's'})</a></p>` : '')}
+        ${vdShownTestimonials.length ? `<p class="vd-ratingline"><span class="vd-stars" data-rev-stars aria-hidden="true">${starRow(vdShownAvg)}</span><b data-rev-avg>${vdShownAvg.toFixed(1)}</b><a href="#vdReviewsCard" id="vdRatingLink"><span data-rev-count="paren">(${vdShownTestimonials.length} Customer Review${vdShownTestimonials.length === 1 ? '' : 's'})</span></a></p>` : ''}
         ${demoBannerHtml()}
         ${vdShownTestimonials.length ? `
         <div class="vd-rev-summary">
@@ -5118,12 +5138,12 @@ async function viewVehicle(m) {
           <span data-rev-first-quote hidden></span>${vdRevQuote(vdShownTestimonials[0])}
           <div class="vd-rev-more" id="vdRevMore" hidden>${vdShownTestimonials.slice(1).map(vdRevQuote).join('')}</div>
           <p class="vd-rev-foot"><span aria-hidden="true">☆</span> Rated <span data-rev-avg>${vdShownAvg.toFixed(1)}</span>/5 from <span data-rev-count="foot">${vdShownTestimonials.length} DM Motor Group customer review${vdShownTestimonials.length === 1 ? '' : 's'}</span></p>
-        </div>` : (profileRevBlockHtml('vd', v, 3) || `
+        </div>` : `
         <div class="vd-rev-card vd-rev-empty" data-rev-empty>
           <div class="vd-rev-empty-head"><span class="vd-stars" aria-hidden="true">☆☆☆☆☆</span><b>No customer reviews yet</b></div>
           <p class="vd-rev-empty-sub">Be the first to share your experience with DM Motor Group.</p>
           <button type="button" class="vd-write-btn" data-write-review data-vehicle="${esc(vdTitle)}" data-vehicle-slug="${esc(v.slug)}">Write a Review</button>
-        </div>`)}
+        </div>`}
         ${(vdLeftCells || vdRightCells) ? `<div class="vd-specgrid">${vdLeftCells ? `<div class="vd-spec-left">${vdLeftCells}</div>` : ''}${vdRightCells ? `<div class="vd-spec-right">${vdRightCells}</div>` : ''}</div>` : ''}
         <div class="vd-price-row">
           ${Number(v.price) > 0 ? `<span class="vd-price"><span class="vd-cur">${esc(v.currency || 'USD')}</span> ${Number(v.price).toLocaleString()}</span>` : '<span class="vd-price">Price on request</span>'}

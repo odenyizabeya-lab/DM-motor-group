@@ -1592,6 +1592,8 @@ route('PUT', '/api/ai/settings', async ({ env, request }) => {
  * rate limiting, a honeypot and a duplicate guard. Reviews are the
  * customer's own words — nothing is invented or altered here. */
 const TESTIMONIAL_TOPICS = ['Vehicle quality & condition', 'Buying experience', 'Payment experience', 'Delivery experience', 'Customer service', 'Communication', 'Vehicle performance', 'Overall satisfaction'];
+const tstAvatar = (v) => { const a = String(v || '').trim().slice(0, 300); if (!a) return ''; return (/^https:\/\/[^\s"']+$/.test(a) || /^\/(assets|media|uploads)\/[^\s"']+$/.test(a)) ? a : null; };
+const tstSlug = (v) => { const s = String(v || '').trim(); return /^[a-z0-9-]+$/.test(s) ? s.slice(0, 80) : ''; };
 route('POST', '/api/testimonials', async ({ env, request, ip, ctx }) => {
   if (+(request.headers.get('content-length') || 0) > 16384) throw L.err(413, 'Request too large.');
   const rlRows = await L.rest.get(env, 'settings', {
@@ -3229,22 +3231,57 @@ route('POST', '/api/admin/testimonials', async ({ env, request }) => {
   await L.writeStaff(env, request);
   const b = await readJson(request);
   if (!b.name || !b.text) throw L.err(400, 'Name and testimonial text are required.');
-  const saved = await L.rest.insert(env, 'testimonials', {
-    name: String(b.name).trim(),
-    location: String(b.location || ''),
-    rating: Math.min(Math.max(+(b.rating) || 5, 1), 5),
-    body: String(b.text).trim(),
+  const avatar = tstAvatar(b.avatarUrl || b.avatar || b.avatar_url || '');
+  if (avatar === null) throw L.err(400, 'Profile picture must be an https image link or a site path.');
+  const topicRaw = String(b.topic || '').trim();
+  const row = {
+    name: String(b.name).trim().slice(0, 60),
+    location: String(b.location || '').slice(0, 80),
+    rating: Math.min(Math.max(Math.round(+b.rating || 5), 1), 5),
+    body: String(b.text).trim().slice(0, 2000),
     status: b.status === 'approved' ? 'approved' : 'pending',
-    vehicle_label: String(b.vehicle_label || ''),
-  });
+    vehicle_label: String(b.vehicleLabel || b.vehicle_label || '').trim().slice(0, 80),
+  };
+  const vehicleSlug = tstSlug(b.vehicleSlug || b.vehicle_slug);
+  const topic = TESTIMONIAL_TOPICS.includes(topicRaw) ? topicRaw : '';
+  const attempts = [];
+  if (avatar) attempts.push({ ...row, avatar_url: avatar, vehicle_slug: vehicleSlug, topic });
+  attempts.push({ ...row, vehicle_slug: vehicleSlug, topic }, { ...row, topic }, row);
+  let saved = null;
+  for (const attempt of attempts) { saved = await L.rest.insert(env, 'testimonials', attempt).catch(() => null); if (saved) break; }
+  if (!saved) throw L.err(500, 'Could not save testimonial. Please try again.');
   return L.json({ ok: true, id: saved && saved.id });
 });
 
 route('PUT', '/api/admin/testimonials/:id', async ({ env, request, g }) => {
   await L.writeStaff(env, request);
   const b = await readJson(request);
+  const id = +g.id || 0;
+  if (b.name !== undefined || b.text !== undefined) {
+    const rows = await L.rest.get(env, 'testimonials', { select: '*', id: `eq.${id}`, limit: '1' });
+    const existing = rows && rows[0];
+    if (!existing) throw L.err(404, 'Testimonial not found');
+    const avatar = tstAvatar(b.avatarUrl ?? b.avatar ?? b.avatar_url ?? existing.avatar_url ?? '');
+    if (avatar === null) throw L.err(400, 'Profile picture must be an https image link or a site path.');
+    const topicRaw = String(b.topic ?? existing.topic ?? '').trim();
+    const patch = {
+      name: String(b.name ?? existing.name).trim().slice(0, 60),
+      location: String(b.location ?? existing.location ?? '').slice(0, 80),
+      rating: Math.min(Math.max(Math.round(+b.rating || existing.rating || 5), 1), 5),
+      body: String(b.text ?? existing.body).trim().slice(0, 2000),
+      vehicle_label: String(b.vehicleLabel ?? b.vehicle_label ?? existing.vehicle_label ?? '').trim().slice(0, 80),
+      status: ['pending', 'approved', 'rejected'].includes(b.status) ? b.status : existing.status,
+    };
+    const vehicleSlug = tstSlug(b.vehicleSlug ?? b.vehicle_slug ?? existing.vehicle_slug);
+    const topic = TESTIMONIAL_TOPICS.includes(topicRaw) ? topicRaw : '';
+    const attempts = [{ ...patch, vehicle_slug: vehicleSlug, topic, avatar_url: avatar }, { ...patch, vehicle_slug: vehicleSlug, topic }, { ...patch, topic }, patch];
+    let done = null;
+    for (const attempt of attempts) { done = await L.rest.update(env, 'testimonials', { id: `eq.${id}` }, attempt, true).catch(() => null); if (done) break; }
+    if (!done) throw L.err(500, 'Could not save testimonial. Please try again.');
+    return L.json({ ok: true });
+  }
   if (b.status && ['pending', 'approved', 'rejected'].includes(b.status)) {
-    await L.rest.update(env, 'testimonials', { id: `eq.${+g.id || 0}` }, { status: b.status }, true);
+    await L.rest.update(env, 'testimonials', { id: `eq.${id}` }, { status: b.status }, true);
   }
   return L.json({ ok: true });
 });
