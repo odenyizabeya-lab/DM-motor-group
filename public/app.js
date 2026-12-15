@@ -3719,15 +3719,19 @@ async function viewCheckout(m) {
   const u = state.user || {};
   const canPay = bankAccounts.length > 0;
   const stepHead = (n, t, sub) => `<div class="co-step-head"><span class="co-step-num">${n}</span><div><h2>${t}</h2>${sub ? `<p class="co-step-sub">${sub}</p>` : ''}</div></div>`;
+  const bankIco = (inner) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+  const bankField = (icon, label, value, copy) => `<div class="bank-field"><div class="bank-field-head"><span class="bank-field-ico">${bankIco(icon)}</span><span>${label}</span>${copy ? `<button type="button" class="bank-copy" data-copy="${esc(copy)}" title="Copy ${esc(label)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>Copy</button>` : ''}</div><div class="bank-field-val">${esc(value)}</div></div>`;
+  const bankInstructionsHtml = `<div class="bank-instructions"><span class="bank-inst-ico" aria-hidden="true">i</span><div><h4>Payment Instructions</h4><ul><li><span class="ck2">&#10003;</span>Transfer the exact amount shown at checkout and quote your order reference as the payment reference.</li><li><span class="ck2">&#10003;</span>Our accounts team verifies every transfer before the order is confirmed.</li><li><span class="ck2">&#10003;</span>Please keep your payment receipt for verification.</li></ul></div></div>`;
   const acctBlock = (a) => `<div class="co-acct">
-      <div class="co-acct-row"><span>Bank name</span><b>${esc(a.bankName)}</b></div>
-      <div class="co-acct-row"><span>Account holder</span><b>${esc(a.accountName)}</b></div>
-      <div class="co-acct-row"><span>Account number</span><b class="co-mono">${esc(fmtBankNum(a.accountNumber))}</b></div>
-      ${a.routingNumber ? `<div class="co-acct-row"><span>Routing number</span><b class="co-mono">${esc(fmtBankNum(a.routingNumber))}</b></div>` : ''}
-      ${a.swift ? `<div class="co-acct-row"><span>SWIFT / BIC</span><b class="co-mono">${esc(a.swift)}</b></div>` : ''}
-      ${a.iban ? `<div class="co-acct-row"><span>IBAN</span><b class="co-mono">${esc(a.iban)}</b></div>` : ''}
-      <div class="co-acct-row"><span>Currency</span><b>${esc(a.currency)}</b></div>
-      ${a.branch ? `<div class="co-acct-row"><span>Bank address</span><b>${esc(a.branch)}</b></div>` : ''}
+      ${bankField('<path d="M3 21h18M5 18h14M6 18v-7M10 18v-7M14 18v-7M18 18v-7M3 11l9-6 9 6z"/>', 'Bank Name', a.bankName)}
+      ${bankField('<circle cx="12" cy="8" r="3.6"/><path d="M5 20c1.2-3.2 3.8-5 7-5s5.8 1.8 7 5"/>', 'Account Holder', a.accountName)}
+      ${bankField('<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/>', 'Account Number', fmtBankNum(a.accountNumber), a.accountNumber)}
+      ${a.routingNumber ? bankField('<path d="M4 8h13M13 4l4 4-4 4M20 16H7M11 12l-4 4 4 4"/>', 'Routing Number', fmtBankNum(a.routingNumber), a.routingNumber) : ''}
+      ${a.swift ? bankField('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/>', 'SWIFT / BIC', a.swift, a.swift) : ''}
+      ${a.iban ? bankField('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>', 'IBAN', a.iban, a.iban) : ''}
+      ${bankField('<path d="M12 3v18M16.5 7.2c-.7-1-2.3-1.6-4.5-1.6-2.8 0-4.5 1.3-4.5 3.2 0 4.3 9 2.2 9 6 0 1.9-1.9 3.1-4.5 3.1-2.2 0-3.9-.7-4.6-1.8"/>', 'Currency', a.currency)}
+      ${a.branch ? bankField('<path d="M12 21s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/>', 'Bank Address', a.branch) : ''}
+      ${bankInstructionsHtml}
       ${a.instructions ? `<p class="co-acct-note">${esc(a.instructions)}</p>` : ''}
     </div>`;
 
@@ -3818,16 +3822,21 @@ async function viewCheckout(m) {
         </section>
       </div>
 
-      <aside class="checkout-card checkout-summary">
-        <h2>Order summary</h2>
-        <div class="co-line"><span>Vehicle</span><b>${esc(v.brand)} ${esc(v.model)}</b></div>
-        <div class="co-line"><span>Year</span><b>${esc(yearText(v))}</b></div>
-        <div class="co-line"><span>Vehicle price</span><b>${fmtMoney(price, cur)}</b></div>
-        <div class="co-line"><span>Processing fees</span><b>${fmtMoney(0, cur)}</b></div>
-        <div class="co-line"><span>Delivery</span><b>Confirmed in writing<br>before dispatch</b></div>
-        <div class="co-line total"><span>Total payable</span><b>${fmtMoney(price, cur)}</b></div>
-        <p class="muted">The price above is taken from the vehicle record. No extra amount is added by this website.</p>
-        <div id="coResult"></div>
+      <aside class="checkout-card checkout-summary co-summary2">
+        <div class="co-sum-head"><span class="co-sum-clip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4a3 3 0 0 1 6 0M9 13l2 2 4-4"/></svg></span><h2>Order Summary</h2><span class="co-sum-secure"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.2-8 11-4.6-1.8-8-6-8-11V5z"/><path d="M8.8 12.2l2.2 2.2 4.2-4.4" fill="none" stroke="#052e16" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>100% Secure</span></div>
+        <div class="co-sum-body">
+          <div class="co-sum-vehicle">
+            ${v.coverFull || v.cover ? `<span class="co-sum-thumbwrap"><span class="co-sum-thumbfallback" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 16l1.4-5.2A2 2 0 0 1 8.3 9.3h7.4a2 2 0 0 1 1.9 1.5L19 16v4h-2.6v-2H7.6v2H5z"/><circle cx="7.6" cy="18" r="1.7"/><circle cx="16.4" cy="18" r="1.7"/></svg></span><img src="${esc(v.coverFull || v.cover)}" alt="${esc(v.brand + ' ' + v.model)}" onerror="this.remove()"></span>` : `<span class="co-sum-thumbfallback" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 16l1.4-5.2A2 2 0 0 1 8.3 9.3h7.4a2 2 0 0 1 1.9 1.5L19 16v4h-2.6v-2H7.6v2H5z"/><circle cx="7.6" cy="18" r="1.7"/><circle cx="16.4" cy="18" r="1.7"/></svg></span>`}
+            <div><small>Vehicle</small><b>${esc(v.brand)} ${esc(v.model)}</b></div>
+          </div>
+          <div class="co-sum-row"><span class="co-sum-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg></span><span class="co-sum-label">Year</span><b>${esc(yearText(v) || '—')}</b></div>
+          <div class="co-sum-row"><span class="co-sum-ico"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 12V4h8l9 9-8 8z"/><circle cx="8" cy="9" r="1.7" fill="#fff"/></svg></span><span class="co-sum-label">Vehicle price</span><b>${fmtMoney(price, cur)}</b></div>
+          <div class="co-sum-row"><span class="co-sum-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.2 5.2l2.1 2.1M16.7 16.7l2.1 2.1M18.8 5.2l-2.1 2.1M7.3 16.7l-2.1 2.1"/></svg></span><span class="co-sum-label">Processing fees</span><b>${fmtMoney(0, cur)}</b></div>
+          <div class="co-sum-row"><span class="co-sum-ico"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2.5 5h11v10h-11z"/><path d="M13.5 9h4.2l3 3.2V15h-7.2z"/><circle cx="6.8" cy="17.6" r="2" fill="#0a2c5a"/><circle cx="16.8" cy="17.6" r="2" fill="#0a2c5a"/></svg></span><span class="co-sum-label">Delivery</span><b>Confirmed in writing<br>before dispatch</b></div>
+          <div class="co-sum-total"><span class="co-sum-bag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6c1.1 2.1 1.1 3.1 0 4.4-1.1-1.3-1.1-2.3 0-4.4z" fill="#0a2c5a"/><path d="M7.8 7h8.4l2.5 8.6A5.6 5.6 0 0 1 13.2 21h-2.4A5.6 5.6 0 0 1 5.3 15.6z" fill="#0a2c5a"/><text x="12" y="17.5" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" font-weight="800" fill="#fff">$</text></svg></span><span class="co-sum-total-label">Total payable</span><b>${fmtMoney(price, cur)}</b></div>
+          <p class="co-sum-note"><span class="co-sum-info" aria-hidden="true">i</span><span>The price above is taken from the vehicle record. No extra amount is added by this website.</span></p>
+          <div id="coResult"></div>
+        </div>
       </aside>
     </div>
   </div>`;
@@ -3853,6 +3862,13 @@ async function viewCheckout(m) {
   ['coFinDown', 'coFinTerm', 'coFinFreq'].forEach((id) => { const el = document.getElementById(id); if (el) { el.addEventListener('input', updFinPreview); el.addEventListener('change', updFinPreview); } });
   updFinPreview();
 
+  $$('.bank-copy').forEach((b) => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy || ''); toast('Copied to clipboard.'); } catch { toast('Copy failed — please copy it manually.', true); } });
+  const sumThumb = document.querySelector('.co-sum-vehicle img');
+  if (sumThumb) {
+    const fallbackThumb = () => { sumThumb.outerHTML = '<span class="co-sum-thumbfallback" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 16l1.4-5.2A2 2 0 0 1 8.3 9.3h7.4a2 2 0 0 1 1.9 1.5L19 16v4h-2.6v-2H7.6v2H5z"/><circle cx="7.6" cy="18" r="1.7"/><circle cx="16.4" cy="18" r="1.7"/></svg></span>'; };
+    if (sumThumb.complete && sumThumb.naturalWidth === 0) fallbackThumb();
+    else sumThumb.addEventListener('error', fallbackThumb, { once: true });
+  }
   $('#coSubmit').onclick = async () => {
     const form = $('#coForm');
     if (!form.reportValidity()) return;
@@ -4084,6 +4100,7 @@ async function viewBankTransfer(m, sp) {
               <span class="bt-field-value">${esc(bank.iban)}</span>
               <button type="button" class="bt-copy" data-copy="${esc(bank.iban)}" title="Copy IBAN">Copy</button>
             </div>` : ''}
+            <div class="bank-instructions"><span class="bank-inst-ico" aria-hidden="true">i</span><div><h4>Payment Instructions</h4><ul><li><span class="ck2">&#10003;</span>Transfer the exact amount shown at checkout and quote your order reference as the payment reference.</li><li><span class="ck2">&#10003;</span>Our accounts team verifies every transfer before the order is confirmed.</li><li><span class="ck2">&#10003;</span>Please keep your payment receipt for verification.</li></ul></div></div>
             ${bank.instructions ? `<p class="co-acct-note" style="margin-top:8px">${esc(bank.instructions)}</p>` : ''}
             <div class="bt-field bt-full bt-order-ref">
               <span class="bt-field-label">Your order reference</span>
