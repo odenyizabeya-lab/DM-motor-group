@@ -3863,6 +3863,12 @@ async function viewCheckout(m) {
   updFinPreview();
 
   $$('.bank-copy').forEach((b) => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy || ''); toast('Copied to clipboard.'); } catch { toast('Copy failed — please copy it manually.', true); } });
+  const coPhotoImg = document.querySelector('.co-vehicle img');
+  if (coPhotoImg) {
+    const coPhotoFallback = () => { coPhotoImg.outerHTML = '<span class="co-photo-fallback" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 16l1.4-5.2A2 2 0 0 1 8.3 9.3h7.4a2 2 0 0 1 1.9 1.5L19 16v4h-2.6v-2H7.6v2H5z"/><circle cx="7.6" cy="18" r="1.7"/><circle cx="16.4" cy="18" r="1.7"/></svg></span>'; };
+    if (coPhotoImg.complete && coPhotoImg.naturalWidth === 0) coPhotoFallback();
+    else coPhotoImg.addEventListener('error', coPhotoFallback, { once: true });
+  }
   const sumThumb = document.querySelector('.co-sum-vehicle img');
   if (sumThumb) {
     const fallbackThumb = () => { sumThumb.outerHTML = '<span class="co-sum-thumbfallback" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 16l1.4-5.2A2 2 0 0 1 8.3 9.3h7.4a2 2 0 0 1 1.9 1.5L19 16v4h-2.6v-2H7.6v2H5z"/><circle cx="7.6" cy="18" r="1.7"/><circle cx="16.4" cy="18" r="1.7"/></svg></span>'; };
@@ -4056,54 +4062,54 @@ async function viewBankTransfer(m, sp) {
               <span class="bt-curr-chip">${esc(currency)}</span>
             </div>
             ${bank.bankName ? `<div class="bt-field">
-              <span class="bt-field-label">Bank name</span>
+              <span class="bt-field-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 18h14M6 18v-7M10 18v-7M14 18v-7M18 18v-7M3 11l9-6 9 6z"/></svg>Bank name</span>
               <span class="bt-field-value bt-large">${esc(bank.bankName)}</span>
               <button type="button" class="bt-copy" data-copy="${esc(bank.bankName)}" title="Copy bank name">Copy</button>
             </div>` : ''}
             ${bank.accountType ? `<div class="bt-field">
-              <span class="bt-field-label">Account type</span>
+              <span class="bt-field-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l9 9-8 8z"/><circle cx="8" cy="9" r="1.6"/></svg>Account type</span>
               <span class="bt-field-value">${esc(String(bank.accountType).replace(/^\w/, (c) => c.toUpperCase()))}</span>
               <button type="button" class="bt-copy" data-copy="${esc(bank.accountType)}" title="Copy account type">Copy</button>
             </div>` : ''}
             ${bank.accountHolder ? `<div class="bt-field">
-              <span class="bt-field-label">Account holder (beneficiary)</span>
+              <span class="bt-field-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c1.2-3.2 3.8-5 7-5s5.8 1.8 7 5"/></svg>Account holder (beneficiary)</span>
               <span class="bt-field-value bt-large">${esc(bank.accountHolder)}<small class="bt-beneficiary-sub">DM Motor Group</small></span>
               <button type="button" class="bt-copy" data-copy="${esc(bank.accountHolder)}" title="Copy account holder">Copy</button>
             </div>` : ''}
             ${bank.accountNumber ? `<div class="bt-field">
-              <span class="bt-field-label">Account number</span>
+              <span class="bt-field-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/></svg>Account number</span>
               <span class="bt-field-value bt-large bt-mono-num">${esc(fmtBankNum(bank.accountNumber))}</span>
               <button type="button" class="bt-copy" data-copy="${esc(bank.accountNumber)}" title="Copy account number">Copy</button>
             </div>` : ''}
             ${bank.routingNumber ? `<div class="bt-field">
-              <span class="bt-field-label">ACH routing number</span>
+              <span class="bt-field-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h13M13 4l4 4-4 4M20 16H7M11 12l-4 4 4 4"/></svg>ACH routing number</span>
               <span class="bt-field-value bt-large bt-mono-num">${esc(fmtBankNum(bank.routingNumber))}</span>
               <button type="button" class="bt-copy" data-copy="${esc(bank.routingNumber)}" title="Copy routing number">Copy</button>
             </div>` : ''}
             ${bank.bankAddress ? `<div class="bt-field bt-full">
-              <span class="bt-field-label">Bank address</span>
+              <span class="bt-field-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>Bank address</span>
               <span class="bt-field-value">${esc(bank.bankAddress)}</span>
               <button type="button" class="bt-copy" data-copy="${esc(bank.bankAddress)}" title="Copy bank address">Copy</button>
             </div>` : ''}
             <div class="bt-field">
-              <span class="bt-field-label">Currency</span>
+              <span class="bt-field-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M16.5 7.2c-.7-1-2.3-1.6-4.5-1.6-2.8 0-4.5 1.3-4.5 3.2 0 4.3 9 2.2 9 6 0 1.9-1.9 3.1-4.5 3.1-2.2 0-3.9-.7-4.6-1.8"/></svg>Currency</span>
               <span class="bt-field-value">${esc(currency)}</span>
               <button type="button" class="bt-copy" data-copy="${esc(currency)}" title="Copy currency">Copy</button>
             </div>
             ${bank.swift ? `<div class="bt-field">
-              <span class="bt-field-label">SWIFT / BIC</span>
+              <span class="bt-field-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/></svg>SWIFT / BIC</span>
               <span class="bt-field-value">${esc(bank.swift)}</span>
               <button type="button" class="bt-copy" data-copy="${esc(bank.swift)}" title="Copy SWIFT / BIC">Copy</button>
             </div>` : ''}
             ${bank.iban ? `<div class="bt-field">
-              <span class="bt-field-label">IBAN</span>
+              <span class="bt-field-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>IBAN</span>
               <span class="bt-field-value">${esc(bank.iban)}</span>
               <button type="button" class="bt-copy" data-copy="${esc(bank.iban)}" title="Copy IBAN">Copy</button>
             </div>` : ''}
             <div class="bank-instructions"><span class="bank-inst-ico" aria-hidden="true">i</span><div><h4>Payment Instructions</h4><ul><li><span class="ck2">&#10003;</span>Transfer the exact amount shown at checkout and quote your order reference as the payment reference.</li><li><span class="ck2">&#10003;</span>Our accounts team verifies every transfer before the order is confirmed.</li><li><span class="ck2">&#10003;</span>Please keep your payment receipt for verification.</li></ul></div></div>
             ${bank.instructions ? `<p class="co-acct-note" style="margin-top:8px">${esc(bank.instructions)}</p>` : ''}
             <div class="bt-field bt-full bt-order-ref">
-              <span class="bt-field-label">Your order reference</span>
+              <span class="bt-field-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l9 9-8 8z"/><circle cx="8" cy="9" r="1.6"/></svg>Your order reference</span>
               <span class="bt-field-value bt-large">${esc(reference)}</span>
               <button type="button" class="bt-copy bt-copy-wide" data-copy="${esc(reference)}" title="Copy order reference">Copy reference</button>
               <span class="bt-hint">Quote this on your transfer so we can match your payment.</span>
