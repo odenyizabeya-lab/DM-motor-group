@@ -2324,6 +2324,36 @@ body.shop-ref .home-rev-summary{margin:0 0 16px}
 .d-table tr:hover .chip,.spec-table tr:hover .chip{background:rgba(22,163,74,.24)}
 .d-sec .d-muted{color:#34465c}
 .d-sec li{color:#243447}
+/* ---- international customers footer panel (matches reference design) ---- */
+.foot-intl-wrap{padding-top:6px}
+.foot-intl-head{display:flex;gap:28px;align-items:center;justify-content:space-between;margin-bottom:24px}
+.foot-intl-text{min-width:0;flex:1}
+.foot-intl-title{font-family:var(--sans);font-size:clamp(28px,4.4vw,46px);font-weight:800;letter-spacing:.5px;line-height:1.12;color:#fff;text-transform:uppercase;margin:0}
+.foot-intl-title span{color:#2f9df6}
+.foot-intl-wrap .foot-intl-copy{color:#d3e5f7;font-size:15.5px;line-height:1.65;max-width:640px;margin-top:12px}
+.foot-intl-img{flex:none;width:min(430px,42%);height:auto;border-radius:16px;box-shadow:0 18px 40px -18px rgba(0,0,0,.65)}
+.foot-flag-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px}
+#footer .foot-flag-card{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:11px;padding:18px 10px 15px;border-radius:14px;background:linear-gradient(180deg,rgba(43,100,170,.55),rgba(17,48,99,.8));border:1px solid rgba(96,165,250,.35);text-decoration:none;transition:transform .25s ease,border-color .25s ease,background .25s ease}
+.foot-flag-card:hover{transform:translateY(-3px);border-color:rgba(125,211,252,.8);background:linear-gradient(180deg,rgba(56,124,196,.65),rgba(23,64,128,.85))}
+.foot-flag-card img{width:64px;height:42px;object-fit:cover;border-radius:5px;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.foot-flag-card>span{color:#fff;font-weight:650;font-size:14.5px;line-height:1.3;text-align:center}
+#footer .foot-flag-other{justify-content:center;gap:7px}
+.foot-flag-plus{width:30px;height:30px;border-radius:50%;border:2px solid rgba(147,197,253,.75);color:#7cc4ff;display:grid;place-items:center;font-size:19px;font-weight:700;line-height:1}
+.foot-flag-other small{color:#a8cdf5;font-size:11.5px;font-weight:600}
+.foot-intl-note{display:flex;gap:10px;align-items:center;margin-top:20px;padding-top:16px;border-top:1px solid rgba(147,197,253,.25);color:#bcd7f2;font-size:14px;line-height:1.55}
+.foot-intl-note em{font-style:italic}
+.foot-intl-info{flex:none;width:20px;height:20px;border-radius:50%;background:#2f9df6;color:#fff;display:grid;place-items:center;font-weight:800;font-style:normal;font-size:12px}
+#footer .foot-legal{border-top:1px solid rgba(147,197,253,.22);padding-top:18px;margin-top:10px}
+#footer .foot-legal-links{order:-1}
+#footer .foot-legal-links a{display:inline-block;color:#dbeafe;font-size:14px}
+#footer .foot-legal-links a:not(:last-child)::after{content:"|";margin:0 12px;color:rgba(147,197,253,.55)}
+@media(max-width:1024px){.foot-flag-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:760px){
+  .foot-intl-head{flex-direction:column;align-items:stretch}
+  .foot-intl-img{width:100%}
+  .foot-flag-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:420px){.foot-flag-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* vehicle location map row on cards */
 .v-map-row{display:flex;gap:9px;align-items:center;margin-top:9px;padding-top:9px;border-top:1px solid var(--line)}
 .v-rate-avatar{width:22px;height:22px;border-radius:50%;object-fit:cover;vertical-align:-6px;margin:0 3px 0 4px;border:2px solid #e9ce8f;background:#eef2f7}
