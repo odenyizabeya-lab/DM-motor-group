@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="DM Motor Group">
+  <defs>
+    <linearGradient id="silver" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f2f5f8"/>
+      <stop offset="1" stop-color="#a7b2c0"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="#0c0c0e"/>
+  <text x="256" y="292" text-anchor="middle" font-family="Georgia,'Times New Roman',serif" font-size="196" letter-spacing="2" fill="url(#silver)">DM</text>
+  <line x1="170" y1="362" x2="342" y2="334" stroke="#cfa14f" stroke-width="3"/>
+  <text x="262" y="408" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="31" letter-spacing="11" fill="#cfd6df">MOTOR GROUP</text>
+</svg>

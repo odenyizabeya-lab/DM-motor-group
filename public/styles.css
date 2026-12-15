@@ -2615,3 +2615,7 @@ body.vd-ref #header .logo-text,body.shop-ref #header .logo-text{display:block;wh
 body.vd-ref .vd-phone-link,body.shop-ref .vd-phone-link{display:none!important}
 body.vd-ref #header .logo,body.shop-ref #header .logo{flex:none}
 @media(max-width:560px){#header .logo-text,body.vd-ref #header .logo-text,body.shop-ref #header .logo-text{display:none}#header .logo-mark,body.vd-ref #header .logo-mark,body.shop-ref #header .logo-mark{width:40px;height:40px;font-size:16px;border-radius:10px}}
+/* ---- official DM logo image (black / silver / gold line) ---- */
+#header .logo-img{width:52px;height:52px;display:block;border-radius:10px;box-shadow:0 6px 16px -6px rgba(0,0,0,.45)}
+.foot-logo-img{width:40px;height:40px;display:block;border-radius:8px;flex:none}
+@media(max-width:560px){#header .logo-img{width:44px;height:44px;border-radius:9px}}
