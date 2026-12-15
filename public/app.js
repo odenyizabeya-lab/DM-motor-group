@@ -2471,6 +2471,14 @@ const dRow = (k, x) => {
   const val = cleanSpec(x);
   return isUnknownSpec(val) ? '' : `<tr><td>${esc(k)}</td><td>${currentDetailVehicle ? partAnchor(currentDetailVehicle, k, val, 'chip') : nvCell(val)}</td></tr>`;
 };
+/* row only when the value is real information — never generic filler text
+ * ("confirmed at handover", "presented in good order…") that reads as unfinished */
+const dRowM = (k, x) => {
+  const val = cleanSpec(x);
+  if (isUnknownSpec(val) || /confirmed at handover|to be confirmed at viewing|presented in good order in the supplied listing photographs|checked and confirmed at handover/i.test(val)) return '';
+  return `<tr><td>${esc(k)}</td><td>${currentDetailVehicle ? partAnchor(currentDetailVehicle, k, val, 'chip') : nvCell(val)}</td></tr>`;
+};
+const numOnly = (x) => { const s = cleanSpec(x); return (/\d/.test(s) && !isUnknownSpec(s)) ? s : ''; };
 function detailsBlock(d, v) {
   if (!d) return '';
   /* the dealer's own values (saved in the admin dashboard) win over the
@@ -2494,6 +2502,29 @@ function detailsBlock(d, v) {
     ['Cargo volume', spec.cargoVolume], ['Vehicle class', spec.vehicleClass],
     ['Battery range', spec.batteryRange], ['Motor power', spec.motorPower],
   ].map(([k, x]) => dRow(k, x)).join('');
+  /* Engine + condition rows built from the listing's own verified data
+   * first (dealer record wins over the generated details file), with
+   * generic filler filtered out — sections never show blank tables. */
+  const safetyText = realSpec(spec.safetyFeatures) || (v && Array.isArray(v.safetyFeatures) ? v.safetyFeatures.filter(Boolean).join(' • ') : '');
+  const equipText = realSpec(spec.otherEquipment) || (v && Array.isArray(v.features) ? v.features.filter(Boolean).join(' • ') : '');
+  const engRows = [
+    dRowM('Engine capacity', spec.engineCapacity || d.engine.capacity),
+    dRowM('Engine type', spec.engineType || (v && v.engine) || d.engine.type),
+    dRowM('Fuel type', spec.fuel || (v && v.fuel) || d.engine.fuel),
+    dRowM('Transmission', spec.transmission || (v && v.transmission) || d.engine.transmission),
+    dRow('Mileage', spec.mileage),
+    dRowM('Horsepower', numOnly(spec.horsepower || d.engine.horsepower)),
+  ].join('');
+  const condRows = [
+    dRowM('Overall condition', (v && v.condition) || d.condition.overall),
+    dRowM('Exterior condition', d.condition.exterior),
+    dRowM('Interior condition', d.condition.interior),
+    dRowM('Engine condition', d.condition.engineBay),
+    dRowM('Tyre condition', d.condition.tyres),
+    dRowM('Accident history', d.condition.accidentHistory),
+    dRowM('Visible damage', d.condition.bodywork),
+    dRowM('Mechanical issues established', d.condition.mechanicalIssues),
+  ].join('');
   return `
   ${d.mediaNotice ? `<div class="d-warn"><b>Attention - please read.</b> ${esc(d.mediaNotice)}</div>` : ''}
   <div class="d-meta">
@@ -2520,8 +2551,8 @@ function detailsBlock(d, v) {
       <div>
         <h4>Engine, performance and equipment</h4>
         <table class="d-table">
-          ${dRow('Engine capacity', spec.engineCapacity)}${dRow('Engine type', spec.engineType)}
-          ${dRow('Fuel type', spec.fuel)}${dRow('Transmission', spec.transmission)}
+          ${dRow('Engine capacity', spec.engineCapacity)}${dRow('Engine type', spec.engineType || (v && v.engine))}
+          ${dRow('Fuel type', spec.fuel || (v && v.fuel))}${dRow('Transmission', spec.transmission || (v && v.transmission))}
           ${dRow('Mileage', spec.mileage)}${dRow('Air conditioning', spec.airConditioning)}
           ${dRow('Navigation system', spec.navigation)}${dRow('Reverse camera', spec.reverseCamera)}
           ${dRow('Parking sensors', spec.parkingSensors)}${dRow('Sunroof', spec.sunroof)}
@@ -2529,40 +2560,30 @@ function detailsBlock(d, v) {
         </table>
       </div>
     </div>
-    <h4 style="margin-top:18px">Safety features</h4>
-    <p class="d-muted">${esc(spec.safetyFeatures)}</p>
-    <h4 style="margin-top:14px">Other available equipment</h4>
-    <p class="d-muted">${esc(spec.otherEquipment)}</p>
+    ${safetyText ? `<h4 style="margin-top:18px">Safety features</h4>
+    <p class="d-muted">${esc(safetyText)}</p>` : ''}
+    ${equipText ? `<h4 style="margin-top:14px">Other available equipment</h4>
+    <p class="d-muted">${esc(equipText)}</p>` : ''}
     ${extraSpec ? `<h4 style="margin-top:14px">Vehicle-type specifications</h4><table class="d-table">${extraSpec}</table>` : ''}
   </div>
 
   <div class="d-sec dv-engine">
     <h3><span class="d-num">2</span> Engine and performance</h3>
-    <table class="d-table">
-      ${dRow('Engine capacity', d.engine.capacity)}${dRow('Engine type', d.engine.type)}
-      ${dRow('Fuel type', d.engine.fuel)}${dRow('Transmission', d.engine.transmission)}
-      ${dRow('Mileage', spec.mileage)}${dRow('Horsepower', d.engine.horsepower)}
-    </table>
+    ${engRows ? `<table class="d-table">${engRows}</table>` : '<p class="d-muted">Engine details are shown in the video presentation — ask our team for the full specification.</p>'}
   </div>
 
   <div class="d-sec dv-condition">
     <h3><span class="d-num">3</span> Vehicle condition</h3>
-    <table class="d-table">
-      ${dRow('Overall condition', d.condition.overall)}${dRow('Exterior condition', d.condition.exterior)}
-      ${dRow('Interior condition', d.condition.interior)}${dRow('Engine condition', d.condition.engineBay)}
-      ${dRow('Tyre condition', d.condition.tyres)}${dRow('Accident history', d.condition.accidentHistory)}
-      ${dRow('Visible damage', d.condition.bodywork)}${dRow('Mechanical issues established', d.condition.mechanicalIssues)}
-    </table>
+    ${condRows ? `<table class="d-table">${condRows}</table>` : '<p class="d-muted">No individual condition report is recorded for this vehicle — its condition is shown in the video and confirmed at viewing.</p>'}
   </div>
 
   <div class="d-sec dv-interior">
     <h3><span class="d-num">4</span> Interior and features</h3>
     <div class="d-cols">
-      <div>
-        <h4>Confirmed in the footage</h4>
-        ${d.features.confirmed.length ? `<ul class="feat-cols">${d.features.confirmed.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
+      ${(d.features.confirmed.length || d.features.listing.length) ? `<div>
+        ${d.features.confirmed.length ? `<h4>Confirmed in the footage</h4><ul class="feat-cols">${d.features.confirmed.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
         ${d.features.listing.length ? `<h4 style="margin-top:16px">Listing equipment</h4><ul class="feat-cols">${d.features.listing.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
-      </div>
+      </div>` : ''}
       <div>
         <h4>Interior, comfort &amp; technology</h4>
         <table class="d-table">
@@ -2593,7 +2614,7 @@ function detailsBlock(d, v) {
         ? `<div class="d-est"><span>Independent market range</span><b>${esc(d.market.estimatedRange)}</b><small>${esc(d.market.bandLabel)}${conf ? ' · ' + esc(conf) : ''}${d.market.source ? ' · Source: ' + esc(d.market.source) : ''}</small></div>` : ''}
     </div>
     ${d.market.recommendedAskingPrice ? `<div class="d-rec"><span>Recommended asking price</span><b>${esc(d.market.currency)} ${Number(d.market.recommendedAskingPrice).toLocaleString()}</b></div>` : ''}
-    ${d.market.basis ? `<p class="d-muted"><b>Market source.</b> ${esc(d.market.basis)}</p>` : ''}
+    ${d.market.basis && !/no market study|no verified/i.test(d.market.basis) ? `<p class="d-muted"><b>Market source.</b> ${esc(d.market.basis)}</p>` : ''}
   </div>
 
   <div class="d-sec dv-customer">
