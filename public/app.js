@@ -725,6 +725,7 @@ function vCard(v, opts = {}) {
       ${v.fuel ? `<div class="specs"><span>${esc(v.fuel)}</span></div>` : ''}
       ${vehicleCardProfileHtml(v) || (state.dealerRating && state.dealerRating.count ? `<div class="v-rate"><span class="v-stars" aria-hidden="true">${starRowG(state.dealerRating.avg)}</span><b>${state.dealerRating.avg.toFixed(1)}</b><span>(${state.dealerRating.count} Customer Reviews)</span></div>` : '')}
       ${vehicleTemplateChipHtml(v)}
+      ${vehicleMapRowHtml(v)}
       ${cGrid}
       <div class="price-row">
         <span class="price">${Number(v.price) > 0 ? `<span class="cur">${esc(v.currency)}</span> ${Number(v.price).toLocaleString()}` : 'Price to be confirmed'}</span>
@@ -1417,6 +1418,58 @@ function vehicleCardProfileHtml(v) {
   const p = profileForVehicle(v, 0);
   if (!p) return '';
   return `<div class="v-rate v-rate-profile" role="img" aria-label="Customer review rated ${p.rating} out of 5 stars by ${esc(p.name)}"><span class="v-stars" aria-hidden="true">${customerStarsHtml(p.rating)}</span><b>${p.rating}.0</b><p class="v-rate-quote">&ldquo;${esc(profileSnippet(p.text))}&rdquo; <a href="/reviews/${esc(p.slug)}"><b>${esc(p.name)}</b>${p.location ? `, ${esc(p.location)}` : ''}</a>${p.verified ? ' <span class="site-rev-verified">&#10003; Verified Purchase</span>' : ''}</p></div>`;
+}
+const VEHICLE_CITY_PLACES = [
+  { match: /garland/i, lat: 32.9126, lon: -96.6389, z: 10, cc: 'US' },
+  { match: /dallas/i, lat: 32.7767, lon: -96.797, z: 10, cc: 'US' },
+  { match: /houston/i, lat: 29.7604, lon: -95.3698, z: 10, cc: 'US' },
+  { match: /austin/i, lat: 30.2672, lon: -97.7431, z: 10, cc: 'US' },
+  { match: /los angeles/i, lat: 34.0522, lon: -118.2437, z: 10, cc: 'US' },
+  { match: /san francisco/i, lat: 37.7749, lon: -122.4194, z: 10, cc: 'US' },
+  { match: /seattle/i, lat: 47.6062, lon: -122.3321, z: 10, cc: 'US' },
+  { match: /chicago/i, lat: 41.8781, lon: -87.6298, z: 10, cc: 'US' },
+  { match: /new york/i, lat: 40.7128, lon: -74.006, z: 10, cc: 'US' },
+  { match: /miami/i, lat: 25.7617, lon: -80.1918, z: 10, cc: 'US' },
+  { match: /atlanta/i, lat: 33.749, lon: -84.388, z: 10, cc: 'US' },
+  { match: /denver/i, lat: 39.7392, lon: -104.9903, z: 10, cc: 'US' },
+  { match: /phoenix/i, lat: 33.4484, lon: -112.074, z: 10, cc: 'US' },
+  { match: /las vegas/i, lat: 36.1699, lon: -115.1398, z: 10, cc: 'US' },
+  { match: /dubai/i, lat: 25.2048, lon: 55.2708, z: 10, cc: 'AE' },
+  { match: /london/i, lat: 51.5074, lon: -0.1278, z: 10, cc: 'GB' },
+  { match: /toronto/i, lat: 43.6532, lon: -79.3832, z: 10, cc: 'CA' },
+  { match: /sydney/i, lat: -33.8688, lon: 151.2093, z: 10, cc: 'AU' },
+];
+const COUNTRY_CENTROIDS = { US:[39,-98,3], GB:[54,-2,5], CA:[57,-102,3], DE:[51.1,10.4,5], FR:[46.6,2.5,5], AU:[-25,134,4], CH:[46.8,8.2,7], NL:[52.2,5.3,7], NO:[61,9,5], SE:[62,15,5], DK:[56,10,6], BE:[50.5,4.5,7], AT:[47.6,14.1,6], IE:[53.4,-8.2,6], NZ:[-41.8,173,5], LU:[49.8,6.1,8], FI:[64,26,5], IS:[65,-18.7,6], SG:[1.35,103.8,11], JP:[37.5,138,5], KR:[36.5,127.9,7], AE:[24.4,54.5,7], QA:[25.3,51.2,8], SA:[24,45,5], KW:[29.3,47.5,8], MC:[43.74,7.42,13], LI:[47.15,9.55,11], IT:[42.8,12.8,6], ES:[40.2,-3.6,6], PT:[39.6,-8,6], IL:[31.05,34.85,7] };
+const COUNTRY_NAMES = { US:'UNITED STATES', GB:'UNITED KINGDOM', CA:'CANADA', DE:'GERMANY', FR:'FRANCE', AU:'AUSTRALIA', CH:'SWITZERLAND', NL:'NETHERLANDS', NO:'NORWAY', SE:'SWEDEN', DK:'DENMARK', BE:'BELGIUM', AT:'AUSTRIA', IE:'IRELAND', NZ:'NEW ZEALAND', LU:'LUXEMBOURG', FI:'FINLAND', IS:'ICELAND', SG:'SINGAPORE', JP:'JAPAN', KR:'SOUTH KOREA', AE:'UNITED ARAB EMIRATES', QA:'QATAR', SA:'SAUDI ARABIA', KW:'KUWAIT', MC:'MONACO', LI:'LIECHTENSTEIN', IT:'ITALY', ES:'SPAIN', PT:'PORTUGAL', IL:'ISRAEL' };
+function vehiclePlace(v) {
+  const loc = String((v && v.location) || '');
+  const hay = `${loc} ${(v && v.countryOfOrigin) || ''}`;
+  for (const p of VEHICLE_CITY_PLACES) if (p.match.test(hay)) return { lat: p.lat, lon: p.lon, z: p.z, cc: p.cc, label: loc || 'Location on request' };
+  const up = hay.toUpperCase();
+  let cc = '';
+  for (const [code, name] of Object.entries(COUNTRY_NAMES)) { if (up.includes(name) || new RegExp(`\\b${code}\\b`).test(up)) { cc = code; break; } }
+  if (!cc) cc = 'US';
+  const c = COUNTRY_CENTROIDS[cc] || COUNTRY_CENTROIDS.US;
+  return { lat: c[0], lon: c[1], z: c[2], cc, label: loc || 'Location on request' };
+}
+function osmTileUrl(lat, lon, z) {
+  const n = Math.pow(2, z);
+  const x = Math.floor(((lon + 180) / 360) * n);
+  const rad = (lat * Math.PI) / 180;
+  const y = Math.floor(((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * n);
+  return `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
+}
+const DELIVERY_LINES = [
+  'Delivering vehicles nationwide & internationally — inspected, documented and tracked.',
+  'From our Texas showroom to your driveway, anywhere.',
+  'Insured door-to-door delivery arranged on every purchase.',
+  'Worldwide delivery handled for you, start to finish.',
+  'Buy with confidence — we deliver your vehicle to your door.',
+];
+function vehicleMapRowHtml(v) {
+  const place = vehiclePlace(v);
+  const line = DELIVERY_LINES[vehicleHashIndex(vehicleKey(v), 11, DELIVERY_LINES.length)];
+  return `<div class="v-map-row"><span class="v-map-thumb" aria-hidden="true"><img src="${osmTileUrl(place.lat, place.lon, place.z)}" alt="" width="64" height="40" loading="lazy" onerror="this.style.display='none'"><i></i></span><span class="v-map-text"><span class="v-map-loc">${flagHtml(place.cc)}<b>${esc(place.label)}</b></span><span class="v-map-line">${esc(line)}</span><span class="v-map-attr">&copy; OpenStreetMap contributors</span></span></div>`;
 }
 function profileRevBlockHtml(prefix, v, offset) {
   const pool = customerProfileCache;
