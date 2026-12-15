@@ -3052,7 +3052,8 @@ async function customerProfilesPage() {
       seen.forEach((s) => { const u = (usageBySlug[s] ||= { cards: 0, pages: 0, examples: [] }); u.pages++; });
     });
     const tplPool = templatesAll;
-    vlist.forEach((v) => { if (!tplPool.length) return; const tp = tplPool[hashIdx(keyOf(v) + '|template', 7, tplPool.length)]; const u = (usageBySlug[tp.slug] ||= { cards: 0, pages: 0, examples: [] }); u.cards++; if (u.examples.length < 3) u.examples.push(`${v.brand} ${v.model}`); });
+    const sortedTplSlugs = vlist.map((v) => v.slug).filter(Boolean).sort();
+    vlist.forEach((v) => { if (!tplPool.length) return; const rank = v.slug ? sortedTplSlugs.indexOf(v.slug) : -1; const tp = tplPool[rank >= 0 ? rank % tplPool.length : hashIdx(keyOf(v) + '|template', 7, tplPool.length)]; const u = (usageBySlug[tp.slug] ||= { cards: 0, pages: 0, examples: [] }); u.cards++; if (u.examples.length < 3) u.examples.push(`${v.brand} ${v.model}`); });
   } catch {}
   const usageHtml = (p) => {
     if (p.kind === 'template') { const u = usageBySlug[p.slug]; return `<div class="muted" style="margin-top:4px">Template — not published as a review${u && u.cards ? ` · assigned on ${u.cards} car card(s)${u.examples.length ? ` — e.g. ${esc(u.examples.join(', '))}` : ''}` : ''}. Use “Use as profile” to turn it into a genuine published profile.</div>`; }

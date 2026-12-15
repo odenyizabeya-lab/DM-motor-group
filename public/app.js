@@ -1375,7 +1375,8 @@ function loadTemplateProfiles() {
 function vehicleTemplateForVehicle(v) {
   const list = templatePoolCache;
   if (!Array.isArray(list) || !list.length) return null;
-  let idx = vehicleHashIndex(vehicleKey(v) + '|template', 7, list.length);
+  const fleetRank = (Array.isArray(state.fleetSlugs) && v && v.slug) ? state.fleetSlugs.indexOf(v.slug) : -1;
+  let idx = fleetRank >= 0 ? fleetRank % list.length : vehicleHashIndex(vehicleKey(v) + '|template', 7, list.length);
   let t = list[idx];
   if (list.length > 1) {
     if (templateUsedSlugs.has(t.slug)) {
@@ -2506,6 +2507,7 @@ async function viewHome() {
   await loadTemplateProfiles();
   state.vdSpecs = mapSpecsG(detailsData);
   const vehicles = arr(allVehicles);
+  state.fleetSlugs = vehicles.map((x) => x.slug).filter(Boolean).sort();
   /* featured promotion pool: dealer-featured first, then the strongest real
    * listings (priced, with video or cover) — never placeholder vehicles */
   const featuredPool = vehicles.filter((v) => v.status === 'published' && Number(v.price) > 0);
@@ -3082,6 +3084,7 @@ async function viewShowroom(_, sp) {
       pageNo++;
     } while (pageNo <= pages && pageNo < 10000);
     loadedVehicles = allItems;
+    state.fleetSlugs = allItems.map((x) => x.slug).filter(Boolean).sort();
     cacheVehicles(allItems);
     $('#resCount').textContent = `${total} vehicle${total === 1 ? '' : 's'} found · showing all`;
     $('#sortSel').value = _q.get('sort') || 'newest';
@@ -5007,6 +5010,7 @@ async function viewVehicle(m) {
       loadCustomerProfiles(),
       loadTemplateProfiles(),
     ]);
+    state.fleetSlugs = (Array.isArray(all) ? all : []).map((x) => x.slug).filter(Boolean).sort();
     const testimonials = isDemoReviews() ? DEMO_TESTIMONIALS : (homeData && Array.isArray(homeData.testimonials) ? homeData.testimonials : []).filter((t) => t && t.text);
     const ratingVals = testimonials.map((t) => Number(t.rating)).filter((r) => r > 0 && r <= 5);
     const avgRating = ratingVals.length ? ratingVals.reduce((a, b) => a + b, 0) / ratingVals.length : 0;
@@ -5128,9 +5132,11 @@ async function viewVehicle(m) {
     const vdVehicleTestimonials = isDemoReviews() ? testimonials : testimonials.filter((t) => t.vehicleSlug === v.slug || t.vehicle_slug === v.slug || t.vehicleLabel === vdTitle || t.vehicle_label === vdTitle);
     const vdTIdx = vdVehicleTestimonials.length > 1 ? vehicleHashIndex(vehicleKey(v), 3, vdVehicleTestimonials.length) : 0;
     const vdOrderedTestimonials = vdTIdx ? [...vdVehicleTestimonials.slice(vdTIdx), ...vdVehicleTestimonials.slice(0, vdTIdx)] : vdVehicleTestimonials;
-    const vdShownTestimonials = vdOrderedTestimonials;
-    const vdShownAvg = vdShownTestimonials.length ? vdShownTestimonials.reduce((a, t) => a + (+t.rating || 0), 0) / vdShownTestimonials.length : 0;
-    const vdShownRec = vdShownTestimonials.length ? Math.round((100 * vdShownTestimonials.filter((t) => +t.rating >= 4).length) / vdShownTestimonials.length) : 0;
+    const vdFeaturedTestimonials = vdOrderedTestimonials.slice(0, 3);
+    const vdExtraTestimonials = vdOrderedTestimonials.slice(3);
+    const vdShownTestimonials = vdFeaturedTestimonials;
+    const vdShownAvg = vdOrderedTestimonials.length ? vdOrderedTestimonials.reduce((a, t) => a + (+t.rating || 0), 0) / vdOrderedTestimonials.length : 0;
+    const vdShownRec = vdOrderedTestimonials.length ? Math.round((100 * vdOrderedTestimonials.filter((t) => +t.rating >= 4).length) / vdOrderedTestimonials.length) : 0;
     app.innerHTML = `
     <div class="detail-top vd-top">
     <div class="vd-column">
@@ -5147,7 +5153,7 @@ async function viewVehicle(m) {
       <div class="detail-info vd-info">
         <h1 class="vd-title">${esc(vdTitle)}</h1>
         ${vdSub.length ? `<p class="vd-sub">${vdSub.map((s) => esc(s)).join('<span aria-hidden="true"> • </span>')}</p>` : ''}
-        ${vdShownTestimonials.length ? `<p class="vd-ratingline"><span class="vd-stars" data-rev-stars aria-hidden="true">${starRow(vdShownAvg)}</span><b data-rev-avg>${vdShownAvg.toFixed(1)}</b><a href="#vdReviewsCard" id="vdRatingLink"><span data-rev-count="paren">(${vdShownTestimonials.length} Customer Review${vdShownTestimonials.length === 1 ? '' : 's'})</span></a></p>` : ''}
+        ${vdShownTestimonials.length ? `<p class="vd-ratingline"><span class="vd-stars" data-rev-stars aria-hidden="true">${starRow(vdShownAvg)}</span><b data-rev-avg>${vdShownAvg.toFixed(1)}</b><a href="#vdReviewsCard" id="vdRatingLink"><span data-rev-count="paren">(${vdOrderedTestimonials.length} Customer Review${vdOrderedTestimonials.length === 1 ? '' : 's'})</span></a></p>` : ''}
         ${demoBannerHtml()}
         ${vdShownTestimonials.length ? `
         <div class="vd-rev-summary">
@@ -5157,20 +5163,20 @@ async function viewVehicle(m) {
             <small>Dealer Rating</small>
           </div>
           <div class="vd-rev-mid">
-            <b data-rev-count="plain">${vdShownTestimonials.length} Review${vdShownTestimonials.length === 1 ? '' : 's'}</b>
+            <b data-rev-count="plain">${vdOrderedTestimonials.length} Review${vdOrderedTestimonials.length === 1 ? '' : 's'}</b>
             <span data-rev-rec>${vdShownRec}% Recommended</span>
-            <div class="vd-avatars" data-rev-avatars>${vdShownTestimonials.slice(0, 4).map((t) => avatarHtmlG(t)).join('')}<span class="vd-ava-pill"><span data-rev-avg>${vdShownAvg.toFixed(1)}</span> rating</span></div>
+            <div class="vd-avatars" data-rev-avatars>${vdShownTestimonials.slice(0, 3).map((t) => avatarHtmlG(t)).join('')}<span class="vd-ava-pill"><span data-rev-avg>${vdShownAvg.toFixed(1)}</span> rating</span></div>
           </div>
           <div class="vd-rev-actions">
-            <a class="vd-rev-btn" href="#vdReviewsCard" id="vdReadReviews"><span data-rev-count="btn">Read Reviews (${vdShownTestimonials.length})</span> <span aria-hidden="true">→</span></a>
+            <a class="vd-rev-btn" href="#vdReviewsCard" id="vdReadReviews"><span data-rev-count="btn">Read Reviews (${vdOrderedTestimonials.length})</span> <span aria-hidden="true">→</span></a>
             <button type="button" class="vd-write-btn" data-write-review data-vehicle="${esc(vdTitle)}" data-vehicle-slug="${esc(v.slug)}">Write a Review</button>
           </div>
         </div>
         <div class="vd-rev-card" id="vdReviewsCard">
-          <button type="button" class="vd-rev-toggle" id="vdRevToggle" aria-expanded="false" aria-controls="vdRevMore"><span data-rev-count="toggle">Read Customer Reviews (${vdShownTestimonials.length})</span> <span class="vd-chev" aria-hidden="true">▾</span></button>
-          <span data-rev-first-quote hidden></span>${vdRevQuote(vdShownTestimonials[0])}
-          <div class="vd-rev-more" id="vdRevMore" hidden>${vdShownTestimonials.slice(1).map(vdRevQuote).join('')}</div>
-          <p class="vd-rev-foot"><span aria-hidden="true">☆</span> Rated <span data-rev-avg>${vdShownAvg.toFixed(1)}</span>/5 from <span data-rev-count="foot">${vdShownTestimonials.length} DM Motor Group customer review${vdShownTestimonials.length === 1 ? '' : 's'}</span></p>
+          <button type="button" class="vd-rev-toggle" id="vdRevToggle" aria-expanded="false" aria-controls="vdRevMore"><span data-rev-count="toggle">Read Customer Reviews (${vdOrderedTestimonials.length})</span> <span class="vd-chev" aria-hidden="true">▾</span></button>
+          <span data-rev-first-quote hidden></span>${vdRevQuote(vdFeaturedTestimonials[0])}
+          <div class="vd-rev-more" id="vdRevMore" hidden>${vdFeaturedTestimonials.slice(1).map(vdRevQuote).join('')}${vdExtraTestimonials.length ? `<p class="vd-rev-foot">More reviews for this vehicle</p>${vdExtraTestimonials.map(vdRevQuote).join('')}` : ''}</div>
+          <p class="vd-rev-foot"><span aria-hidden="true">☆</span> Rated <span data-rev-avg>${vdShownAvg.toFixed(1)}</span>/5 from <span data-rev-count="foot">${vdOrderedTestimonials.length} DM Motor Group customer review${vdOrderedTestimonials.length === 1 ? '' : 's'} for this vehicle</span></p>
         </div>` : `
         <div class="vd-rev-card vd-rev-empty" data-rev-empty>
           <div class="vd-rev-empty-head"><span class="vd-stars" aria-hidden="true">☆☆☆☆☆</span><b>No customer reviews yet</b></div>
