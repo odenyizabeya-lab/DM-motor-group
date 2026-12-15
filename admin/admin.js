@@ -539,7 +539,7 @@ let SPEC_DEFAULTS = null;
 async function specDefaults() {
   if (SPEC_DEFAULTS) return SPEC_DEFAULTS;
   try {
-    const r = await fetch('/details/vehicles.json?v=5');
+    const r = await fetch('/details/vehicles.json?v=6');
     SPEC_DEFAULTS = await r.json();
   } catch { SPEC_DEFAULTS = { vehicles: {} }; }
   return SPEC_DEFAULTS;

@@ -131,7 +131,16 @@ for (const v of vehicles) {
   const disclosures = [...(s.flags || [])];
   const isMismatch = (s.flags || []).some((f) => /MISMATCH|UNVERIFIABLE/.test(f));
   const isSourced = (s.flags || []).some((f) => /sourced footage|Third-party|branding|provenance/i.test(f));
-  const sp = specs.vehicles[v.slug] || {};
+  let sp = specs.vehicles[v.slug] || {};
+  if (!Object.keys(sp).length) {
+    /* listings were renamed after the research file was built (old slugs
+     * carry "-not-verified-…" suffixes): fall back to matching the
+     * researched specification by make + model + year */
+    const cleanKey = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const wantMk = cleanKey(v.brand), wantMd = cleanKey(v.model), wantYr = String(v.year || '');
+    const hit = Object.values(specs.vehicles).find((e) => e && cleanKey(e.mk) === wantMk && cleanKey(e.md) === wantMd && (!wantYr || String(e.yr) === wantYr));
+    if (hit) sp = hit;
+  }
   /* values the dealer typed in the admin dashboard override the generated file */
   const dealerSpec = parseSpec(v.inspection_report) || {};
   const sp2 = Object.assign({}, sp, dealerSpec);

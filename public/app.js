@@ -2455,7 +2455,7 @@ let __DETAILS = null;
 async function loadDetails() {
   if (__DETAILS) return __DETAILS;
   try {
-    const r = await fetch('/details/vehicles.json?v=6');
+    const r = await fetch('/details/vehicles.json?v=7');
     __DETAILS = await r.json();
   } catch (e) { __DETAILS = { vehicles: {} }; }
   return __DETAILS;
