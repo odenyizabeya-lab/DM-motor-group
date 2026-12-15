@@ -2619,3 +2619,24 @@ body.vd-ref #header .logo,body.shop-ref #header .logo{flex:none}
 #header .logo-img{width:52px;height:52px;display:block;border-radius:10px;box-shadow:0 6px 16px -6px rgba(0,0,0,.45)}
 .foot-logo-img{width:40px;height:40px;display:block;border-radius:8px;flex:none}
 @media(max-width:560px){#header .logo-img{width:44px;height:44px;border-radius:9px}}
+/* ---- floating video promotion (premium corner card) ---- */
+.dm-float-ad{position:fixed;left:18px;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:900;width:320px;max-width:calc(100vw - 24px);border-radius:18px;overflow:hidden;background:linear-gradient(180deg,#0e4488,#082c5e);border:1px solid rgba(201,164,92,.5);box-shadow:0 24px 48px -18px rgba(4,26,56,.65),0 4px 14px -4px rgba(4,26,56,.4);color:#fff;opacity:0;transform:translateY(20px) scale(.97);transition:opacity .38s ease,transform .38s cubic-bezier(.22,1,.36,1)}
+.dm-float-ad[hidden]{display:none!important}
+.dm-float-ad.in{opacity:1;transform:none}
+.dm-float-ad .dm-ad-media{position:relative;height:152px;cursor:pointer;background:#061a38;transition:opacity .34s ease}
+.dm-float-ad .dm-ad-media video{width:100%;height:100%;object-fit:cover;display:block}
+.dm-float-ad .dm-ad-live{position:absolute;top:10px;left:10px;background:linear-gradient(180deg,#dcba67,#b8913f);color:#171105;font-size:9.5px;font-weight:800;letter-spacing:1.2px;padding:5px 9px;border-radius:99px;box-shadow:0 4px 10px -4px rgba(0,0,0,.5)}
+.dm-float-ad .dm-ad-close{position:absolute;top:8px;right:8px;z-index:3;width:28px;height:28px;border-radius:50%;border:0;background:rgba(0,0,0,.5);color:#fff;font-size:14px;line-height:1;display:grid;place-items:center;cursor:pointer}
+.dm-float-ad .dm-ad-close:hover{background:rgba(0,0,0,.75)}
+.dm-float-ad .dm-ad-sound{position:absolute;right:10px;bottom:10px;z-index:3;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.5);color:#fff;display:grid;place-items:center;cursor:pointer}
+.dm-float-ad .dm-ad-sound svg{width:18px;height:18px}
+.dm-float-ad .dm-ad-body{padding:12px 16px 14px;transition:opacity .34s ease}
+.dm-float-ad.swap .dm-ad-media,.dm-float-ad.swap .dm-ad-body{opacity:0}
+.dm-float-ad .dm-ad-eyebrow{font-size:9px;font-weight:700;letter-spacing:2.2px;color:#e8c877}
+.dm-float-ad .dm-ad-title{font-family:var(--serif);font-size:20px;line-height:1.2;margin:5px 0 2px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dm-float-ad .dm-ad-price{font-size:17px;font-weight:800;color:#e8c877}
+.dm-float-ad .dm-ad-msg{font-size:12.5px;line-height:1.45;color:#bcd7f2;margin:5px 0 11px}
+.dm-float-ad .dm-ad-btn{display:block;text-align:center;text-decoration:none;background:linear-gradient(180deg,#dcba67,#b8913f);color:#171105;font-weight:800;font-size:13.5px;letter-spacing:1px;padding:11px 14px;border-radius:12px;box-shadow:0 10px 20px -10px rgba(0,0,0,.55)}
+.dm-float-ad .dm-ad-btn:hover{filter:brightness(1.06)}
+@media(max-width:640px){.dm-float-ad{left:12px;right:12px;width:auto;bottom:calc(86px + env(safe-area-inset-bottom,0px))}.dm-float-ad .dm-ad-media{height:138px}}
+@media(prefers-reduced-motion:reduce){.dm-float-ad{transition:none}.dm-float-ad .dm-ad-media,.dm-float-ad .dm-ad-body{transition:none}}

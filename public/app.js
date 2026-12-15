@@ -1975,6 +1975,207 @@ async function showIntroPromo() {
   __promoRotating = true;
 }
 
+/* ===================== floating video promotion =====================
+   A small premium corner promotion rotating real inventory videos.
+   It appears only after browsing for a while, never on checkout or
+   payment pages, never over an open modal, is easy to dismiss, and
+   stops for the session once closed or clicked through. */
+const DM_AD_FIRST_MS = 18000;
+const DM_AD_ROTATE_MS = 9000;
+const DM_AD_VISIBLE_MS = 36000;
+const DM_AD_GAP_MS = 120000;
+const DM_AD_MAX_SHOWS = 3;
+const DM_AD_MSGS = [
+  'Watch the full walkaround video on the vehicle page.',
+  'Now featured in the DM Motor Group showroom.',
+  'Explore every detail in the full presentation.',
+  'Ready for purchase and worldwide delivery.',
+  'See it in motion — then make it yours.',
+];
+let __dmAd = null;
+function dmAdBlocked(path) {
+  const p = path || location.pathname;
+  if (/^\/(checkout|bank-transfer|payment|account)(\/|$)/.test(p)) return true;
+  if (/dm_paid=/.test(location.search)) return true;
+  if (document.getElementById('dmIntroPromo')) return true;
+  const mEl = document.getElementById('modal');
+  if (mEl && !mEl.hidden) return true;
+  const so = document.getElementById('searchOverlay');
+  if (so && !so.hidden) return true;
+  return false;
+}
+function dmAdShuffle(list) {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+async function dmAdPool() {
+  if (__dmAd && __dmAd.pool && __dmAd.pool.length) return __dmAd.pool;
+  let all = __promoVehicles && __promoVehicles.length ? __promoVehicles : [];
+  if (!all.length) { try { all = await loadPromoVehicles(); } catch { all = []; } }
+  const candidates = dmAdShuffle((all || []).filter((v) => v && v.slug && Number(v.price) > 0 && v.status === 'published' && (v.mainVideo || Number(v.videoCount) > 0 || v.coverFull || v.cover))).slice(0, 12);
+  const pool = [];
+  for (const v of candidates) {
+    if (!v.mainVideo) {
+      try {
+        const d = await api('/api/vehicles/' + encodeURIComponent(v.slug));
+        const mv = d && ((d.media || []).find((m) => m.type === 'video') || {}).url;
+        if (mv) v.mainVideo = mv;
+      } catch {}
+    }
+    if (v.mainVideo) pool.push(v);
+  }
+  if (__dmAd) __dmAd.pool = pool;
+  return pool;
+}
+function dmAdEnsureEl() {
+  let el = document.getElementById('dmFloatAd');
+  if (el) return el;
+  el = document.createElement('aside');
+  el.id = 'dmFloatAd';
+  el.className = 'dm-float-ad';
+  el.setAttribute('role', 'region');
+  el.setAttribute('aria-label', 'Featured vehicle promotion');
+  el.hidden = true;
+  el.innerHTML = `
+    <button type="button" class="dm-ad-close" aria-label="Close promotion">✕</button>
+    <div class="dm-ad-media" title="View this vehicle">
+      <video muted loop playsinline preload="metadata" aria-label="Vehicle video"></video>
+      <span class="dm-ad-live">▶ FEATURED</span>
+      <button type="button" class="dm-ad-sound" aria-label="Turn sound on" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path class="dm-ad-snd-off" d="M16 9l6 6M22 9l-6 6"/><path class="dm-ad-snd-on" d="M15.5 8.5a5 5 0 0 1 0 7M18.6 5.4a9.4 9.4 0 0 1 0 13.2" style="display:none"/></svg></button>
+    </div>
+    <div class="dm-ad-body">
+      <div class="dm-ad-eyebrow">DM MOTOR GROUP · FEATURED</div>
+      <h3 class="dm-ad-title"></h3>
+      <div class="dm-ad-price"></div>
+      <p class="dm-ad-msg"></p>
+      <a class="dm-ad-btn" href="#">VIEW VEHICLE</a>
+    </div>`;
+  document.body.appendChild(el);
+  const video = el.querySelector('video');
+  const goVehicle = (target) => {
+    const v = __dmAd && __dmAd.current;
+    if (!v || !v.slug) return;
+    try { trackPromoClick(v, target); } catch {}
+    dmAdStopAll();
+    if (__dmAd) __dmAd.done = true;
+    route('/vehicles/' + encodeURIComponent(v.slug));
+  };
+  el.querySelector('.dm-ad-media').addEventListener('click', (e) => { if (!e.target.closest('.dm-ad-sound')) goVehicle('video'); });
+  el.querySelector('.dm-ad-btn').addEventListener('click', (e) => { e.preventDefault(); goVehicle('button'); });
+  el.querySelector('.dm-ad-sound').addEventListener('click', (e) => {
+    e.stopPropagation();
+    const btn = e.currentTarget;
+    const on = video.muted;
+    video.muted = !on;
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.setAttribute('aria-label', on ? 'Turn sound off' : 'Turn sound on');
+    const offIco = btn.querySelector('.dm-ad-snd-off'), onIco = btn.querySelector('.dm-ad-snd-on');
+    if (offIco) offIco.style.display = on ? 'none' : '';
+    if (onIco) onIco.style.display = on ? '' : 'none';
+    if (on) { const p = video.play && video.play(); if (p && p.catch) p.catch(() => {}); }
+  });
+  el.querySelector('.dm-ad-close').addEventListener('click', (e) => {
+    e.stopPropagation();
+    try { sessionStorage.setItem('dm_ad_dismissed', '1'); } catch {}
+    dmAdStopAll();
+    if (__dmAd) __dmAd.done = true;
+  });
+  return el;
+}
+function dmAdRender(v, idx) {
+  const el = dmAdEnsureEl();
+  const video = el.querySelector('video');
+  const title = [yearText(v), v.brand, v.model].filter(Boolean).join(' ') || `${v.brand || ''} ${v.model || ''}`.trim();
+  el.querySelector('.dm-ad-title').textContent = title;
+  el.querySelector('.dm-ad-price').textContent = fmtMoney(Number(v.price), v.currency || 'USD');
+  el.querySelector('.dm-ad-msg').textContent = DM_AD_MSGS[idx % DM_AD_MSGS.length];
+  const btn = el.querySelector('.dm-ad-btn');
+  btn.href = '/vehicles/' + encodeURIComponent(v.slug);
+  video.muted = true;
+  const snd = el.querySelector('.dm-ad-sound');
+  snd.setAttribute('aria-pressed', 'false');
+  const offIco = snd.querySelector('.dm-ad-snd-off'), onIco = snd.querySelector('.dm-ad-snd-on');
+  if (offIco) offIco.style.display = '';
+  if (onIco) onIco.style.display = 'none';
+  if (v.coverFull || v.cover) video.setAttribute('poster', v.coverFull || v.cover);
+  else video.removeAttribute('poster');
+  video.setAttribute('aria-label', `${title} video`);
+  if (video.getAttribute('src') !== v.mainVideo) { video.setAttribute('src', v.mainVideo); video.load(); }
+  if (!document.hidden) { const p = video.play && video.play(); if (p && p.catch) p.catch(() => {}); }
+  if (__dmAd) __dmAd.current = v;
+}
+function dmAdClearTimers() {
+  if (!__dmAd) return;
+  if (__dmAd.showTimer) { clearTimeout(__dmAd.showTimer); __dmAd.showTimer = null; }
+  if (__dmAd.rotTimer) { clearInterval(__dmAd.rotTimer); __dmAd.rotTimer = null; }
+  if (__dmAd.hideTimer) { clearTimeout(__dmAd.hideTimer); __dmAd.hideTimer = null; }
+}
+function dmAdHideEl() {
+  const el = document.getElementById('dmFloatAd');
+  if (!el) return;
+  el.classList.remove('in');
+  const video = el.querySelector('video');
+  try { video.pause(); } catch {}
+  setTimeout(() => { el.hidden = true; }, 380);
+}
+function dmAdStopAll() {
+  dmAdClearTimers();
+  dmAdHideEl();
+}
+function dmAdSchedule(delay) {
+  if (!__dmAd || __dmAd.done) return;
+  dmAdClearTimers();
+  __dmAd.showTimer = setTimeout(() => { dmAdTryShow(); }, delay);
+}
+async function dmAdTryShow() {
+  if (!__dmAd || __dmAd.done) return;
+  try { if (sessionStorage.getItem('dm_ad_dismissed') === '1') { __dmAd.done = true; return; } } catch {}
+  if (dmAdBlocked()) { dmAdSchedule(20000); return; }
+  const pool = await dmAdPool();
+  if (!pool.length || __dmAd.done) return;
+  if (dmAdBlocked()) { dmAdSchedule(20000); return; }
+  __dmAd.shows = (__dmAd.shows || 0) + 1;
+  __dmAd.idx = 0;
+  const el = dmAdEnsureEl();
+  el.hidden = false;
+  dmAdRender(pool[0], 0);
+  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in')));
+  __dmAd.rotTimer = setInterval(() => {
+    if (!__dmAd || __dmAd.done) return;
+    if (dmAdBlocked()) { dmAdStopAll(); if (!__dmAd.done && __dmAd.shows < DM_AD_MAX_SHOWS) dmAdSchedule(DM_AD_GAP_MS); return; }
+    __dmAd.idx = (__dmAd.idx + 1) % pool.length;
+    el.classList.add('swap');
+    setTimeout(() => {
+      if (!__dmAd || __dmAd.done) return;
+      dmAdRender(pool[__dmAd.idx], __dmAd.idx);
+      el.classList.remove('swap');
+    }, 340);
+  }, DM_AD_ROTATE_MS);
+  __dmAd.hideTimer = setTimeout(() => {
+    dmAdStopAll();
+    if (__dmAd && !__dmAd.done && __dmAd.shows < DM_AD_MAX_SHOWS) dmAdSchedule(DM_AD_GAP_MS);
+  }, DM_AD_VISIBLE_MS);
+}
+function startFloatingAd() {
+  if (__dmAd) return;
+  __dmAd = { pool: null, current: null, idx: 0, shows: 0, done: false, showTimer: null, rotTimer: null, hideTimer: null };
+  try { if (sessionStorage.getItem('dm_ad_dismissed') === '1') { __dmAd.done = true; return; } } catch {}
+  dmAdSchedule(DM_AD_FIRST_MS);
+}
+window.__dmAdRoute = (path) => {
+  if (!__dmAd || __dmAd.done) return;
+  if (dmAdBlocked(path)) dmAdStopAll();
+};
+document.addEventListener('visibilitychange', () => {
+  const el = document.getElementById('dmFloatAd');
+  if (!el || el.hidden) return;
+  const video = el.querySelector('video');
+  if (!video) return;
+  if (document.hidden) { try { video.pause(); } catch {} }
+  else if (!__dmAd || !__dmAd.done) { const p = video.play && video.play(); if (p && p.catch) p.catch(() => {}); }
+});
+
 /* ===================== Back navigation =====================
  * Root cause: doRoute() always calls history.pushState() — including when
  * the popstate handler fires for the browser Back button. That adds a new
@@ -2130,6 +2331,7 @@ async function doRoute(path, initial = false, fromPopState = false) {
   const url = new URL(path, location.origin);
   const match = routes.find((r) => r.re.test(url.pathname));
   markNav();
+  try { if (window.__dmAdRoute) window.__dmAdRoute(url.pathname); } catch {}
   document.body.classList.remove('shared-landing');
   document.body.classList.remove('vd-ref');
   document.body.classList.remove('shop-ref', 'shop-showroom');
@@ -6365,6 +6567,7 @@ window.addEventListener('pageshow', () => {});
   /* featured promotions now live in the homepage carousel section — the
    * old auto-popup was retired so it never covers the collection */
   void showIntroPromo;
+  try { startFloatingAd(); } catch {}
 })();
 /* Android app installation (Chrome "Add to Home screen" flow).
  * The prompt is a slim bar above the bottom navigation, it never covers the
