@@ -849,7 +849,7 @@ body{overflow-x:clip}
 .d-table td{padding:8px 10px;border-bottom:1px solid var(--line);font-size:15px;vertical-align:top;line-height:1.5}
 .d-table tr:last-child td{border-bottom:0}
 .d-table td:first-child{color:var(--ink-faint);width:44%;white-space:normal}
-.chip{display:inline-block;background:rgba(61,157,107,.12);border:1px solid rgba(61,157,107,.4);color:#bfe7cf;border-radius:6px;padding:1px 9px;font-size:14.5px}
+.chip{display:inline-block;background:rgba(22,163,74,.14);border:1px solid rgba(22,163,74,.5);color:#0e6b38;border-radius:6px;padding:1px 9px;font-size:14.5px}
 .chip-nv{background:var(--panel2);border-color:var(--line2);color:var(--ink-faint);font-style:italic}
 .d-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:26px}
 .d-cols>*{min-width:0}
@@ -2310,6 +2310,14 @@ body.shop-ref .home-rev-summary{margin:0 0 16px}
 .v-template-chip b{color:var(--navy)}
 .v-template-label{margin-left:auto;flex:none;font-size:9.5px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:#8f6e1f;background:#fff8e6;border:1.5px dashed #c9a45c;border-radius:99px;padding:1px 7px;white-space:nowrap}
 .flag-img{width:16px;height:auto;border-radius:2px;vertical-align:-2px;margin-right:2px;box-shadow:0 0 0 1px rgba(23,54,93,.12)}
+/* spec dossier readability: strong blue labels/headings + deep green values on the light cards */
+.d-sec h4{color:#14538c;font-size:13.5px}
+.d-table td:first-child,.spec-table td:first-child{color:#14538c;font-weight:700;font-size:12.5px}
+.d-sec .chip{color:#0e6b38;background:rgba(22,163,74,.15);border-color:rgba(22,163,74,.5);font-weight:650;transition:background .2s ease,color .2s ease}
+.spec-table .chip{color:#0e6b38;background:rgba(22,163,74,.15);border-color:rgba(22,163,74,.5);font-weight:650}
+.d-table tr:hover .chip,.spec-table tr:hover .chip{background:rgba(22,163,74,.24)}
+.d-sec .d-muted{color:#34465c}
+.d-sec li{color:#243447}
 /* vehicle location map row on cards */
 .v-map-row{display:flex;gap:9px;align-items:center;margin-top:9px;padding-top:9px;border-top:1px solid var(--line)}
 .v-rate-avatar{width:22px;height:22px;border-radius:50%;object-fit:cover;vertical-align:-6px;margin:0 3px 0 4px;border:2px solid #e9ce8f;background:#eef2f7}
