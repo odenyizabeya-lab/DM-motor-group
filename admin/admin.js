@@ -4831,6 +4831,7 @@ async function settingsWebsite() { return settingsFormPage({
   section: 'SYSTEM & SETTINGS', title: 'Website & appearance',
   subtitle: 'Content shown across the public website and mobile app.',
   fields: [['company_name', 'Company name'], ['company_logo', 'Logo image URL'], ['tagline', 'Website tagline'],
+    ['intl_video_url', 'International footer video URL (MP4/WebM link or /assets/intl-promo.mp4)'],
     ['social_instagram', 'Instagram URL'], ['social_facebook', 'Facebook URL'], ['social_youtube', 'YouTube URL'], ['social_linkedin', 'LinkedIn URL']],
   extra: `<div class="callout">${ico('palette')}<div><b>Homepage appearance</b><p>Homepage banners and customer testimonials are managed on their own pages.</p>
     <a class="btn btn-ghost sm" href="#/banners">Banners</a> <a class="btn btn-ghost sm" href="#/testimonials">Testimonials</a></div></div>`,

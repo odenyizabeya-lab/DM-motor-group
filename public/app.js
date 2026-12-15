@@ -2711,6 +2711,10 @@ function applySettings(data) {
   }).catch(() => {});
   $('#ft-year').textContent = new Date().getFullYear();
   $('#foot-social').innerHTML = [s.social_instagram && ['Instagram', s.social_instagram], s.social_facebook && ['Facebook', s.social_facebook], s.social_youtube && ['YouTube', s.social_youtube], s.social_linkedin && ['LinkedIn', s.social_linkedin]].filter(Boolean).map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${n}</a>`).join('');
+  /* International footer video: admin-set URL (Admin -> Settings -> Website) wins over the built-in file slot */
+  const intlVideo = $('#intlPromoVideo');
+  const iv = String(s.intl_video_url || '').trim();
+  if (intlVideo && iv && (/^https:\/\//.test(iv) || /^\/(assets|media|uploads)\//.test(iv)) && /\.(mp4|webm)(\?|$)/i.test(iv)) { intlVideo.src = iv; intlVideo.load(); }
   void data;
 }
 function heroCarousel(sel) {

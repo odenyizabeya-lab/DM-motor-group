@@ -69,7 +69,7 @@ export const PUBLIC_SETTINGS_KEYS = [
   'social_youtube', 'youtube', 'social_linkedin', 'linkedin', 'social_tiktok', 'tiktok',
   'currency', 'tagline', 'trade_license', 'inspection_note', 'payment_info',
   /* appearance, identity and search metadata managed in Admin → Settings */
-  'company_logo', 'seo_title', 'seo_description', 'seo_keywords',
+  'company_logo', 'seo_title', 'seo_description', 'seo_keywords', 'intl_video_url',
   /* online payment (public: the provider flag is safe — the Flutterwave
    * public key is public; the Flutterwave secret key is worker-only and
    * never exposed, so the website builds the checkout redirect itself) */
