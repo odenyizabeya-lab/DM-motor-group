@@ -66,7 +66,7 @@ psqlQuiet(`
   values ('test-car-1', 'published', 'Plymouth', 'Barracuda', 1970, 56995, 'USD', 12000, 'V8', '[]'::jsonb, '[]'::jsonb),
          ('test-car-2', 'draft',    'Ford',     'Mustang',  2019, 3500,   'USD', 45000, 'V8', '[]'::jsonb, '[]'::jsonb);
   insert into public.media (vehicle_id, type, url, thumb_url, caption, position)
-  select id, 'video', 'https://example.test/v.mp4', '', 'demo video', 0 from public.vehicles where slug = 'test-car-1';
+  select id, 'video', 'https://example.test/v.mp4', '', 'test video', 0 from public.vehicles where slug = 'test-car-1';
   insert into public.enquiries (vehicle_id, type, name, email, message) values (1, 'question', 'Buyer One', 'buyer@example.com', 'Is this available?');
   insert into public.orders (vehicle_id, type, amount, currency, status, notes) values (1, 'purchase', 1000, 'USD', 'new', '{"payment":{"reference":"DMG-20260101-TEST0001"}}');
   insert into public.profiles (id, name, email, role) values (gen_random_uuid(), 'Buyer One', 'buyer@example.com', 'customer');

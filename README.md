@@ -78,9 +78,9 @@ repository `odenyizabeya-lab/DM-motor-group`, branch `main`. Every push to `main
 6. Track reservations/orders (status pipeline new → deposit_paid → in_progress → completed / cancelled);
    completing an order flips the vehicle to `sold`.
 
-## No demo data
+## No placeholder data
 
-The platform starts with an **empty** database. No demo vehicles, banners, testimonials or logs are
+The platform starts with an **empty** database. No placeholder vehicles, banners, testimonials or logs are
 seeded. Everything published lives in the owner's Supabase project. Local-only legacy code
 (`server.js`, `seed.js`, `lib/`, `data/`, `uploads/`) is no longer part of the production build.
 
@@ -96,4 +96,4 @@ node scripts/verify-db.mjs        # Supabase DB state via Management API
 - No passwords, service-role keys or API secrets in frontend code. Worker-only secrets.
 - RLS enabled on all tables; server writes go through service-role.
 - Public write endpoints guarded (rate limits, honeypot, duplicate guards, server-side validation).
-- `test/e2e.js`, old Node backend, seeder: legacy/local — not deployed.
+- Old Node backend (`server.js`, `lib/`): legacy/local — not deployed. The local seeder (`seed.js`) creates only staff accounts and settings; inventory starts empty.

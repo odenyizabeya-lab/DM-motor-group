@@ -444,8 +444,6 @@ function vehicleOut(v, media = []) {
     engineNumber: specStr('engineNumber'), chassisNumber: specStr('chassisNumber'),
     registrationYear: specStr('registrationYear'), countryOfOrigin: specStr('countryOfOrigin'),
     horsepower: specStr('horsepower'),
-    /* demonstration inventory: clearly labelled, never purchasable online */
-    isDemo: spec.isDemo === 'true' || spec.isDemo === true,
     marketPrice: v.market_value_estimate != null ? Number(v.market_value_estimate) : null,
     engine: v.engine || '', transmission: v.transmission || '', fuel: v.fuel || '',
     bodyType: v.body_type || '', exteriorColor: v.exterior_color || '', interiorColor: v.interior_color || '',
@@ -523,7 +521,7 @@ const VEHICLE_STATUSES_ = ['draft', 'published', 'reserved', 'sold', 'coming_soo
  * -------------------------------------------------------------------------- */
 const SPEC_FIELDS_ = [
   'make', 'model', 'year', 'exteriorColour', 'interiorColour', 'bodyType', 'trim',
-  'engineNumber', 'vin', 'chassisNumber', 'countryOfOrigin', 'isDemo',
+  'engineNumber', 'vin', 'chassisNumber', 'countryOfOrigin',
   'engineCapacity', 'engineType', 'fuel', 'transmission', 'horsepower',
   'mileage', 'registrationYear', 'drivetrain', 'doors', 'seats', 'airConditioning',
   'navigation', 'reverseCamera', 'parkingSensors', 'sunroof', 'alloyWheels',

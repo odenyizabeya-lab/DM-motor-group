@@ -1,5 +1,5 @@
 -- ============================================================================
--- DM Motor Group — Production schema (real data only; no demo content seeded)
+-- DM Motor Group — Production schema (real data only; no placeholder content seeded)
 -- Idempotent: safe to re-run on a partially migrated database.
 -- ============================================================================
 create extension if not exists pgcrypto;

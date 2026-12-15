@@ -50,6 +50,7 @@ export async function getPublicSettings(env) {
     enabled: !!s.enabled, paused: !!s.paused,
     publishHour: s.publish_hour, publishMinute: s.publish_minute,
     timezone: s.timezone, videosPerDay: s.videos_per_day, frequencyDays: s.frequency_days,
+    publishSlots: publishSlotsFor(s).map(fmtSlot),
     selectionMode: s.selection_mode, autoSelection: !!s.auto_selection, autoThumbnail: !!s.auto_thumbnail,
     privacyStatus: s.privacy_status, categoryId: s.category_id, tags: s.tags || [],
     lastRunAt: s.last_run_at, lastError: s.last_error || null,
@@ -61,7 +62,7 @@ export async function saveSettings(env, patch) {
     paused: (v) => !!v,
     publish_hour: (v) => mathInt(v, 0, 23),
     publish_minute: (v) => mathInt(v, 0, 59),
-    timezone: (v) => String(v || 'America/Chicago').slice(0, 64),
+    timezone: (v) => String(v || 'America/New_York').slice(0, 64),
     videos_per_day: (v) => mathInt(v, 1, 4),
     frequency_days: (v) => mathInt(v, 1, 3650),
     selection_mode: (v) => (['auto', 'manual'].includes(v) ? v : 'auto'),
@@ -225,7 +226,7 @@ const wfSlugOf = (url) => { const m = String(url || '').match(/\/news\/([^/?#]+)
 /* ------------------------------------------------------------------ vehicle selection */
 export async function eligibleVehicles(env, frequencyDays = 30, limit = 100) {
   const vehicles = await rest.get(env, 'vehicles', {
-    select: 'id,slug,brand,model,year,price,currency,mileage,engine,transmission,fuel,body_type,exterior_color,interior_color,condition,location,category,status,is_featured,cover,news_article_url,updated_at',
+    select: 'id,slug,brand,model,year,price,currency,mileage,engine,transmission,fuel,body_type,exterior_color,interior_color,condition,location,category,status,is_featured,cover,news_article_url,updated_at,description,features,safety_features,registration,inspection_report',
     status: 'eq.published', order: 'updated_at.asc', limit: String(limit),
   }).catch(() => []);
   if (!vehicles || !vehicles.length) return [];
@@ -290,53 +291,112 @@ export function buildMetadata(v, baseUrl, settings, opts = {}) {
   const priceLine = Number(v.price) > 0
     ? `Price: ${v.currency} ${Number(v.price).toLocaleString()} — final drive-away figure confirmed in writing before any payment.`
     : 'Price on request — our purchasing desk answers enquiries within one business day.';
+  const spec = (() => { try { return L.parseInspection(v.inspection_report).spec || {}; } catch { return {}; } })();
   const specLines = [
-    v.year ? `Year ${v.year}` : null,
+    v.year ? `Year: ${v.year}` : null,
+    spec.trim ? `Trim / variant: ${spec.trim}` : null,
     v.mileage ? `Mileage: ${fmtKm(v.mileage)}` : null,
     v.engine ? `Engine: ${v.engine}` : null,
+    spec.engineCapacity ? `Engine capacity: ${spec.engineCapacity}` : null,
+    spec.horsepower ? `Power: ${spec.horsepower}` : null,
     v.transmission ? `Transmission: ${v.transmission}` : null,
+    spec.drivetrain ? `Drivetrain: ${spec.drivetrain}` : null,
     v.fuel ? `Fuel: ${v.fuel}` : null,
-    v.body_type ? `Body: ${v.body_type}` : null,
+    v.body_type ? `Body type: ${v.body_type}` : null,
+    spec.doors ? `Doors: ${spec.doors}` : null,
+    spec.seats ? `Seats: ${spec.seats}` : null,
     v.condition ? `Condition: ${v.condition}` : null,
-    v.exterior_color ? `Exterior: ${v.exterior_color}` : null,
+    v.exterior_color ? `Exterior colour: ${v.exterior_color}` : null,
     v.interior_color ? `Interior: ${v.interior_color}` : null,
+    spec.countryOfOrigin ? `Country of origin: ${spec.countryOfOrigin}` : null,
+    v.registration ? `Registration: ${v.registration}` : null,
     v.location ? `Location: ${v.location}` : null,
   ].filter(Boolean).join('\n');
-  const hashtags = ['#DMMotorGroup', '#USA', '#UnitedStates', '#Europe', '#UK', '#' + String(v.brand || '').replace(/[^A-Za-z0-9]/g, ''), '#' + String(v.model || '').replace(/[^A-Za-z0-9]/g, ''), v.year ? `#${v.year}Car` : null, '#CarsForSale', '#LuxuryCars', '#VehiclePresentation', '#InternationalShipping'].filter(Boolean).join(' ');
+  /* big write-up material: the listing's own description excerpt + features,
+   * both bounded so the whole description always fits YouTube's 5,000 limit */
+  const descExcerpt = String(v.description || '').replace(/\s+/g, ' ').trim().slice(0, 700);
+  const bulletList = (arr, maxItems, maxChars) => {
+    const out = []; let chars = 0;
+    for (const item of (Array.isArray(arr) ? arr : [])) {
+      const s = String(item || '').replace(/\s+/g, ' ').trim();
+      if (!s || out.length >= maxItems || chars + s.length > maxChars) continue;
+      out.push(`• ${s}`); chars += s.length;
+    }
+    return out.join('\n');
+  };
+  const featureLines = bulletList(v.features, 12, 700);
+  const safetyLines = bulletList(v.safety_features, 8, 400);
+  const bodyTag = String(v.body_type || '').replace(/[^A-Za-z0-9]/g, '');
+  const hashtags = ['#DMMotorGroup', '#USA', '#UnitedStates', '#Europe', '#UK', '#' + String(v.brand || '').replace(/[^A-Za-z0-9]/g, ''), '#' + String(v.model || '').replace(/[^A-Za-z0-9]/g, ''), v.year ? `#${v.year}Car` : null, bodyTag ? `#${bodyTag}` : null, '#CarsForSale', '#LuxuryCars', '#BuyCarsUSA', '#CarsInUSA', '#CarDealer', '#VehiclePresentation', '#InternationalShipping', '#CarForSaleUSA'].filter(Boolean).join(' ');
   const research = opts.research || {};
   const trendLine = research.grounded && Array.isArray(research.phrases) && research.phrases.length
     ? `Popular right now in the USA & Europe: ${research.phrases.slice(0, 5).join(' · ')}`
     : null;
+  /* BIG write-up: a full sales page inside the description — the website,
+   * the Google search call-to-action, this vehicle, its complete
+   * specification, features, price, how to buy and where we deliver,
+   * written to fill (but never exceed) YouTube's description allowance so
+   * buyers and Google both find dmmotorgroup.com everywhere on the page. */
   const desc = [
     SITE_URL,
     '',
     slogan,
     cta,
+    '',
+    `🚘 ${name.toUpperCase()} FOR SALE IN THE USA & EUROPE${Number(v.price) > 0 ? ` — ${v.currency || 'USD'} ${Number(v.price).toLocaleString()}` : ''}`,
+    '',
     BRAND.promo,
     BRAND.bigPromo,
     '',
     ...BRAND.promoBlock.split('\n'),
     '',
-    'Looking for your next luxury vehicle? Explore our collection and discover available vehicles at https://dmmotorgroup.com',
+    '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━',
+    'ABOUT THIS VEHICLE',
+    '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━',
+    `${name} — presented by DM Motor Group, a real United States automobile dealership. This is the full walkaround presentation of this exact vehicle: watch the exterior, interior, dashboard, wheels and details in the video above, then open the listing on our website for the complete specification, confirmed price and availability before you enquire.`,
+    ...(descExcerpt ? ['', descExcerpt] : []),
     '',
-    `${name} — presented by DM Motor Group, a United States automobile dealership. Watch the full walkaround presentation of this exact vehicle, then view complete specifications, pricing and availability on our website.`,
-    '',
-    'View full details, specifications, price and availability:',
+    '👉 View full details, specifications, price and availability:',
     listing,
     '',
     ...(opts.wfArticleUrl ? ['Read the full story on WorldFront.News:', opts.wfArticleUrl, ''] : []),
     ...(trendLine ? [trendLine, ''] : []),
+    '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━',
+    'SPECIFICATION',
+    '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━',
     specLines,
+    ...(featureLines ? ['', 'FEATURES & EQUIPMENT:', featureLines] : []),
+    ...(safetyLines ? ['', 'SAFETY:', safetyLines] : []),
     '',
+    '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━',
+    'PRICE',
+    '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━',
     priceLine,
     '',
-    'We welcome buyers across the United States — including New York, Los Angeles, Miami, Houston, Dallas, Atlanta, Chicago, Washington DC, San Francisco and Las Vegas — and in Europe, including the United Kingdom, Germany, France, Italy, Spain, Netherlands, Belgium, Switzerland, Sweden and Norway. International shipping and export documentation can be arranged; transport cost, carrier and timing are confirmed in writing before dispatch.',
+    '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━',
+    'HOW TO BUY THIS CAR',
+    '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━',
+    `1. Search Google for "DM Motor Group" or open ${SITE_URL} directly.`,
+    `2. Open this vehicle's page: ${listing}`,
+    '3. Send an enquiry, request a viewing or reserve the vehicle — our team replies within one business day.',
+    '4. The final drive-away price, delivery cost and paperwork are confirmed in writing before any payment is taken. Nothing is paid at a guessed price.',
     '',
-    `Browse the full collection: ${SITE_URL}/showroom`,
-    `Contact DM Motor Group: ${SITE_URL}/vehicles/${v.slug}`,
+    '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━',
+    'WE DELIVER ACROSS THE USA & EUROPE',
+    '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━',
+    'We welcome buyers across the United States — including New York, Los Angeles, Miami, Houston, Dallas, Atlanta, Chicago, Washington DC, San Francisco, Las Vegas, Seattle, Denver, Phoenix and Boston — and in Europe, including London and the United Kingdom, Germany, France, Italy, Spain, Netherlands, Belgium, Switzerland, Sweden and Norway. International shipping and export documentation can be arranged for buyers in the USA, Europe and beyond; transport cost, carrier and timing are confirmed in writing before dispatch.',
+    '',
+    `🌐 Browse the full collection: ${SITE_URL}/showroom`,
+    `🌐 This vehicle: ${SITE_URL}/vehicles/${v.slug}`,
+    `🌐 Official website — search "DM Motor Group" on Google: ${SITE_URL}`,
+    '',
+    `${BRAND.name} — ${slogan}`,
+    cta,
     '',
     hashtags,
   ].join('\n');
+  /* YouTube caps descriptions at 5,000 characters: trim at a line boundary */
+  const description = desc.length > 4900 ? desc.slice(0, desc.lastIndexOf('\n', 4900) > 1000 ? desc.lastIndexOf('\n', 4900) : 4900) : desc;
   const tagList = [...new Set([
     v.brand, v.model, `${v.brand} ${v.model} for sale`, v.year ? `${v.year} ${v.brand} ${v.model}` : null,
     /* researched buyer-search phrases first so the 24-tag cap keeps them */
@@ -345,7 +405,14 @@ export function buildMetadata(v, baseUrl, settings, opts = {}) {
     'buy cars from USA dealer', 'buy car in Europe', 'USA car dealer', 'American cars for sale', 'European car buyers',
     'international car shipping', 'export cars from USA', 'DM Motor Group', 'dmmotorgroup.com',
     'United States', 'USA', 'Europe', 'UK',
-    'New York', 'Los Angeles', 'Miami', 'Houston', 'Dallas', 'Atlanta', 'London', 'Germany', 'France',
+    /* rotating buyer-city tags: each video tags a different set of USA (and
+     * European) places so the collection covers every major market place */
+    ...(() => {
+      const CITIES = ['New York', 'Los Angeles', 'Miami', 'Houston', 'Dallas', 'Atlanta', 'Chicago', 'Washington DC', 'San Francisco', 'Las Vegas', 'Seattle', 'Denver', 'Phoenix', 'Boston', 'London', 'Manchester', 'Birmingham', 'Paris', 'Berlin', 'Munich', 'Amsterdam', 'Brussels', 'Madrid', 'Rome', 'Stockholm', 'Oslo', 'Zurich', 'Toronto', 'Vancouver'];
+      const start = (Number(v.id) || 0) % CITIES.length;
+      return Array.from({ length: 6 }, (_, i) => `${CITIES[(start + i) % CITIES.length]} cars for sale`);
+    })(),
+    'Germany', 'France',
     ...((settings && settings.tags) || []),
   ].filter(Boolean).map((t) => String(t).trim().replace(/^#+/, '').replace(/[<>"\r\n]/g, '').trim()).filter(Boolean))];
   /* YouTube rejects keywords whose total length exceeds 500 chars —
@@ -357,7 +424,7 @@ export function buildMetadata(v, baseUrl, settings, opts = {}) {
     if (tagChars + cost > 480) continue;
     tags.push(t); tagChars += cost;
   }
-  return { title, description: desc, tags, listing };
+  return { title, description, tags, listing };
 }
 
 /* Pre-publish quality gate: the website link MUST be present (auto-fixed by
@@ -894,6 +961,19 @@ export async function setThumbnailFromFrames(env, mediaId, youtubeVideoId) {
 }
 
 /* ------------------------------------------------------------------ tick (cron entry point) */
+/* Daily posting slots (minutes after midnight in the configured timezone).
+ * 3/day spreads across the buyer day in the USA: morning 10:00, afternoon
+ * 15:00 and night 20:00 (Eastern when timezone is America/New_York — those
+ * times are also afternoon/evening in Europe). 1/day keeps the owner's
+ * configured publish_hour/publish_minute. */
+export function publishSlotsFor(s) {
+  const n = Math.min(4, Math.max(1, Math.round(Number(s && s.videos_per_day) || 1)));
+  if (n === 1) return [(((s && s.publish_hour) || 10) * 60) + ((s && s.publish_minute) || 0)];
+  if (n === 2) return [10 * 60, 19 * 60];
+  if (n === 3) return [10 * 60, 15 * 60, 20 * 60];
+  return [9 * 60, 13 * 60, 17 * 60, 21 * 60];
+}
+const fmtSlot = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const tzParts = (date, timeZone) => {
   const fmt = new Intl.DateTimeFormat('en-GB', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   const parts = Object.fromEntries(fmt.formatToParts(date).filter((p) => p.type !== 'literal').map((p) => [p.type, p.value]));
@@ -905,20 +985,19 @@ export async function tick(env, { force = false } = {}) {
   if (!s.enabled && !force) return { ok: true, skipped: 'disabled' };
   if (s.paused) return { ok: true, skipped: 'paused' };
   if (!force) {
-    const tz = s.timezone || 'America/Chicago';
+    const tz = s.timezone || 'America/New_York';
     const now = new Date();
     const here = tzParts(now, tz);
-    const last = s.last_run_at ? tzParts(new Date(s.last_run_at), tz) : null;
-    const dueTime = (s.publish_hour || 10) * 60 + (s.publish_minute || 0);
-    /* run at/after the configured local time, at most one publication per invocation */
-    const ranToday = last && last.dateStr === here.dateStr;
-    if (here.minutes < dueTime) return { ok: true, skipped: 'not-due-yet' };
-    if (ranToday) {
-      /* may still publish more today if videos_per_day > already-published count */
-      const since = here.dateStr + 'T00:00:00.000Z';
-      const rows = await rest.get(env, 'youtube_publications', { status: 'eq.published', select: 'id', published_at: `gte.${here.dateStr}T00:00:00` }).catch(() => []);
-      if ((rows || []).length >= (s.videos_per_day || 1)) return { ok: true, skipped: 'daily-quota-met' };
-    }
+    const slots = publishSlotsFor(s).map(fmtSlot);
+    const dueCount = publishSlotsFor(s).filter((m) => here.minutes >= m).length;
+    /* one publication per slot: a video goes out at the first slot, the next
+     * at the second slot of the day, and so on (morning/afternoon/night) —
+     * never bunched together */
+    if (!dueCount) return { ok: true, skipped: 'not-due-yet', slots };
+    const sinceIso = new Date(now.getTime() - 36 * 3600e3).toISOString();
+    const rows = await rest.get(env, 'youtube_publications', { status: 'eq.published', select: 'published_at', published_at: `gte.${sinceIso}` }).catch(() => []);
+    const publishedToday = (rows || []).filter((r) => r.published_at && tzParts(new Date(r.published_at), tz).dateStr === here.dateStr).length;
+    if (publishedToday >= dueCount) return { ok: true, skipped: 'slot-quota-met', publishedToday, dueSlots: dueCount, slots };
   }
   const candidates = await eligibleVehicles(env, s.frequency_days || 30, 25);
   if (!candidates.length) {
@@ -1009,7 +1088,7 @@ export async function publishOne(env, vehicle, { force = false } = {}) {
     /* first comment with the website link (posts when the token scope allows) */
     const listingPlain = `${SITE_URL}/vehicles/${vehicle.slug}`;
     const bs = prepared.branding || {};
-    const comment = await postFirstComment(env, videoId, `Explore this ${vehicle.brand} ${vehicle.model} ${vehicle.year || ''} and our full collection at ${SITE_URL} — full specifications, price and availability: ${listingPlain}\n${wfArticleUrl ? `Read the full story on WorldFront.News: ${wfArticleUrl}\n` : ''}${bs.slogan || BRAND.slogan} ${bs.cta || BRAND.cta}\n\n${BRAND.promoBlock}`).catch((e) => ({ posted: false, reason: String(e && e.message || e).slice(0, 160) }));
+    const comment = await postFirstComment(env, videoId, `🚘 ${vehicle.brand} ${vehicle.model} ${vehicle.year || ''} for sale in the USA & Europe${Number(vehicle.price) > 0 ? ` — ${vehicle.currency || 'USD'} ${Number(vehicle.price).toLocaleString()}` : ''}!\n\nThis is a real vehicle at DM Motor Group (USA). Search Google for "DM Motor Group" or visit ${SITE_URL} to buy your car.\n\nFull specifications, price and availability: ${listingPlain}\n${wfArticleUrl ? `Read the full story on WorldFront.News: ${wfArticleUrl}\n` : ''}${bs.slogan || BRAND.slogan} ${bs.cta || BRAND.cta}\n\n${BRAND.promoBlock}`).catch((e) => ({ posted: false, reason: String(e && e.message || e).slice(0, 160) }));
     return { ok: true, published: true, videoId, url: `https://youtu.be/${videoId}`, vehicleId: vehicle.id, thumbnail: thumb, linkVerified: true, commentPosted: !!comment.posted, commentReason: comment.posted ? undefined : comment.reason, branded: !!prepared.branded, format: formatInfo.format, research: research.source, captionsUploaded: !!(captions && captions.uploaded) };
   } catch (e) {
     const msg = String(e && (e.message || e)).slice(0, 500);

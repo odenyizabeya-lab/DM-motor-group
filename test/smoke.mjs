@@ -1,4 +1,4 @@
-/* = Smoke test against production (real Supabase, no demo data) =============
+/* = Smoke test against production (real Supabase, no placeholder data) =============
  * Runs the full write+read cycle, then deletes every artifact it created so
  * the database is pristine for the owner's real registration.
  * Recoverable after failures: cleans PREVIOUS leftovers first.

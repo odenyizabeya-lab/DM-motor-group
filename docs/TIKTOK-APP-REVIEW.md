@@ -38,7 +38,7 @@ No other TikTok data is collected. No user data is sold or shared. Tokens are st
 5. **Schedule:** A Cloudflare cron worker calls our internal tick every 30 minutes; the site decides whether the configured local publish time has arrived (timezone-aware), then publishes the next eligible vehicle.
 6. **Disconnect:** Admin → Disconnect deletes stored tokens immediately. Users can also revoke the app in TikTok → Settings → Security → Apps.
 
-## 5. Demonstration workflow (what the reviewer will do)
+## 5. Review workflow (what the reviewer will do)
 
 1. Open https://dmmotorgroup.com/admin → TikTok Automation → status shows **Not connected**.
 2. Paste the app's **Client Key** and **Client Secret** into the credentials fields → **Save** (reviewer copy provided separately / test credentials on request).
@@ -49,7 +49,7 @@ No other TikTok data is collected. No user data is sold or shared. Tokens are st
 7. Open the TikTok account (Inbox mode): the draft video is present in drafts/inbox, ready to post.
 8. **Disconnect TikTok** → status returns to Not connected; tokens are deleted server-side.
 
-## 6. Recording guide for the demo video (3–4 minutes, phone or desktop screen capture)
+## 6. Recording guide for the review video (3–4 minutes, phone or desktop screen capture)
 
 | Shot | Show | Say (voiceover or captions) |
 |---|---|---|
@@ -75,7 +75,7 @@ No other TikTok data is collected. No user data is sold or shared. Tokens are st
 - ☑ PULL_FROM_URL domain verification: **not used** — this integration uploads files directly (FILE_UPLOAD), so no URL-prefix verification is required
 - ☑ Secure token handling verified: secrets/tokens server-side only, OAuth state validated, refresh rotation handled
 - ☑ Before audit approval: Direct Posts are SELF_ONLY (private) by TikTok's rules; the admin UI states this and offers Inbox drafts as the working workflow
-- ☐ Record the demo video per §6 and attach it to the review
+- ☐ Record the review video per §6 and attach it to the review
 - ☐ Submit for review; after approval set "App audited by TikTok?" = Yes in Admin → TikTok Automation to unlock Public privacy in Direct mode
 
 ## 8. Known limitations (stated honestly to reviewers)
