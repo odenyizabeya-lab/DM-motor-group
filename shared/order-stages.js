@@ -10,7 +10,7 @@ export const ORDER_STAGES = [
   { key: 'enquiry_received', label: 'Enquiry received', customer: 'We have received your enquiry and a member of the sales team is reviewing it.' },
   { key: 'availability_confirmed', label: 'Vehicle availability confirmed', customer: 'The vehicle is confirmed as available and, if you wish, held for you.' },
   { key: 'invoice_issued', label: 'Invoice issued', customer: 'Your invoice has been issued with the exact amount, currency and bank details.' },
-  { key: 'payment_awaiting', label: 'Payment awaiting verification', customer: 'We have your transfer and are checking it against our bank account.' },
+  { key: 'payment_awaiting', label: 'Payment Submitted', customer: 'We have your transfer and are checking it against our bank account.' },
   { key: 'payment_confirmed', label: 'Payment confirmed', customer: 'Your payment has been verified and confirmed. Your receipt is available to download.' },
   { key: 'preparation', label: 'Vehicle preparation', customer: 'The vehicle is being prepared: service check, detailing and document checks.' },
   { key: 'documentation', label: 'Documentation', customer: 'The purchase agreement, export documents and the vehicle file are being completed.' },

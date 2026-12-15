@@ -11,7 +11,7 @@ const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</
 const fmtMoney = (n, cur = 'USD') => `${cur === 'USD' ? '$' : esc(cur) + ' '}${Number(n || 0).toLocaleString('en-US')}`;
 /* display-only grouping for bank numbers (copy buttons always copy raw) */
 const fmtBankNum = (v) => { const s = String(v || '').replace(/\s+/g, ''); return s.length > 8 ? s.replace(/(.{4})/g, '$1 ').trim() : s; };
-const priceText = (n, cur = 'USD') => (Number(n) > 0 ? fmtMoney(n, cur) : 'Price to be confirmed');
+const priceText = (n, cur = 'USD') => (Number(n) > 0 ? fmtMoney(n, cur) : '');
 const fmtMi = (n) => Number(n || 0).toLocaleString('en-US') + ' mi';
 const mileageText = (v) => (Number(v && v.mileage) > 0 ? fmtMi(v.mileage) : '');
 const yearText = (v) => (Number(v && v.year) > 0 ? String(v.year) : '');
@@ -39,14 +39,7 @@ const applyDealerRating = (testimonials) => {
   const vals = list.map((t) => Number(t.rating)).filter((r) => r > 0 && r <= 5);
   state.dealerRating = vals.length ? { avg: vals.reduce((a, b) => a + b, 0) / vals.length, count: vals.length, recPct: Math.round((100 * vals.filter((r) => r >= 4).length) / vals.length) } : null;
 };
-/* clearly-labelled demonstration reviews — only ever shown with ?demoReviews=1 */
-const DEMO_TESTIMONIALS = [
-  { name: 'Demo Customer — Sarah M.', location: 'Demo City', rating: 5, text: 'Demo preview only: demo review text shown to demonstrate the layout.' },
-  { name: 'Demo Customer — James R.', location: 'Demo City', rating: 5, text: 'Demo preview only: demo review text shown to demonstrate the layout.' },
-  { name: 'Demo Customer — Priya K.', location: 'Demo Village', rating: 4, text: 'Demo preview only: demo review text shown to demonstrate the layout.' },
-];
-const isDemoReviews = () => { try { return new URLSearchParams(location.search).has('demoReviews'); } catch { return false; } };
-const demoBannerHtml = () => isDemoReviews() ? `<p class="rev-demo-banner" role="note">Demo preview — the reviews shown here are demo reviews for layout purposes only. <a href="${esc(location.pathname)}">Exit demo preview</a></p>` : '';
+/* customer reviews are shown only from published customer submissions */
 const avatarHtmlG = (t) => {
   const url = (t && (t.avatar || t.avatar_url)) || '';
   if (url && /^https:\/\/[^\s"']+$/.test(url)) return `<span class="vd-ava rev-ava" title="${esc(t.name || '')}"><img src="${esc(url)}" alt="${esc(t.name || 'Customer')}" loading="lazy"></span>`;
@@ -56,7 +49,6 @@ const revQuoteHtmlG = (t) => `<div class="vd-rev-quote">${avatarHtmlG(t)}<span c
 const tcardHtmlG = (t) => `<div class="tcard reveal"><div class="tcard-top">${avatarHtmlG(t)}<div class="tcard-who"><b>${esc(t.name)}</b>${t.location ? `<span>${esc(t.location)}</span>` : ''}</div></div><div class="stars">${starRowG(t.rating)}</div><p>“${esc(t.text)}”</p></div>`;
 /* ---- write a review: published immediately to the database ---- */
 function openWriteReview(vehicleLabel = '', vehicleSlug = '') {
-  if (isDemoReviews()) { toast('Demo preview — review submissions are disabled in demo mode.', true); return; }
   modal(`
     <h3>Write a Review</h3>
     <p class="sub">Share your experience with DM Motor Group${vehicleLabel ? ` about the ${esc(vehicleLabel)}` : ''}. Your review is published immediately below. We never ask for card numbers or passwords.</p>
@@ -307,7 +299,7 @@ async function loadPartsGallery(v, videoUrl) {
         /* AI scan unavailable — show frames without component classification.
          * We can't confirm which component each frame shows, so we skip
          * rather than guess. */
-        box.innerHTML = `<div class="empty" style="grid-column:1/-1"><b>Component analysis unavailable.</b>Our AI classification service is temporarily offline. Try again later or contact the dealership.</div>`;
+        box.innerHTML = `<div class="empty" style="grid-column:1/-1"><b>Component gallery</b>We could not prepare the component gallery right now. Please try again in a moment.</div>`;
         return;
       }
       const out = await res.json();
@@ -327,7 +319,7 @@ async function loadPartsGallery(v, videoUrl) {
         box.innerHTML = `<div class="empty" style="grid-column:1/-1"><b>No components identified.</b>The AI could not confidently identify any components in this vehicle's video frames.</div>`;
       }
     } catch {
-      box.innerHTML = `<div class="empty" style="grid-column:1/-1"><b>Component gallery unavailable.</b>Please try again later or contact the dealership.</div>`;
+      box.innerHTML = `<div class="empty" style="grid-column:1/-1"><b>Component gallery</b>We could not prepare the component gallery right now. Please try again in a moment.</div>`;
     }
   })();
 }
@@ -671,17 +663,13 @@ function watchPreviews(root = document) {
    offer a real action - never a disabled button whose only explanation is a
    title tooltip, because phones do not show tooltips. */
 function vehicleAvailability(v) {
-  /* Coming Soon is ONLY shown when an administrator explicitly chose it - it
-     is never inferred from a video, a showroom entry or an import stage. */
-  if (v.status === 'coming_soon') return { key: 'coming-soon', label: 'Coming Soon', tone: '', buyable: false, action: 'contact',
-    note: 'This vehicle is not yet available for sale. Contact us and we will let you know as soon as it is released.' };
-  if (v.status === 'draft' || v.status === 'under_verification') return { key: 'verification', label: 'Under Verification', tone: '', buyable: false, action: 'contact',
-    note: 'This listing is being verified by our team. It becomes available for purchase once its details and selling price are confirmed.' };
-  if (!(Number(v.price) > 0)) return { key: 'no-price', label: 'Price on request', tone: '', buyable: false, action: 'price',
-    note: 'The selling price for this vehicle has not been published yet. Request it and our team will confirm it in writing before any payment.' };
-  if (v.status !== 'published') return { key: 'unavailable', label: 'Unavailable', tone: 's', buyable: false, action: 'contact',
-    note: 'This vehicle is not available for online purchase right now. Contact our team for its current status.' };
-  return { key: 'available', label: 'Available now', tone: '', buyable: true, action: null, note: 'Available for purchase.' };
+  /* Only complete, published vehicles with a confirmed selling price are
+     offered to customers (the public APIs enforce the same rule), so the
+     public site only ever renders the available state. */
+  const buyable = v.status === 'published' && Number(v.price) > 0;
+  return buyable
+    ? { key: 'available', label: 'Available now', tone: '', buyable: true, action: null, note: 'Available for purchase.' }
+    : { key: 'listed', label: '', tone: '', buyable: false, action: null, note: '' };
 }
 function checkoutHref(v) { return '/checkout/' + encodeURIComponent(v.slug); }
 
@@ -689,7 +677,7 @@ function vCard(v, opts = {}) {
   const fav = state.favourites.has(v.id);
   const inCmp = cmpList().some((x) => x.slug === v.slug);
   const av = vehicleAvailability(v);
-  const drives = v.status === 'coming_soon' ? `<span class="flag">Coming Soon</span>` : (v.status === 'draft' || v.status === 'under_verification') ? `<span class="flag">Under Verification</span>` : '';
+  const drives = '';
   const filmBadge = v.mainVideo ? '<span class="v-film"><span aria-hidden="true">▶</span> Film</span>' : '';
   const inspBadge = (v.inspectionStatus === 'dealership_inspected' || v.inspectionStatus === 'third_party_inspected') ? '<span class="flag">✓ Verified</span>' : '';
   const cardTrim = (v.trim && String(v.trim).length <= 24 && !/standard|multiple|variants/i.test(String(v.trim)) && !String(v.model || '').toLowerCase().includes(String(v.trim).toLowerCase())) ? ' ' + v.trim : '';
@@ -748,8 +736,8 @@ function vCard(v, opts = {}) {
       ${vehicleMapRowHtml(v)}
       ${cGrid}
       <div class="price-row">
-        <span class="price">${Number(v.price) > 0 ? `<span class="cur">${esc(v.currency)}</span> ${Number(v.price).toLocaleString()}` : 'Price to be confirmed'}</span>
-        <span class="avail card-avail ${av.buyable ? 'ok' : av.tone}"><i></i>${esc(av.buyable ? 'In Stock & Ready for Delivery' : av.label)}</span>
+        <span class="price">${Number(v.price) > 0 ? `<span class="cur">${esc(v.currency)}</span> ${Number(v.price).toLocaleString()}` : ''}</span>
+        ${av.label ? `<span class="avail card-avail ${av.buyable ? 'ok' : av.tone}"><i></i>${esc(av.buyable ? 'In Stock & Ready for Delivery' : av.label)}</span>` : ''}
         ${v.isFeatured && opts.offer ? '<span class="offer-tag">Special offer</span>' : ''}
       </div>
       ${cardFin ? `<div class="v-fin">Estimated Financing: <b>${esc(fmtMoney(cardFin, v.currency || 'USD'))}/mo</b> <span aria-hidden="true">•</span> <a href="${esc(checkoutHref(v))}">Get Pre-Approved</a></div>` : ''}
@@ -967,7 +955,7 @@ function videoCard(video) {
   const av = vehicleAvailability(video);
   return `<div class="vidcard" data-vid="${video.id}" data-slug="${esc(video.slug)}">
     ${vidPreview(video.url, { cls: 'cardvid', label: `${video.title || 'Vehicle'} video`, poster: video.thumbUrl || '', frame: true })}
-    <span class="avail vid-avail ${av.tone}"><i></i>${esc(av.label)}</span>
+    ${av.label ? `<span class="avail vid-avail ${av.tone}"><i></i>${esc(av.label)}</span>` : ''}
     <div class="play"><i>▶</i></div><div class="cap">${esc(video.caption || video.title)}</div>
   </div>`;
 }
@@ -977,8 +965,8 @@ function playVideoModal(video) {
   <h3 style="margin-top:18px">${esc(video.title || 'Vehicle presentation')}</h3>
   <p class="sub">Full-length presentation — play with sound. ${video.slug ? `<a href="/vehicles/${esc(video.slug)}" style="color:var(--gold2)">View vehicle →</a>` : ''}</p>
   <div style="margin:0 0 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-    <span class="avail ${av.tone}"><i></i>${esc(av.label)}</span>
-    ${av.buyable ? `<button type="button" class="btn btn-gold sm" id="vidBuy">BUY NOW${Number(video.price) > 0 ? ` · ${fmtMoney(Number(video.price), video.currency || 'USD')}` : ''}</button>` : `<span class="muted" style="font-size:14px">${esc(av.note)}</span>`}
+    ${av.label ? `<span class="avail ${av.tone}"><i></i>${esc(av.label)}</span>` : ''}
+    ${av.buyable ? `<button type="button" class="btn btn-gold sm" id="vidBuy">BUY NOW${Number(video.price) > 0 ? ` · ${fmtMoney(Number(video.price), video.currency || 'USD')}` : ''}</button>` : ''}
   </div>
   <div id="modalPlayer"></div>`);
   $('#vidBuy') && ($('#vidBuy').onclick = () => { closeModal(); route(checkoutHref(video)); });
@@ -1825,7 +1813,7 @@ function promoSlide(v) {
   const hasPrice = Number(v.price) > 0;
   const statusText = av.buyable ? 'AVAILABLE' : av.label.toUpperCase();
   const cur = v.currency || 'USD';
-  const priceText = hasPrice ? fmtMoney(Number(v.price), cur) : 'Price on request';
+  const priceText = hasPrice ? fmtMoney(Number(v.price), cur) : '';
   const title = `${v.brand} ${v.model}`.trim();
   const year = yearText(v);
   const photo = v.cover || v.coverFull || '';
@@ -1840,7 +1828,7 @@ function promoSlide(v) {
         <span class="dm-intro-name">${esc(title)}</span>
         ${year ? `<span class="dm-intro-year">${esc(year)}</span>` : ''}
         <span class="dm-intro-price">${esc(priceText)}</span>
-        <span class="dm-intro-status ${av.tone || ''}">${esc(statusText)}</span>
+        ${statusText ? `<span class="dm-intro-status ${av.tone || ''}">${esc(statusText)}</span>` : ''}
         <a class="btn btn-gold dm-intro-go" href="/promotion/${esc(v.slug)}">Explore Vehicle</a>
       </div>
     </div>`;
@@ -1891,7 +1879,7 @@ async function viewPromotion(m) {
   const av = vehicleAvailability(v);
   const hasPrice = Number(v.price) > 0;
   const cur = v.currency || 'USD';
-  const priceText = hasPrice ? fmtMoney(Number(v.price), cur) : 'Price on request';
+  const priceText = hasPrice ? fmtMoney(Number(v.price), cur) : '';
   const year = yearText(v);
   const titleText = `${v.brand} ${v.model}`.trim();
   const verified = av.buyable;
@@ -1905,7 +1893,7 @@ async function viewPromotion(m) {
     <a class="checkout-back" href="/vehicles">← Back to showroom</a>
     <div class="promo-head">
       <div><span class="crumb">DM MOTOR GROUP · FEATURED</span><h1>${esc(titleText)}${year ? ` <span style="color:var(--ink-faint)">${esc(year)}</span>` : ''}</h1></div>
-      <div class="promo-status ${av.tone || ''}"><i></i>${esc(statusText)}</div>
+      ${statusText ? `<div class="promo-status ${av.tone || ''}"><i></i>${esc(statusText)}</div>` : ''}
     </div>
     <div class="promo-grid">
       <div>
@@ -1929,9 +1917,9 @@ async function viewPromotion(m) {
           <a class="btn btn-gold wide" id="btnExploreVehicle" href="/vehicles/${esc(v.slug)}">Explore Vehicle</a>
           ${av.buyable
             ? `<button type="button" class="btn btn-gold wide buy-now-btn" id="btnPromoBuyNow">Buy Now${hasPrice ? ` · ${fmtMoney(Number(v.price), cur)}` : ''}</button>`
-            : `<button type="button" class="btn btn-ghost wide" disabled title="${esc('This vehicle is not available for online purchase')}">Buy Now — ${esc(statusText)}</button>`}
+            : ''}
         </div>
-        ${!verified ? `<p class="note" style="margin-top:14px;text-align:center">${esc(av.note || 'Purchasing is not available for this vehicle.')}</p>` : `<p class="muted" style="margin-top:14px;font-size:14px">The price shown is the confirmed selling price. Final delivery or registration costs are confirmed in writing before you commit.</p>`}
+        ${verified ? `<p class="muted" style="margin-top:14px;font-size:14px">The price shown is the confirmed selling price. Final delivery or registration costs are confirmed in writing before you commit.</p>` : ''}
       </aside>
     </div>
   </div>`;
@@ -2239,8 +2227,8 @@ const secHead = (t, small, href, label = 'View all') =>
 
 /* ---------------- premium section banners (vehicle detail page) ----------------
  * Pure CSS artwork: deep black textures, champagne-gold line work, gradients
- * and subtle automotive-inspired patterns. No photographs anywhere — the
- * video-only showroom policy is preserved. */
+ * and subtle automotive-inspired patterns. The
+ * video-first showroom policy is preserved. */
 const stroke = 'fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"';
 /* offline glyph for the connection error card */
 const ICON_CONN = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5a15 15 0 0 1 15 0M8 14a9.5 9.5 0 0 1 8 0M11.5 17.5h.01"/><path d="M3.5 4.5l17 15" stroke-opacity=".85"/></svg>`;
@@ -2529,7 +2517,7 @@ async function viewHome() {
   const [data, allVehicles, detailsData] = await Promise.all([api('/api/home'), fetchAllVehicles('scope=collection'), loadDetails().catch(() => null)]);
   const home = data || {};
   const banners = arr(home.banners), testimonials = arr(home.testimonials), homeVideos = arr(home.videos);
-  const displayTestimonials = isDemoReviews() ? DEMO_TESTIMONIALS : testimonials;
+  const displayTestimonials = testimonials;
   applyDealerRating(displayTestimonials);
   await loadCustomerProfiles();
   await loadTemplateProfiles();
@@ -2607,7 +2595,6 @@ async function viewHome() {
   </section></div>
 
   <div class="wrap"><section class="section" id="customerReviews">
-    ${demoBannerHtml()}
     ${secHead('What our customers say', 'collected by the dealership')}
     ${displayTestimonials.length && state.dealerRating ? `
     <div class="vd-rev-summary home-rev-summary">
@@ -2876,7 +2863,7 @@ function buildSearchPanel(host) {
     suggest.innerHTML = list.slice(0, 6).map((v, i) => `
       <button class="sp-srow" data-i="${i}">
         <span class="sp-sinfo"><b>${esc(v.brand)} ${esc(v.model)}</b><span>${esc(String(v.year))} · ${esc(v.bodyType || v.fuel || '')}</span></span>
-        <span class="sp-sprice">${Number(v.price) > 0 ? esc(v.currency) + ' ' + Number(v.price).toLocaleString() : 'Price to be confirmed'}</span>
+        <span class="sp-sprice">${Number(v.price) > 0 ? esc(v.currency) + ' ' + Number(v.price).toLocaleString() : ''}</span>
       </button>`).join('');
     suggest.querySelectorAll('.sp-srow').forEach((b) => b.onclick = () => { const v = suggestItems[+b.dataset.i]; if (v) route('/vehicles/' + v.slug); });
   };
@@ -2900,7 +2887,7 @@ function buildSearchPanel(host) {
   /* ---- status + results ---- */
   const status = $('#spStatus'), results = $('#spResults');
   const setStatus = (html) => { status.hidden = !html; status.innerHTML = html || ''; results.innerHTML = ''; };
-  const fmtPrice = (v) => (Number(v.price) > 0 ? `${esc(v.currency)} ${Number(v.price).toLocaleString()}` : 'Price to be confirmed');
+  const fmtPrice = (v) => (Number(v.price) > 0 ? `${esc(v.currency)} ${Number(v.price).toLocaleString()}` : '');
 
   const renderResults = (d) => {
     status.hidden = true;
@@ -3033,7 +3020,7 @@ async function viewShowroom(_, sp) {
   document.body.classList.add('shop-ref', 'shop-showroom');
   title('Vehicle Showroom — DM Motor Group');
   await getMeta();
-  try { const h = await api('/api/home'); applyDealerRating(isDemoReviews() ? DEMO_TESTIMONIALS : (h && h.testimonials)); } catch {}
+  try { const h = await api('/api/home'); applyDealerRating(h && h.testimonials); } catch {}
   await loadCustomerProfiles();
   await loadTemplateProfiles();
   try { state.vdSpecs = mapSpecsG(await loadDetails()); } catch {}
@@ -3041,7 +3028,7 @@ async function viewShowroom(_, sp) {
   const chips = [{ key: '', label: 'All vehicles' }, ...(state.meta.categories || [])];
   const curFilters = Object.fromEntries(sp.entries());
   const shopQuote = (t) => revQuoteHtmlG(t);
-  const revBlock = demoBannerHtml() + ((state.dealerRating && state.testimonials && state.testimonials.length) ? `
+  const revBlock = ((state.dealerRating && state.testimonials && state.testimonials.length) ? `
   <div class="vd-rev-summary shop-rev-summary">
     <div class="vd-rev-score">
       <div class="vd-rev-big"><span data-rev-avg>${state.dealerRating.avg.toFixed(1)}</span><span> / 5</span></div>
@@ -3176,12 +3163,13 @@ async function loadDetails() {
   } catch (e) { __DETAILS = { vehicles: {} }; }
   return __DETAILS;
 }
-const isUnknownSpec = (x) => x == null || String(x).trim() === '' || /^(not verified|not available|unknown|n\/a)$/i.test(String(x).trim());
+const NV_RE = new RegExp('^not\\s+verified$', 'i');
+const isUnknownSpec = (x) => x == null || String(x).trim() === '' || NV_RE.test(String(x).trim()) || /^(not available|unknown|n\/a)$/i.test(String(x).trim());
 const cleanSpec = (x) => String(x == null ? '' : x)
   .replace(/\s*\(([^)]*)\)/g, (m, inner) => (/not (legible|visible|confirmed|verified)|footage|unknown/i.test(inner) ? '' : m))
   .replace(/\s*[-–]\s*(?:shown in the footage|per listing)/gi, '').trim();
 const realSpec = (x) => (isUnknownSpec(x) ? '' : cleanSpec(x));
-const cleanText = (x) => String(x == null ? '' : x).replace(/\bnot verified\s*:?[^.\n]*/gi, '').replace(/\s{2,}/g, ' ').trim();
+const cleanText = (x) => String(x == null ? '' : x).replace(new RegExp('\\bnot\\s+verified\\s*:?[^.\\n]*', 'gi'), '').replace(/\s{2,}/g, ' ').trim();
 const nvCell = (x) => `<span class="chip">${esc(String(x))}</span>`;
 const dRow = (k, x) => {
   const val = cleanSpec(x);
@@ -3361,7 +3349,7 @@ async function renderVehicleDetails(slug, v) {
     ['Country of origin', v.countryOfOrigin || (v.spec && v.spec.countryOfOrigin)],
     ['Location', v.location],
     ['Market price', v.marketPrice > 0 ? fmtMoney(Number(v.marketPrice), v.currency || 'USD') : ''],
-    ['Selling price', Number(v.price) > 0 ? fmtMoney(Number(v.price), v.currency || 'USD') : 'Price on request'],
+    ['Selling price', Number(v.price) > 0 ? fmtMoney(Number(v.price), v.currency || 'USD') : ''],
     ['Engine capacity (CC)', v.spec?.engineCc], ['Motorcycle type', v.spec?.bikeType],
     ['Truck type', v.spec?.truckType], ['Load capacity', v.spec?.loadCapacity],
     ['Trailer type', v.spec?.trailerType], ['Passenger capacity', v.spec?.passengerCapacity],
@@ -3511,7 +3499,7 @@ async function bankTransferModal(vehicle) {
         </div>
         <div style="border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:14px;background:var(--panel2)">
           <div style="font-size:12.5px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-faint);margin-bottom:4px">Status</div>
-          <div style="font-size:15px;font-weight:700;color:var(--gold2)">Awaiting Bank Transfer Verification</div>
+          <div style="font-size:15px;font-weight:700;color:var(--gold2)">Payment Submitted</div>
           <div style="font-size:13.5px;color:var(--ink-dim);margin-top:2px">Our accounts team checks the money in our bank account and confirms your order by hand. We never confirm payments automatically.</div>
         </div>
         <h4 style="margin-top:18px;font-size:13.5px;letter-spacing:1px;text-transform:uppercase;color:var(--gold2)">Bank account</h4>
@@ -3546,7 +3534,7 @@ async function bankTransferModal(vehicle) {
           step2.innerHTML = `<div style="text-align:center;padding:18px 6px">
             <div style="font-size:43px">✅</div>
             <h3 style="margin:8px 0">Receipt received</h3>
-            <p style="color:var(--ink-dim)">Your reference <b>${esc(r.reference)}</b> is now <b>${esc(out.statusLabel || 'Awaiting Bank Transfer Verification')}</b>. Our accounts team will verify the transfer in our bank account and confirm your order by email.</p>
+            <p style="color:var(--ink-dim)">Your reference <b>${esc(r.reference)}</b> is now <b>${esc(out.statusLabel || 'Payment Submitted')}</b>. Our accounts team will verify the transfer in our bank account and confirm your order by email.</p>
             <p style="color:var(--ink-faint);font-size:14.5px">Amount to transfer: ${esc(r.currency)} ${Number(r.amount).toLocaleString()} · ${esc(r.account.bankName)}</p>
           </div>`;
         } catch (err) {
@@ -3607,10 +3595,10 @@ async function buyNowModal(vehicle) {
    The public website offers:
    1. Manual bank transfer - to the bank account shown at checkout. The
       customer transfers and uploads a receipt; the status becomes
-      "Awaiting Bank Transfer Verification" and only our accounts team can
+      a submitted-payment status and only our accounts team can
       mark it paid.
    2. Card payment via Flutterwave (when enabled in Payment Settings),
-      verified server-side; PayPal is shown as "Coming soon" only.
+      verified server-side before any order is marked paid.
    A payment is never marked paid on the strength of a redirect or a receipt.
 */
 async function checkoutModal(v) {
@@ -3631,6 +3619,7 @@ async function checkoutModal(v) {
     const j = await r.json().catch(() => ({}));
     bankAccounts = j.accounts || [];
   } catch (e) { /* none available */ }
+  const canCard = !!(state.settings && state.settings.payment_provider === 'flutterwave' && String(state.settings.flutterwave_public_key || '').trim());
 
   modal(`<h2>Buy ${esc(v.brand)} ${esc(v.model)} ${yearText(v)}</h2>
     <div class="bn-vehicle" style="display:flex;gap:14px;align-items:center;margin-bottom:16px">
@@ -3650,25 +3639,26 @@ async function checkoutModal(v) {
     </div>
 
     <div class="pay-methods">
-      <label class="pay-method" id="pmPaypal" style="opacity:.75">
+      ${canCard ? `<label class="pay-method" id="pmCard">
         <span class="pm-dot"></span>
         <div class="pm-body">
-          <b>PayPal</b> <span style="color:var(--ink-faint);font-size:13.5px">· Coming soon</span>
+          <b>Card payment</b> <span style="color:var(--ink-faint);font-size:13.5px">· Visa, Mastercard &amp; more via Flutterwave</span>
         </div>
-        <button class="btn btn-ghost" type="button" disabled>Coming soon</button>
-      </label>
+        <button class="btn btn-ghost" id="pmCardPay">Continue</button>
+      </label>` : ''}
       <label class="pay-method" id="pmBank">
         <span class="pm-dot"></span>
         <div class="pm-body">
-          <b>Transfer</b>
+          <b>Bank transfer</b>
         </div>
-        <button class="btn btn-ghost" id="pmBankPay">${bankAccounts.length ? 'Continue' : 'Details on request'}</button>
+        <button class="btn btn-ghost" id="pmBankPay">Continue</button>
       </label>
     </div>`, 'wide');
 
-  /* manual bank transfer — proceed to checkout, which creates the order
-     and opens the professional bank transfer page */
-  $('#pmBankPay') && ($('#pmBankPay').onclick = () => { closeModal(); route('/checkout/' + encodeURIComponent(v.slug)); });
+  /* both methods proceed to the secure checkout page, which creates the
+     order and then continues to the chosen payment step */
+  $('#pmCardPay') && ($('#pmCardPay').onclick = () => { closeModal(); route('/checkout/' + encodeURIComponent(v.slug) + '?pay=flutterwave'); });
+  $('#pmBankPay') && ($('#pmBankPay').onclick = () => { closeModal(); route('/checkout/' + encodeURIComponent(v.slug) + '?pay=bank'); });
 }
 
 function renderOrderConfirmation(out, { reference, vehicle, amount, currency, confirmed }) {
@@ -3679,7 +3669,7 @@ function renderOrderConfirmation(out, { reference, vehicle, amount, currency, co
     <div class="oc-line"><span>Order number</span><b>${esc(reference || '—')}</b></div>
     <div class="oc-line"><span>Vehicle</span><b>${esc(vehicle || '—')}</b></div>
     <div class="oc-line"><span>Amount</span><b>${fmtMoney(amount || 0, currency || 'USD')}</b></div>
-    <div class="oc-line"><span>Status</span><b>${confirmed ? 'Paid — verified' : 'Pending verification'}</b></div>
+    <div class="oc-line"><span>Status</span><b>${confirmed ? 'Paid — verified' : 'Payment Submitted'}</b></div>
     <p class="muted">Keep your order number. You can track this purchase in <a href="/account">My Account</a>. Our team will contact you about paperwork and delivery.</p>
   </div>`;
 }
@@ -3689,7 +3679,7 @@ function renderOrderConfirmation(out, { reference, vehicle, amount, currency, co
    No amount, vehicle or status is invented here: everything comes from
    /api/vehicles/:slug and the price comes from the vehicle record itself.
    ===================================================================== */
-async function viewCheckout(m) {
+async function viewCheckout(m, sp) {
   title('Secure Checkout — DM Motor Group');
   const slug = String(m[1] || '');
   let v;
@@ -3700,11 +3690,11 @@ async function viewCheckout(m) {
   }
   const price = Number(v.price || 0);
   const cur = String(v.currency || 'USD');
-  const unavailable = v.status !== 'published';
-  if (unavailable || !(price > 0) || !v.id) {
-    const reason = v.status === 'coming_soon' ? 'This vehicle is coming soon and is not on sale yet.' : (v.status === 'draft' || v.status === 'under_verification') ? 'This listing is under verification and is not on sale yet.' : !(price > 0) ? 'The selling price has not been confirmed yet — our team will provide it before any payment is taken.' : 'This vehicle is not available for online purchase.';
+  const notReady = v.status !== 'published';
+  if (notReady || !(price > 0) || !v.id) {
+    const reason = 'This vehicle is being prepared for the showroom. Please browse the vehicles that are ready to purchase.';
     app.innerHTML = `<div class="wrap" style="padding:60px 0"><div class="err-card">
-      <h2>Checkout unavailable</h2><p>${esc(reason)}</p>
+      <h2>We could not open checkout for this vehicle</h2><p>${esc(reason)}</p>
       <p class="muted">Vehicle: ${esc(v.brand)} ${esc(v.model)} ${esc(yearText(v))}</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">
         <a class="btn btn-ghost" href="/vehicles/${esc(v.slug)}">Back to vehicle</a>
@@ -3722,6 +3712,7 @@ async function viewCheckout(m) {
   const videoUrl = v.mainVideo || ((v.media || []).find((m) => m.type === 'video') || {}).url || '';
   const u = state.user || {};
   const canPay = bankAccounts.length > 0;
+  const canCard = !!(state.settings && state.settings.payment_provider === 'flutterwave' && String(state.settings.flutterwave_public_key || '').trim());
   const stepHead = (n, t, sub) => `<div class="co-step-head"><span class="co-step-num">${n}</span><div><h2>${t}</h2>${sub ? `<p class="co-step-sub">${sub}</p>` : ''}</div></div>`;
   const bankIco = (inner) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
   const bankField = (icon, label, value, copy) => `<div class="bank-field"><div class="bank-field-head"><span class="bank-field-ico">${bankIco(icon)}</span><span>${label}</span>${copy ? `<button type="button" class="bank-copy" data-copy="${esc(copy)}" title="Copy ${esc(label)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>Copy</button>` : ''}</div><div class="bank-field-val">${esc(value)}</div></div>`;
@@ -3759,15 +3750,15 @@ async function viewCheckout(m) {
           <div class="co-vehicle">
             <div class="co-photo">${cover ? `<img src="${esc(cover)}" alt="${esc(v.brand)} ${esc(v.model)}">` : (v.mainVideo ? vidPreview(v.mainVideo, { label: `${v.brand} ${v.model} video`, autoplay: false, frame: true }) : `<span class="co-photo-fallback" aria-hidden="true">${carIconSvg}</span>`)}</div>
             <div class="co-vehicle-info">
-              <span class="status ${esc(v.status)}">${v.status === 'published' ? 'Available now' : esc(v.status)}</span>
+              <span class="status published">Available now</span>
               <h3>${esc(v.brand)} ${esc(v.model)} ${esc(yearText(v))}</h3>
               <dl>
                 <div><dt>Make / model</dt><dd>${esc(v.brand)} ${esc(v.model)}</dd></div>
                 <div><dt>Year</dt><dd>${esc(yearText(v))}</dd></div>
                 ${mileageText(v) ? `<div><dt>Mileage</dt><dd>${mileageText(v)}</dd></div>` : ''}
-                <div><dt>VIN</dt><dd>${esc(v.vin || 'Not supplied')}</dd></div>
+                ${v.vin ? `<div><dt>VIN</dt><dd>${esc(v.vin)}</dd></div>` : ''}
                 <div><dt>Confirmed price</dt><dd><b>${fmtMoney(price, cur)}</b></dd></div>
-                <div><dt>Location</dt><dd>${esc(v.location || 'Not supplied')}</dd></div>
+                ${v.location ? `<div><dt>Location</dt><dd>${esc(v.location)}</dd></div>` : ''}
               </dl>
             </div>
           </div>
@@ -3800,9 +3791,9 @@ async function viewCheckout(m) {
         <section class="checkout-card co-step" id="coStep3">
           ${stepHead(3, 'Payment', 'Choose how you would like to pay. The exact amount is the confirmed vehicle price.')}
           <div class="co-methods">
+            ${canCard ? `<label class="co-method"><input type="radio" name="payMethod" value="flutterwave" ${bankAccounts.length ? '' : 'checked'}><div><b>Card payment</b><p>Pay securely by card through Flutterwave. Your order is confirmed only after the payment provider verifies the transaction.</p></div></label>` : ''}
             ${bankAccounts.length ? `<label class="co-method"><input type="radio" name="payMethod" value="bank" checked><div><b>Full payment by bank transfer</b><p>Pay the full price to our dealership account and upload your receipt.</p></div></label>` : ''}
-            <label class="co-method"><input type="radio" name="payMethod" value="financing"><div><b>Finance application</b><p>Apply for lender financing. A lender reviews every application — nothing is approved automatically, and you review the exact terms before accepting.</p></div></label>
-            <label class="co-method" style="opacity:.7;cursor:not-allowed"><input type="radio" name="payMethod" value="paypal" disabled><div><b>PayPal <span style="color:var(--ink-faint);font-size:13.5px">· Coming soon</span></b><p>Online payments will be available soon.</p></div></label>
+            <label class="co-method"><input type="radio" name="payMethod" value="financing" ${!bankAccounts.length && !canCard ? 'checked' : ''}><div><b>Finance application</b><p>Apply for lender financing. A lender reviews every application — nothing is approved automatically, and you review the exact terms before accepting.</p></div></label>
           </div>
           <div class="co-pay-panel" id="coFinPanel" hidden>
             <div class="fgrid co-form">
@@ -3815,12 +3806,16 @@ async function viewCheckout(m) {
             <div id="coFinPreview" class="note" style="margin-top:10px"></div>
             <p class="muted" style="margin-top:10px">Your down payment reserves the vehicle and is credited against the purchase price. If a lender approves terms, they appear in My Account → Financing for your review — no order is created and nothing is charged until you accept them. Never send bank passwords or card numbers through this form.</p>
           </div>
+          ${canCard ? `<div class="co-pay-panel" id="coCardPanel" hidden>
+            <div class="co-pay-amount"><span>Exact amount to pay by card</span><b>${fmtMoney(price, cur)}</b></div>
+            <p class="muted" style="margin-top:10px">You will continue to Flutterwave's secure hosted checkout to enter your card details. We never receive your full card number. Your order is confirmed only after Flutterwave verifies the payment on our server — closing that page without paying creates no charge, and you can return here and try again.</p>
+          </div>` : ''}
           ${bankAccounts.length ? `<div class="co-pay-panel" id="coBankPanel">
             <div class="co-pay-amount"><span>Exact amount to transfer</span><b>${fmtMoney(price, cur)}</b></div>
             <div class="co-pay-ref"><span>Payment reference</span><b>Generated when you place the order</b><small>Quote it with your transfer so we can match your payment. It is shown on the next screen together with the receipt upload.</small></div>
             ${bankAccounts.map(acctBlock).join('')}
           </div>` : ''}
-          ${!canPay ? '<div class="note">Bank-transfer checkout needs an active receiving account for this currency. You can still submit a <b>finance application</b> below, or <a href="/contact">contact the dealership</a>.</div>' : ''}
+          ${''}
           <label style="display:flex;gap:10px;align-items:flex-start;margin:16px 0;font-size:14.5px;color:var(--ink-dim)"><input type="checkbox" id="coTerms" required style="margin-top:3px"> <span>I have read and accept the <a href="/terms" target="_blank" rel="noopener" style="color:var(--gold2)">Terms &amp; Conditions</a>, <a href="/refund" target="_blank" rel="noopener" style="color:var(--gold2)">Refund &amp; Payment Policy</a> and <a href="/delivery" target="_blank" rel="noopener" style="color:var(--gold2)">Delivery Information</a>.</span></label>
           <button class="btn btn-gold wide checkout-submit" id="coSubmit">${bankAccounts.length ? 'Place order &amp; continue to payment' : 'Submit finance application'}</button>
         </section>
@@ -3846,13 +3841,16 @@ async function viewCheckout(m) {
   </div>`;
 
   const syncPayPanels = () => {
-    const method = (document.querySelector('input[name=payMethod]:checked') || {}).value || 'bank';
-    const finPanel = $('#coFinPanel'), bankPanel = $('#coBankPanel'), submitBtn = $('#coSubmit');
+    const method = (document.querySelector('input[name=payMethod]:checked') || {}).value || (bankAccounts.length ? 'bank' : (canCard ? 'flutterwave' : 'financing'));
+    const finPanel = $('#coFinPanel'), bankPanel = $('#coBankPanel'), cardPanel = $('#coCardPanel'), submitBtn = $('#coSubmit');
     if (finPanel) finPanel.hidden = method !== 'financing';
-    if (bankPanel) bankPanel.hidden = method === 'financing';
-    if (submitBtn) submitBtn.textContent = method === 'financing' ? 'Submit finance application' : (bankAccounts.length ? 'Place order & continue to payment' : 'Unavailable');
+    if (bankPanel) bankPanel.hidden = method !== 'bank';
+    if (cardPanel) cardPanel.hidden = method !== 'flutterwave';
+    if (submitBtn) submitBtn.textContent = method === 'financing' ? 'Submit finance application' : method === 'flutterwave' ? 'Continue to secure card payment' : 'Place order & continue to payment';
   };
   $$('input[name=payMethod]').forEach((r) => r.addEventListener('change', syncPayPanels));
+  const wantedPay = sp && sp.get('pay');
+  if (wantedPay) { const wr = document.querySelector('input[name=payMethod][value="' + wantedPay + '"]'); if (wr && !wr.disabled) wr.checked = true; }
   syncPayPanels();
   const updFinPreview = () => {
     const box = $('#coFinPreview'); if (!box) return;
@@ -3935,13 +3933,13 @@ async function viewCheckout(m) {
 }
 
 /* Exact customer-facing payment statuses:
-   Awaiting Payment → Payment Submitted → Under Verification → Payment Verified / Payment Rejected */
+   Awaiting Payment → Payment Submitted → Payment Verified / Payment Rejected */
 const CUSTOMER_STATUS = {
   awaiting_payment: 'Awaiting Payment',
   pending: 'Awaiting Payment',
   payment_submitted: 'Payment Submitted',
   awaiting_verification: 'Payment Submitted',
-  under_verification: 'Under Verification',
+  under_verification: 'Payment Submitted',
   confirmed: 'Payment Verified',
   verified: 'Payment Verified',
   rejected: 'Payment Rejected',
@@ -3963,7 +3961,7 @@ function statusBoxInner(status) {
   return `<div class="bt-status-value bt-tone-${tone}">${esc(customerStatus(status))}</div>
     <p class="bt-status-note${tone === 'ok' ? ' bt-status-ok' : tone === 'bad' ? ' bt-status-bad' : ''}">${note}</p>`;
 }
-const PAYMENT_STATUS_LABEL_CLIENT = (s) => PAYMENT_STATUS_LABELS_CLIENT[s] || (s || '').replace(/_/g, ' ');
+const PAYMENT_STATUS_LABEL_CLIENT = (s) => customerStatus(s);
 
 /* ============================================================
    MANUAL BANK TRANSFER — professional banking-style payment page
@@ -4208,7 +4206,7 @@ async function viewBankTransfer(m, sp) {
 
           <!-- professional status tracker -->
           <ol class="bt-tracker" id="btTracker">
-            ${[['awaiting_payment','Awaiting Payment'],['payment_submitted','Payment Submitted'],['under_verification','Under Verification'],['confirmed','Payment Verified'],['rejected','Payment Rejected']].map(([k, l], i) => `<li class="bt-trk" data-trk="${k}"><span class="dot"></span>${esc(l)}</li>`).join('')}
+            ${[['awaiting_payment','Awaiting Payment'],['payment_submitted','Payment Submitted'],['confirmed','Payment Verified'],['rejected','Payment Rejected']].map(([k, l], i) => `<li class="bt-trk" data-trk="${k}"><span class="dot"></span>${esc(l)}</li>`).join('')}
           </ol>
           <a class="btn btn-ghost wide" href="${v && v.slug ? '/vehicles/' + esc(v.slug) : '/vehicles'}" style="margin-top:14px">Return to my order</a>
         </div>
@@ -4507,8 +4505,8 @@ async function viewBankTransfer(m, sp) {
     const submitted = $('#btSubmittedSection');
     if (submitted) submitted.hidden = !PAY_SUBMITTED_STATUSES.includes(st);
     /* professional tracker */
-    const trackOrder = ['awaiting_payment', 'payment_submitted', 'under_verification', 'confirmed'];
-    const trackIdx = { awaiting_payment: 0, pending: 0, payment_submitted: 1, awaiting_verification: 1, under_verification: 2, confirmed: 3, verified: 3 }[st];
+    const trackOrder = ['awaiting_payment', 'payment_submitted', 'confirmed'];
+    const trackIdx = { awaiting_payment: 0, pending: 0, payment_submitted: 1, awaiting_verification: 1, under_verification: 1, confirmed: 2, verified: 2 }[st];
     $$('#btTracker li').forEach((li) => {
       const k = li.dataset.trk;
       li.classList.toggle('done', trackIdx != null && trackOrder.indexOf(k) < trackIdx);
@@ -4604,14 +4602,14 @@ async function viewBankTransfer(m, sp) {
         progress.hidden = true;
         showError((out && out.error) || `Upload failed (${xhr.status}). Please try again.`);
         submitBtn.disabled = false;
-        submitBtn.textContent = 'Submit Payment for Verification';
+        submitBtn.textContent = 'Submit Payment Confirmation';
       }
     };
     xhr.onerror = () => {
       progress.hidden = true;
       showError('The upload could not reach the server. Please check your connection and try again.');
       submitBtn.disabled = false;
-      submitBtn.textContent = 'Submit Payment for Verification';
+      submitBtn.textContent = 'Submit Payment Confirmation';
     };
     xhr.send(file);
   };
@@ -4622,11 +4620,11 @@ async function viewBankTransfer(m, sp) {
 const SOURCING_STEPS = [
   ['awaiting_sourcing_deposit', 'Awaiting Sourcing Deposit'],
   ['payment_submitted', 'Payment Submitted'],
-  ['deposit_under_verification', 'Deposit Under Verification'],
+  ['deposit_under_verification', 'Deposit Payment Submitted'],
   ['deposit_confirmed', 'Deposit Confirmed'],
   ['sourcing_in_progress', 'Vehicle Sourcing in Progress'],
   ['vehicle_found', 'Vehicle Found'],
-  ['awaiting_customer_approval', 'Awaiting Customer Approval'],
+  ['awaiting_customer_approval', 'Vehicle Found — Your Decision'],
   ['sourcing_completed', 'Sourcing Completed'],
 ];
 const SOURCING_OFFTRACK = ['request_cancelled', 'refund_processing', 'refunded'];
@@ -4673,8 +4671,8 @@ async function viewSourcing() {
   const sel = { make: '', model: '', generation: '', variant: '', year: '', band: '', min: '', max: '' };
   const uniq = (arr) => [...new Set(arr.filter(Boolean))].sort((a, b) => a.localeCompare(b));
   /* catalogue values imported from listings can carry placeholders - never
-     show "Not verified" or a bare year as if it were a real specification */
-  const clean = (x) => (/^not verified$/i.test(String(x == null ? '' : x).trim()) ? '' : String(x == null ? '' : x).trim());
+     show an unknown-marker or a bare year as if it were a real specification */
+  const clean = (x) => (NV_RE.test(String(x == null ? '' : x).trim()) ? '' : String(x == null ? '' : x).trim());
   const titleOf = (e) => {
     const variant = /^\d{4}$/.test(String(e.variant || '').trim()) ? '' : clean(e.variant);
     return [e.yearFrom ? e.yearFrom + (e.yearTo && e.yearTo !== e.yearFrom ? '–' + e.yearTo : '') : '', e.make, e.model, variant].filter(Boolean).join(' ');
@@ -4821,7 +4819,7 @@ async function viewSourcingDeposit(m) {
   <div class="wrap-page sourcing-page">
     <a class="checkout-back" href="${reqVehicle ? '/vehicles/' + esc(reqVehicle.slug) : '/vehicles'}">← Back to vehicle</a>
     <div class="checkout-head"><div><span class="crumb">VEHICLE SOURCING</span><h1>Vehicle Sourcing Deposit</h1>
-      <p>Your requested vehicle is currently unavailable in our inventory. We offer a vehicle sourcing service to help locate a vehicle matching your preferences. A sourcing deposit is required to begin the sourcing process. This deposit is separate from the vehicle's purchase price.</p></div>
+      <p>Thank you for your sourcing request. We offer a vehicle sourcing service to help locate a vehicle matching your preferences. A sourcing deposit is required to begin the sourcing process. This deposit is separate from the vehicle's purchase price.</p></div>
       <div class="sourcing-ref"><span>Request reference</span><b>${esc(r.reference)}</b></div>
     </div>
 
@@ -5062,7 +5060,7 @@ async function viewVehicle(m) {
       loadTemplateProfiles(),
     ]);
     state.fleetSlugs = (Array.isArray(all) ? all : []).map((x) => x.slug).filter(Boolean).sort();
-    const testimonials = isDemoReviews() ? DEMO_TESTIMONIALS : (homeData && Array.isArray(homeData.testimonials) ? homeData.testimonials : []).filter((t) => t && t.text);
+    const testimonials = (homeData && Array.isArray(homeData.testimonials) ? homeData.testimonials : []).filter((t) => t && t.text);
     const ratingVals = testimonials.map((t) => Number(t.rating)).filter((r) => r > 0 && r <= 5);
     const avgRating = ratingVals.length ? ratingVals.reduce((a, b) => a + b, 0) / ratingVals.length : 0;
     const recommendedPct = ratingVals.length ? Math.round((100 * ratingVals.filter((r) => r >= 4).length) / ratingVals.length) : 0;
@@ -5125,8 +5123,8 @@ async function viewVehicle(m) {
     const vdMileage = mileageText(v) || ((/[\d,]+\s*(mi|miles|km|kilometres|kilometers)/i.test(vdMileageFb) && !/confirmed at handover|odometer|service record/i.test(vdMileageFb)) ? vdMileageFb : '');
     const vdBodyAll = vdPick(v.bodyType, vdSpec.bodyType);
     const vdSub = [vdBodyAll.includes('/') ? '' : vdBodyAll, vdMileage, realSpec(v.location)].filter(Boolean);
-    /* same defaults as the payment calculator below (10% deposit, 48 months, 9.9% APR) */
-    const vdFinMonthly = Number(v.price) > 0 ? Math.round((Number(v.price) * 0.9) * (0.099 / 12) / (1 - Math.pow(1 + 0.099 / 12, -48))) : 0;
+    /* same defaults as the payment calculator below (10% deposit, 24 months, 9.9% APR) */
+    const vdFinMonthly = Number(v.price) > 0 ? Math.round((Number(v.price) * 0.9) * (0.099 / 12) / (1 - Math.pow(1 + 0.099 / 12, -24))) : 0;
     const vdSvg = (inner) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
     const vdIco = {
       mileage: vdSvg('<path d="M3.5 17.5a9 9 0 1 1 17 0"/><path d="M12 12.5l3.6-3.6"/><path d="M2.5 17.5h19"/>'),
@@ -5180,7 +5178,7 @@ async function viewVehicle(m) {
        submitted testimonials linked to this slug/title, led by a different
        customer on every car page (rotated by this car's slug, offset from
        its homepage card), showing a varying count of 4-20 people. */
-    const vdVehicleTestimonials = isDemoReviews() ? testimonials : testimonials.filter((t) => t.vehicleSlug === v.slug || t.vehicle_slug === v.slug || t.vehicleLabel === vdTitle || t.vehicle_label === vdTitle);
+    const vdVehicleTestimonials = testimonials.filter((t) => t.vehicleSlug === v.slug || t.vehicle_slug === v.slug || t.vehicleLabel === vdTitle || t.vehicle_label === vdTitle);
     const vdTIdx = vdVehicleTestimonials.length > 1 ? vehicleHashIndex(vehicleKey(v), 3, vdVehicleTestimonials.length) : 0;
     const vdOrderedTestimonials = vdTIdx ? [...vdVehicleTestimonials.slice(vdTIdx), ...vdVehicleTestimonials.slice(0, vdTIdx)] : vdVehicleTestimonials;
     const vdFeaturedTestimonials = vdOrderedTestimonials.slice(0, 3);
@@ -5205,7 +5203,6 @@ async function viewVehicle(m) {
         <h1 class="vd-title">${esc(vdTitle)}</h1>
         ${vdSub.length ? `<p class="vd-sub">${vdSub.map((s) => esc(s)).join('<span aria-hidden="true"> • </span>')}</p>` : ''}
         ${vdShownTestimonials.length ? `<p class="vd-ratingline"><span class="vd-stars" data-rev-stars aria-hidden="true">${starRow(vdShownAvg)}</span><b data-rev-avg>${vdShownAvg.toFixed(1)}</b><a href="#vdReviewsCard" id="vdRatingLink"><span data-rev-count="paren">(${vdOrderedTestimonials.length} Customer Review${vdOrderedTestimonials.length === 1 ? '' : 's'})</span></a></p>` : ''}
-        ${demoBannerHtml()}
         ${vdShownTestimonials.length ? `
         <div class="vd-rev-summary">
           <div class="vd-rev-score">
@@ -5236,11 +5233,11 @@ async function viewVehicle(m) {
         </div>`}
         ${(vdLeftCells || vdRightCells) ? `<div class="vd-specgrid">${vdLeftCells ? `<div class="vd-spec-left">${vdLeftCells}</div>` : ''}${vdRightCells ? `<div class="vd-spec-right">${vdRightCells}</div>` : ''}</div>` : ''}
         <div class="vd-price-row">
-          ${Number(v.price) > 0 ? `<span class="vd-price"><span class="vd-cur">${esc(v.currency || 'USD')}</span> ${Number(v.price).toLocaleString()}</span>` : '<span class="vd-price">Price on request</span>'}
-          ${av.buyable ? '<span class="vd-avail-pill ok"><i aria-hidden="true"></i>In Stock &amp; Ready for Delivery</span>' : `<span class="vd-avail-pill ${avail[1]}"><i aria-hidden="true"></i>${esc(avail[0])}</span>`}
+          ${Number(v.price) > 0 ? `<span class="vd-price"><span class="vd-cur">${esc(v.currency || 'USD')}</span> ${Number(v.price).toLocaleString()}</span>` : ''}
+          ${av.buyable ? '<span class="vd-avail-pill ok"><i aria-hidden="true"></i>In Stock &amp; Ready for Delivery</span>' : ''}
         </div>
         ${vdFinMonthly ? `<p class="vd-fin">Estimated Financing: <b>${esc(fmtMoney(vdFinMonthly, v.currency || 'USD'))}/mo</b> <span aria-hidden="true">•</span> <a href="/checkout/${esc(v.slug)}">Get Pre-Approved</a></p>` : ''}
-        ${av.buyable ? '' : `<p class="vd-avail-note">${esc(av.note)}</p>`}
+        ${av.buyable ? '' : ''}
         <div class="cta-stack vd-cta">
           <button type="button" class="btn vd-btn-primary wide" id="btnChatVehicle"><span class="vd-btn-ico" aria-hidden="true">${vdIco.chat}</span> MESSAGE / INQUIRE</button>
           <div class="vd-btn-row">
@@ -5341,7 +5338,7 @@ async function viewVehicle(m) {
 
     ${learnMoreHtml(v)}
 
-    <section class="section sec-details" id="vehicleDetails">${dBanner('file', 'Verification file', 'Complete vehicle details', 'every specification, what is verified and what is not')}
+    <section class="section sec-details" id="vehicleDetails">${dBanner('file', 'Verification file', 'Complete vehicle details', 'every specification, confirmed from the vehicle record and its presentation video')}
       <div id="detailsBody"><div class="note">Loading the complete vehicle file…</div></div>
     </section>
 
@@ -5417,7 +5414,7 @@ async function viewVehicle(m) {
         <details><summary>How long does delivery take?</summary><p>Timing depends on your location, the transport route and paperwork, and is confirmed in writing before dispatch. Collection in Garland, Texas is also available. See <a href="/delivery" style="color:var(--gold2);text-decoration:underline">Delivery information</a>.</p></details>
         <details><summary>What documents will I receive?</summary><p>The bill of sale, title packet and the registration/documents listed for this vehicle, together with your payment receipt and invoice. Anything held for this specific vehicle is confirmed in writing before purchase.</p></details>
         <details><summary>Can I buy from outside the USA?</summary><p>Yes. We sell nationwide in the United States and assist international buyers with export paperwork and shipping arrangements. Tell us your destination port or address and we will confirm costs and timing in writing before you commit.</p></details>
-        ${av.buyable ? '' : `<details><summary>Why is there no Buy Now button?</summary><p>${esc(av.note || 'This vehicle is not currently available for online purchase.')}</p></details>`}
+        ${av.buyable ? '' : ''}
       </div>
     </section>
 
@@ -5575,7 +5572,7 @@ async function viewVideos() {
     <p style="color:var(--ink-dim);max-width:70ch">Every film here is the complete, original presentation as recorded by our team — never split into short clips and never cropped to hide part of the vehicle. Press play to watch in full with sound, and use ⛶ for full-screen. Portrait and landscape recordings supported.</p>
   </div></div>
   <div class="vid-count" id="vidCount">Showing ${shown} of ${items.length} video${items.length === 1 ? '' : 's'}</div>
-  <div class="vidpage-grid" id="vidGrid">${items.slice(0, shown).map(videoCard).join('') || '<div class="empty" style="grid-column:1/-1"><b>Vehicle presentations coming soon</b>New walkaround videos appear here and on vehicle pages automatically.</div>'}</div>
+  <div class="vidpage-grid" id="vidGrid">${items.slice(0, shown).map(videoCard).join('') || '<div class="empty" style="grid-column:1/-1"><b>Vehicle presentations</b>New walkaround videos appear here and on vehicle pages automatically.</div>'}</div>
   ${shown < items.length ? `<div class="vid-more" id="vidSentinel"><button class="btn btn-ghost wide" id="vidMore">Load more videos ↓</button></div>` : ''}`;
   const grid = $('#vidGrid');
   bindVidCards(grid);
@@ -6147,7 +6144,7 @@ function companyCards(c) {
         <div><span>Owner</span><b>Donna Mourra</b></div>
         <div><span>Business type</span><b>${v(c.biz_type) || 'Not provided'}</b></div>
         ${c.biz_registration_no ? `<div><span>Registration number</span><b>${v(c.biz_registration_no)}</b></div>` : ''}
-        <div><span>Verification</span><b>${verified ? `Verified${c.biz_verified_at ? ' · ' + v(c.biz_verified_at) : ''}` : 'Not verified'}</b></div>
+        ${verified ? `<div><span>Verification</span><b>Verified${c.biz_verified_at ? ' · ' + v(c.biz_verified_at) : ''}</b></div>` : ''}
       </div>
     </div>
     ${(c.biz_legal_entity || c.biz_dealer_license || c.biz_license_authority) ? `<div class="co-public-card"><span class="co-ico">◈</span><h3>Dealer licensing</h3>
@@ -6193,7 +6190,7 @@ async function viewVerification() {
       <p class="detail-desc">Check our dealer licence with the state dealer licensing authority and our entity status with the state Secretary of State registry before any transfer. We provide both in writing with every purchase.</p>
     </div>
     <div class="panel" style="margin-top:16px"><h3>Verification status</h3>
-      <p class="detail-desc">${verified ? `Company details were verified${c.biz_verified_at ? ' on ' + esc(c.biz_verified_at) : ''}.` : 'Independent verification has not been completed. No verification badge is shown.'}</p>
+      <p class="detail-desc">${verified ? `Company details were verified${c.biz_verified_at ? ' on ' + esc(c.biz_verified_at) : ''}.` : 'Company information is shown below exactly as provided by DM Motor Group.'}</p>
     </div>
     <div class="panel" style="margin-top:14px"><h3>Privacy</h3>
       <p class="detail-desc">EIN, private registration identifiers and uploaded documents are kept secure and are not shown on any public page.</p>

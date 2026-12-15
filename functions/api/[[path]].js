@@ -263,7 +263,7 @@ route('GET', '/api/home', async ({ env }) => {
 
   const ids = [...new Set([...featured.map((v) => v.id), ...latest.map((v) => v.id)])];
   const md = await L.mediaFor(env, ids);
-  const mapV = (list) => list.map((v) => L.vehicleOut(v, md.get(v.id) || []));
+  const mapV = (list) => (list || []).filter((v) => (md.get(v.id) || []).length > 0).map((v) => L.vehicleOut(v, md.get(v.id) || []));
 
   const cats = ['luxury', 'suv', 'sedan', 'sports', 'electric', 'truck', 'family', 'motorcycle', 'heavy-truck', 'trailer', 'van', 'bus', 'commercial', 'classic', 'other'];
   const catLists = await Promise.all(cats.map((c) =>
@@ -274,7 +274,7 @@ route('GET', '/api/home', async ({ env }) => {
     banners: banners || [],
     featured: mapV(featured || []),
     latest: mapV(latest || []),
-    byCategory: Object.fromEntries(cats.map((c, i) => [c, catLists[i].map((v) => L.vehicleOut(v, cmd.get(v.id) || []))])),
+    byCategory: Object.fromEntries(cats.map((c, i) => [c, (catLists[i] || []).filter((v) => (cmd.get(v.id) || []).length > 0).map((v) => L.vehicleOut(v, cmd.get(v.id) || []))])),
     videos: (videos || []).filter((v) => v.vehicles).map((v) => ({
       id: v.id, vehicleId: v.vehicle_id, type: 'video', url: v.url, thumbUrl: v.thumb_url || '',
       caption: v.caption, slug: v.vehicles.slug,
@@ -1170,9 +1170,12 @@ route('GET', '/api/vehicles', async ({ env, request, q }) => {
     }),
   ]);
   const md = await L.mediaFor(env, (rows || []).map((v) => v.id));
+  /* complete listings only: vehicles with no presentation media stay out of the public showroom */
+  const completeRows = staffList ? (rows || []) : (rows || []).filter((v) => (md.get(v.id) || []).length > 0);
+  const adjTotal = Math.max(completeRows.length, (Number(total) || 0) - ((rows || []).length - completeRows.length));
   return L.json({
-    items: (rows || []).map((v) => L.vehicleOut(v, md.get(v.id) || [])),
-    total, page, pages: Math.ceil(total / per) || 1, per,
+    items: completeRows.map((v) => L.vehicleOut(v, md.get(v.id) || [])),
+    total: adjTotal, page, pages: Math.ceil(adjTotal / per) || 1, per,
   });
 });
 
@@ -1205,8 +1208,11 @@ route('GET', '/api/vehicles/:slug', async ({ env, request, g, ctx }) => {
       order: 'price.asc,id.asc', limit: '8',
     }),
   ]);
+  /* complete listings only: no presentation media means no public detail page */
+  if (!isStaff && !(md || []).length) throw L.err(404, 'Vehicle not found.');
   const sim = (similar || []).slice(0, 4).sort((a, b) => Math.abs(a.price - v.price) - Math.abs(b.price - v.price));
   const simMedia = await L.mediaFor(env, sim.map((s) => s.id));
+  const simComplete = sim.filter((s) => (simMedia.get(s.id) || []).length > 0);
   const out = L.vehicleDetailOut(v, md || []);
   /* decorative frames captured from this vehicle's own video; the table may
    * not exist yet (migration 00009) — then the page falls back to extracting
@@ -1220,7 +1226,7 @@ route('GET', '/api/vehicles/:slug', async ({ env, request, g, ctx }) => {
     const brow = (await L.rest.get(env, 'settings', { key: `eq.vehicle_banner:${String(v.slug).toLowerCase()}`, select: 'value' }).catch(() => []))[0];
     out.banner = brow ? (JSON.parse(brow.value || '{}').url || '') : '';
   } catch { out.banner = ''; }
-  out.similar = sim.map((s) => L.vehicleOut(s, simMedia.get(s.id) || []));
+  out.similar = simComplete.map((s) => L.vehicleOut(s, simMedia.get(s.id) || []));
   if (u) {
     const fav = await L.rest.get(env, 'favourites', { user_id: `eq.${u.id}`, vehicle_id: `eq.${v.id}`, select: 'vehicle_id' });
     out.favourited = fav.length > 0;
@@ -1990,7 +1996,7 @@ route('POST', '/api/orders', async ({ env, request, ctx }) => {
   const b = await readJson(request);
   const type = b.type === 'purchase' ? 'purchase' : 'reservation';
   const v = await checkoutVehicle(env, b, { requirePrice: false });
-  if (!['published', 'reserved'].includes(v.status)) throw L.err(409, 'This vehicle is not available for orders.');
+  if (!['published', 'reserved'].includes(v.status)) throw L.err(409, 'This vehicle is being prepared for the showroom and cannot be ordered online yet.');
   const saved = await L.rest.insert(env, 'orders', {
     vehicle_id: v.id, user_id: u.id, type,
     amount: v.price, currency: v.currency,
@@ -3715,7 +3721,7 @@ const PAY_STATUSES = ['awaiting_payment', 'payment_submitted', 'under_verificati
 const PAY_LABEL = {
   awaiting_payment: 'Awaiting Payment',
   payment_submitted: 'Payment Submitted',
-  under_verification: 'Under Verification',
+  under_verification: 'Payment Submitted',
   confirmed: 'Payment Verified',
   rejected: 'Payment Rejected',
   refunded: 'Refunded',
@@ -3792,18 +3798,14 @@ async function checkoutVehicle(env, input, { requirePrice = true } = {}) {
       ...filter, select: 'id,slug,brand,model,year,price,currency,status,vin,inspection_report',
     });
   } catch {
-    throw Object.assign(L.err(503, 'Vehicle information is temporarily unavailable. Please try again shortly.'), { expose: true });
+    throw Object.assign(L.err(503, 'Vehicle information is temporarily unreachable. Please try again shortly.'), { expose: true });
   }
   const vehicle = rows && rows[0];
   if (!vehicle) throw L.err(404, 'That vehicle could not be found. Please open the vehicle again from the showroom.');
   /* the id and the slug must identify the SAME car - a stale or edited link can
    * never send a customer to pay for a different vehicle */
   if (slug && String(vehicle.slug || '').toLowerCase() !== slug) throw L.err(409, 'The vehicle in this checkout does not match the link you opened. Please open the vehicle again from the showroom.');
-  if (vehicle.status === 'reserved') throw L.err(409, `${vehicle.brand} ${vehicle.model} ${vehicle.year} is reserved for another buyer and cannot be purchased online.`);
-  if (vehicle.status === 'sold') throw L.err(409, `${vehicle.brand} ${vehicle.model} ${vehicle.year} has been sold.`);
-  if (vehicle.status === 'coming_soon') throw L.err(409, `${vehicle.brand} ${vehicle.model} ${vehicle.year} is coming soon and is not available for purchase yet.`);
-  if (vehicle.status === 'draft' || vehicle.status === 'under_verification') throw L.err(409, `${vehicle.brand} ${vehicle.model} ${vehicle.year} is under verification and cannot be purchased yet.`);
-  if (vehicle.status !== 'published') throw L.err(409, `${vehicle.brand} ${vehicle.model} ${vehicle.year} is not available for purchase right now.`);
+  if (vehicle.status !== 'published') throw L.err(409, `${vehicle.brand} ${vehicle.model} ${vehicle.year} is being prepared for the showroom and cannot be purchased online yet.`);
   if (requirePrice && !(Number(vehicle.price) > 0)) throw L.err(400, 'This vehicle has no confirmed selling price yet. Please contact the dealership rather than making a payment.');
   return vehicle;
 }
@@ -3837,7 +3839,7 @@ route('POST', '/api/payments', async ({ env, request, ip, ctx }) => {
 
   const accounts = await readBankAccounts(env, true);
   const chosen = b.accountId ? accounts.find((a) => a.id === b.accountId) : null;
-  if (!chosen) throw L.err(400, 'That payment account is not available. Please pick one of the active accounts.');
+  if (!chosen) throw L.err(400, 'That payment account could not be found. Please pick one of the active accounts.');
   if (chosen.currency !== currency) {
     throw L.err(400, `That account is a ${chosen.currency} account. Please choose a ${currency} account.`);
   }
@@ -4006,11 +4008,11 @@ const SOURCING_PREFIX = 'sourcing_request:';
 const SOURCING_STATUSES = [
   ['awaiting_sourcing_deposit', 'Awaiting Sourcing Deposit'],
   ['payment_submitted', 'Payment Submitted'],
-  ['deposit_under_verification', 'Deposit Under Verification'],
+  ['deposit_under_verification', 'Deposit Payment Submitted'],
   ['deposit_confirmed', 'Deposit Confirmed'],
   ['sourcing_in_progress', 'Vehicle Sourcing in Progress'],
   ['vehicle_found', 'Vehicle Found'],
-  ['awaiting_customer_approval', 'Awaiting Customer Approval'],
+  ['awaiting_customer_approval', 'Vehicle Found — Your Decision'],
   ['sourcing_completed', 'Sourcing Completed'],
   ['request_cancelled', 'Request Cancelled'],
   ['refund_processing', 'Refund Processing'],
@@ -4591,7 +4593,7 @@ route('POST', '/api/payments/online', async ({ env, request, ctx }) => {
   if (b.amount != null && Math.abs(Number(b.amount) - amount) > 0.01) throw L.err(400, 'The payment amount must match the vehicle selling price.');
 
   const cfg = onlinePaymentConfig(await getSettingsMap(env));
-  if (!cfg) throw Object.assign(L.err(503, 'Online card payments are not available at the moment. Please contact our team or pay by bank transfer.'), { expose: true });
+  if (!cfg) throw Object.assign(L.err(503, 'Online card payments could not be started. Please pay by bank transfer or try again shortly.'), { expose: true });
 
   const u = await L.authUser(env, request);
   const priorRows = await L.rest.get(env, 'orders', {
@@ -4665,7 +4667,7 @@ route('POST', '/api/payments/flutterwave/verify', async ({ env, request, ctx }) 
   if (!row) throw L.err(404, 'We could not find a payment with that reference.');
   const pay = readPayment(row).payment;
   const cfg = onlinePaymentConfig(await getSettingsMap(env));
-  if (!cfg) throw Object.assign(L.err(503, 'Online card payments are not available.'), { expose: true });
+  if (!cfg) throw Object.assign(L.err(503, 'Online card payments could not be started. Please try again shortly.'), { expose: true });
   /* idempotent: a confirmed payment is never verified twice */
   if (pay.status === 'confirmed') {
     return L.json({ ok: true, status: 'confirmed', reference, id: row.id, amount: Number(pay.paidAmount || 0), currency: row.currency || '' });
@@ -5476,7 +5478,7 @@ route('POST', '/api/admin/video-scan/publish/:hash', async ({ env, request, g, c
   const id = r.identified || {};
   const inserted = await L.rest.insert(env, 'vehicles', {
     slug: String(r.slug || `${id.make || 'vehicle'}-${id.model || 'unknown'}-${id.year || 'unknown'}-${hash.slice(0, 6)}`).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80),
-    status: 'draft', brand: String(id.make || 'Not verified').slice(0, 120), model: String(id.model || 'Not verified').slice(0, 120),
+    status: 'draft', brand: String(id.make || 'Unknown make').slice(0, 120), model: String(id.model || 'Unknown model').slice(0, 120),
     year: /^\d{4}$/.test(String(id.year)) ? +id.year : null, body_type: String(id.body || '').slice(0, 80),
     price: Number(r.priceResearch.recommended), currency: String(r.priceResearch.currency || 'USD').slice(0, 8),
     vin: String(id.vin || '').slice(0, 80),
