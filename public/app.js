@@ -847,6 +847,27 @@ document.addEventListener('click', (e) => { const wb = e.target.closest('[data-w
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeModal(); closeLightbox(); $('#searchOverlay').hidden = true; document.body.style.overflow = ''; } });
 
 /* ---------------- custom video player (full-length, adaptive seek, full controls) ---------------- */
+/* Fit the player box to the video's own aspect ratio: landscape videos fill
+   the full available width, portrait videos fill the height — never cropped,
+   never stretched, and no black bars inside the player for any orientation. */
+function fitVideoBox(v) {
+  const apply = () => {
+    if (!v.videoWidth || !v.videoHeight) return;
+    const ratio = v.videoWidth / v.videoHeight;
+    const player = v.closest('.player');
+    const target = v.closest('.videoMain') || player;
+    if (!target) return;
+    target.style.aspectRatio = `${v.videoWidth} / ${v.videoHeight}`;
+    target.style.setProperty('--v-ratio-num', ratio.toFixed(4));
+    if (player && player !== target) {
+      player.style.setProperty('--v-ratio-num', ratio.toFixed(4));
+      player.style.aspectRatio = `${v.videoWidth} / ${v.videoHeight}`;
+    }
+  };
+  v.addEventListener('loadedmetadata', apply);
+  v.addEventListener('loadeddata', apply);
+  if (v.readyState >= 1) apply();
+}
 function videoPlayer(url, poster, { caption = '', autoPlay = false, loop = false, muted = true, onEnded = null, onError = null } = {}) {
   const yt = ytIdOf(url);
   if (yt) {
@@ -874,6 +895,7 @@ function videoPlayer(url, poster, { caption = '', autoPlay = false, loop = false
     </div>
     ${caption ? `<div style="position:absolute;top:10px;left:12px;z-index:4;color:#dfe3ea;font-size:13.5px;padding:5px 10px;background:rgba(8,9,11,.7);border-radius:8px">${esc(caption)}</div>` : ''}`;
   const v = el.querySelector('video');
+  fitVideoBox(v);
   const [big, pv, seek, prog, knob, buf, tEl, mu, vol, fs] = ['.vbig', '.pv', '.seek', '.prog', '.knob', '.buf', '.vtime', '.mu', '.vol', '.fs'].map((s) => el.querySelector(s));
   const fmt = (t) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
   v.muted = muted;
