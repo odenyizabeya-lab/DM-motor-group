@@ -1417,7 +1417,10 @@ function profileSnippet(text, max = 72) {
 function vehicleCardProfileHtml(v) {
   const p = profileForVehicle(v, 0);
   if (!p) return '';
-  return `<div class="v-rate v-rate-profile" role="img" aria-label="Customer review rated ${p.rating} out of 5 stars by ${esc(p.name)}"><span class="v-stars" aria-hidden="true">${customerStarsHtml(p.rating)}</span><b>${p.rating}.0</b><p class="v-rate-quote">&ldquo;${esc(profileSnippet(p.text))}&rdquo; <a href="/reviews/${esc(p.slug)}"><b>${esc(p.name)}</b>${p.location ? `, ${esc(p.location)}` : ''}</a>${p.verified ? ' <span class="site-rev-verified">&#10003; Verified Purchase</span>' : ''}</p></div>`;
+  const reviewerAvatar = p.photo
+    ? `<img class="v-rate-avatar" src="${esc(p.photo)}" alt="" loading="lazy">`
+    : `<span class="v-rate-avatar v-rate-initials" aria-hidden="true">${esc(initialsG(p.name))}</span>`;
+  return `<div class="v-rate v-rate-profile" role="img" aria-label="Customer review rated ${p.rating} out of 5 stars by ${esc(p.name)}"><span class="v-stars" aria-hidden="true">${customerStarsHtml(p.rating)}</span><b>${p.rating}.0</b><p class="v-rate-quote">&ldquo;${esc(profileSnippet(p.text))}&rdquo; ${reviewerAvatar}<a href="/reviews/${esc(p.slug)}"><b>${esc(p.name)}</b>${p.location ? `, ${esc(p.location)}` : ''}</a>${p.verified ? ' <span class="site-rev-verified">&#10003; Verified Purchase</span>' : ''}</p></div>`;
 }
 const VEHICLE_CITY_PLACES = [
   { match: /garland/i, lat: 32.9126, lon: -96.6389, z: 10, cc: 'US' },
@@ -1434,7 +1437,6 @@ const VEHICLE_CITY_PLACES = [
   { match: /denver/i, lat: 39.7392, lon: -104.9903, z: 10, cc: 'US' },
   { match: /phoenix/i, lat: 33.4484, lon: -112.074, z: 10, cc: 'US' },
   { match: /las vegas/i, lat: 36.1699, lon: -115.1398, z: 10, cc: 'US' },
-  { match: /dubai/i, lat: 25.2048, lon: 55.2708, z: 10, cc: 'AE' },
   { match: /london/i, lat: 51.5074, lon: -0.1278, z: 10, cc: 'GB' },
   { match: /toronto/i, lat: 43.6532, lon: -79.3832, z: 10, cc: 'CA' },
   { match: /sydney/i, lat: -33.8688, lon: 151.2093, z: 10, cc: 'AU' },
