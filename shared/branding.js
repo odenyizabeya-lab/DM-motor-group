@@ -67,14 +67,16 @@ export const BRAND = {
    * at the very end into the outro card) — see buildFilterGraph.
    * Emoji-free for video fonts. Font sizes are fractions of the canvas
    * width and are auto-fitted per line so nothing overflows the frame. */
+  /* sp = extra breathing space after the line (x its font size) so the
+   * lines never crowd together — easy to read and to copy the search text */
   permanentLines: [
-    { text: 'LOOKING TO BUY A VEHICLE?', fsW: 0.056, color: 'white', head: true, bold: true },
-    { text: 'Search DM Motor Group on Google or visit:', fsW: 0.04, color: 'white', head: false, bold: true },
-    { text: 'dmmotorgroup.com', fsW: 0.082, color: '0xE3B341', head: false, bold: true },
-    { text: 'Cars • SUVs • Luxury Vehicles', fsW: 0.044, color: 'white@0.96', head: false, bold: true },
-    { text: 'Sports Cars • Pickup Trucks', fsW: 0.044, color: 'white@0.96', head: false, bold: true },
-    { text: 'Vans • Commercial Vehicles.', fsW: 0.044, color: 'white@0.96', head: false, bold: true },
-    { text: 'DM MOTOR GROUP', fsW: 0.062, color: '0xC5A253', head: true, bold: true },
+    { text: 'LOOKING TO BUY A VEHICLE?', fsW: 0.056, color: 'white', head: true, bold: true, sp: 0.5 },
+    { text: 'Search DM Motor Group on Google or visit:', fsW: 0.04, color: 'white', head: false, bold: true, sp: 0.35 },
+    { text: 'dmmotorgroup.com', fsW: 0.082, color: '0xE3B341', head: false, bold: true, sp: 0.45 },
+    { text: 'Cars • SUVs • Luxury Vehicles', fsW: 0.044, color: 'white@0.96', head: false, bold: true, sp: 0.18 },
+    { text: 'Sports Cars • Pickup Trucks', fsW: 0.044, color: 'white@0.96', head: false, bold: true, sp: 0.18 },
+    { text: 'Vans • Commercial Vehicles.', fsW: 0.044, color: 'white@0.96', head: false, bold: true, sp: 0.45 },
+    { text: 'DM MOTOR GROUP', fsW: 0.062, color: '0xC5A253', head: true, bold: true, sp: 0 },
   ],
   site: 'https://dmmotorgroup.com',
   siteText: 'dmmotorgroup.com',
@@ -273,14 +275,14 @@ export function buildFilterGraph({
    * height would run past the safe bottom margin. */
   const cardBlock = (lines, y0) => {
     const items = lines.map((l) => ({ ...l, fs: fitFs(l.text, l.fsW) }));
-    const total = items.reduce((s0, l) => s0 + l.fs * 1.3, 0);
+    const total = items.reduce((s0, l) => s0 + l.fs * 1.45, 0);
     const avail = Math.max(50, Math.round(H * 0.96) - y0);
     const scale = total > avail ? avail / total : 1;
     let y = y0; const draws = [];
     for (const l of items) {
       const fs = Math.max(13, Math.round(l.fs * scale));
       draws.push(drawAt(l.text, { fs, color: l.color, head: l.head, bold: l.bold, y }));
-      y += fs * 1.3;
+      y += fs * 1.45;
     }
     return draws.join(',');
   };
@@ -358,22 +360,25 @@ export function buildFilterGraph({
       draws.push(drawAt(vPrice, { fs: priceFs, color: '0xE3B341', head: false, bold: true, y: top0 + nameFs * 1.25 + subFs * 1.3, win: vWin, boxAlpha: 0.45 }));
     }
     /* permanent panel: on screen from just after the start until the
-     * main segment ends (gentle fade in/out at the two ends only) */
+     * main segment ends (gentle fade in/out at the two ends only).
+     * Generous spacing between lines (each line's sp) so every line is
+     * easy to read slowly and copy exactly. */
     const permWin = [0.35, dur > 0 ? Math.max(1.5, dur - 1.0) : 9999];
     {
+      const advance = (ln, fs, isLast) => fs * 1.28 + (isLast ? 0 : fs * (ln.sp || 0));
       const rawSizes = BRAND.permanentLines.map((ln) => fitFs(ln.text, ln.fsW));
-      const rawH = rawSizes.reduce((s0, fs) => s0 + fs * 1.28, 0);
+      const rawH = rawSizes.reduce((s0, fs, i) => s0 + advance(BRAND.permanentLines[i], fs, i === rawSizes.length - 1) + (i === rawSizes.length - 1 ? fs * 0.28 : 0), 0);
       const maxBlockH = Math.round(H * 0.52);
       const scaleP = rawH > maxBlockH ? maxBlockH / rawH : 1;
       const sizes = rawSizes.map((fs) => Math.max(13, Math.round(fs * scaleP)));
-      const blockH = sizes.reduce((s0, fs) => s0 + fs * 1.28, 0);
+      const blockH = sizes.reduce((s0, fs, i) => s0 + advance(BRAND.permanentLines[i], fs, i === sizes.length - 1) + (i === sizes.length - 1 ? fs * 0.28 : 0), 0);
       const centerY = Math.round(H * (isShorts ? 0.42 : 0.66));
       let top = centerY - blockH / 2;
       top = Math.max(Math.round(H * 0.22), Math.min(top, Math.round(H * 0.96) - blockH));
       let y = top;
       BRAND.permanentLines.forEach((ln, li) => {
         draws.push(drawAt(ln.text, { fs: sizes[li], color: ln.color, head: ln.head, bold: ln.bold, y, win: permWin, boxAlpha: 0.45 }));
-        y += sizes[li] * 1.28;
+        y += advance(ln, sizes[li], li === BRAND.permanentLines.length - 1);
       });
     }
     chains.push(mainChain + (watermark ? '' : '') + `,${draws.join(',')},format=yuv420p[mainRaw]`);
