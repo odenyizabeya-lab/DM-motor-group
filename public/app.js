@@ -4634,7 +4634,7 @@ const SOURCING_OFFTRACK = ['request_cancelled', 'refund_processing', 'refunded']
 function sourcingRequestModal(v = {}, prefill = {}) {
   const car = v || {};
   modal(`<h2>Request a vehicle</h2>
-    <p class="sub">${car.brand ? 'This vehicle is sold out. ' : ''}Tell us what you are looking for and our sourcing team will search the international market for a matching vehicle. You can choose whether to place a sourcing deposit on the next page.</p>
+    <p class="sub">Tell us what you are looking for and our sourcing team will search the international market for a matching vehicle. You can choose whether to place a sourcing deposit on the next page.</p>
     <form id="srcForm" class="fgrid">
       <div class="full"><label>Full name *</label><input name="name" required autocomplete="name" value="${esc((state.user && state.user.name) || '')}"></div>
       <div><label>Email address *</label><input name="email" type="email" required autocomplete="email" value="${esc((state.user && state.user.email) || '')}"></div>
@@ -5725,7 +5725,7 @@ async function viewAccount(_m, sp) {
         </div>
         <div style="color:var(--ink-faint);font-size:14px;margin-top:6px">Reference ${esc(r.reference)} · deposit ${esc((r.deposit || {}).currency || 'USD')} ${Number((r.deposit || {}).amount || 0).toLocaleString()} · created ${esc(String(r.createdAt || '').slice(0, 10))}</div>
         <a class="btn btn-gold sm" style="margin-top:10px" href="/sourcing-deposit/${esc(r.reference)}">View request &amp; payment status</a>
-      </div>`).join('') : `<div class="empty"><b>No sourcing requests yet</b>When a vehicle you want is sold out, open it and press “Request this vehicle”.</div>`;
+      </div>`).join('') : `<div class="empty"><b>No sourcing requests yet</b>When you want a vehicle we don't currently hold, visit Vehicle Sourcing and submit a request.</div>`;
   }
   if (tab === 'purchases') {
     /* Production stores purchases as `orders`; the old local-only

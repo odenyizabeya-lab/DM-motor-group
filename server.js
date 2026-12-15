@@ -168,7 +168,7 @@ const server = http.createServer((req, res) => {
         '@context': 'https://schema.org', '@type': 'Car',
         name: `${v.brand} ${v.model} ${v.year}`, vehicleModelDate: String(v.year),
         brand: { '@type': 'Brand', name: v.brand }, model: v.model,
-        offers: { '@type': 'Offer', price: v.price, priceCurrency: v.currency, availability: v.status === 'published' ? 'https://schema.org/InStock' : 'https://schema.org/SoldOut' },
+        offers: { '@type': 'Offer', price: v.price, priceCurrency: v.currency, availability: v.status === 'published' ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock' },
         image: cover && cover.url ? base + cover.url : undefined,
         itemCondition: v.condition === 'New' ? 'https://schema.org/NewCondition' : 'https://schema.org/UsedCondition',
       };

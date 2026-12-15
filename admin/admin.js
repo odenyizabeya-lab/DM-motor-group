@@ -4160,7 +4160,7 @@ async function vehicleVerificationPage() {
   };
 }
 /* ---------------- vehicle sourcing requests ----------------
-   A customer asks us to source a sold-out vehicle. The deposit is set here,
+   A customer asks us to source a requested vehicle. The deposit is set here,
    never invented, and only a staff member who checked the bank account can
    confirm it. Requests live in settings JSON, so no schema change is needed. */
 const SR_TONE = (s) => /confirmed|completed/.test(s) ? 'published' : /submitted|verification|progress|found|approval/.test(s) ? 'reserved' : /cancelled|refund/.test(s) ? 'sold' : 'draft';
@@ -4184,7 +4184,7 @@ async function sourcingRequestsPage() {
         <td>${esc((x.requestedVehicle && x.requestedVehicle.title) || `${(x.preferences || {}).make || ''} ${(x.preferences || {}).model || ''}`.trim() || '—')}</td>
         <td>${Number((x.deposit || {}).amount) > 0 ? money((x.deposit || {}).amount, (x.deposit || {}).currency) : '<span class="muted">not set</span>'}</td>
         <td><span class="status ${SR_TONE(x.status)}">${esc(label(x.status))}</span></td>
-      </tr>`).join('') || '<tr><td colspan="5"><div class="empty">No sourcing requests yet. They appear when a customer uses “Request this vehicle” on a sold-out listing.</div></td></tr>'}
+      </tr>`).join('') || '<tr><td colspan="5"><div class="empty">No sourcing requests yet. They appear when a customer submits a request from the Vehicle Sourcing page.</div></td></tr>'}
       </tbody></table></div>
     </div>
     ${r ? `<div>
