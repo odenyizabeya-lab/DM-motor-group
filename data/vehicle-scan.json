@@ -172,6 +172,446 @@
       "visual": "Purple/plum Plymouth Barracuda at an outdoor classic-car gathering with the bonnet raised: the air cleaner lid is marked '440 FOUR BARREL', the valve covers are stamped '440', and there is a red MSD distributor with red ignition leads. Chrome bumper, dual round headlamps, hood pins and a chrome-edged cowl vent.",
       "verified": ["Purple/plum exterior", "Air cleaner marked 440 Four Barrel", "Valve covers marked 440", "MSD distributor and ignition leads", "Chrome bumper and trim", "Dual round headlamps"],
       "flags": ["The 440 Four Barrel air cleaner and MSD ignition are aftermarket parts visible on screen - they do not prove a numbers-matching 440 engine. Engine capacity, mileage and originality require physical verification."]
+    },
+    "266": {
+      "visual": "Black C8 Corvette coupe: wide-body front fascia with large hood extractor vent, yellow racing stripes over the nose and hood, large swan-neck rear wing, black multi-spoke wheels and yellow brake calipers. Interior: black upholstery and trim with yellow seat belts and contrast stitching, carbon-fibre trim.",
+      "verified": ["Black exterior", "Yellow racing stripes", "Coupe body", "Large rear wing", "Black interior", "Yellow seat belts", "Yellow contrast stitching"],
+      "flags": []
+    },
+    "270": {
+      "visual": "BMW XM from its walkaround video: Black paint; Distinctive illuminated front grille surround; Split headlight design; Angular front bumper; Unique geometric taillight design. Interior: Red leather upholstery; XM branded headrests.",
+      "verified": ["SUV body","Black paint","Distinctive illuminated front grille surround","Split headlight design","Angular front bumper","Red leather upholstery"],
+      "flags": []
+    },
+    "269": {
+      "visual": "Mercedes-Benz GLC from its walkaround video: Black paint; Chrome grille trim; Multi-spoke alloy wheels. Interior: Black leather upholstery; Large portrait-oriented central touchscreen; Digital instrument cluster; Carbon fiber-look center console trim.",
+      "verified": ["SUV body","Black paint","Chrome grille trim","Multi-spoke alloy wheels","Black leather upholstery","Large portrait-oriented central touchscreen"],
+      "flags": []
+    },
+    "268": {
+      "visual": "GMC Sierra from its walkaround video: . Interior: Custom upholstered seats with hexagonal stitching pattern; Starlight headliner; Black leather upholstery.",
+      "verified": ["Crew Cab Pickup body","Custom upholstered seats with hexagonal stitching pattern","Starlight headliner"],
+      "flags": []
+    },
+    "267": {
+      "visual": "Mercedes-Benz G-Class from its walkaround video: Black paint; Multi-spoke alloy wheels. Interior: Light-colored leather upholstery; Quilted seat pattern.",
+      "verified": ["SUV body","Black paint","Multi-spoke alloy wheels","Light-colored leather upholstery","Quilted seat pattern"],
+      "flags": []
+    },
+    "265": {
+      "visual": "GMC Sierra 3500HD from its walkaround video: White paint; Chrome side steps; Chrome door handles; Towing mirrors; Dually rear axle. Interior: Tan leather upholstery; Wood trim accents; Crew cab seating.",
+      "verified": ["Crew Cab Dually body","White paint","Chrome side steps","Chrome door handles","Towing mirrors","Tan leather upholstery"],
+      "flags": []
+    },
+    "264": {
+      "visual": "BMW 3 Series from its walkaround video: Blue paint; Multi-spoke alloy wheels. Interior: Black upholstery; Digital infotainment screen.",
+      "verified": ["Sedan body","Blue paint","Multi-spoke alloy wheels","Black upholstery","Digital infotainment screen"],
+      "flags": []
+    },
+    "263": {
+      "visual": "Mazda 3 from its walkaround video: Red paint; Alloy wheels; AWD badge.",
+      "verified": ["Sedan body","Red paint","Alloy wheels","AWD badge"],
+      "flags": []
+    },
+    "262": {
+      "visual": "Exeed RX from its walkaround video: Matte grey paint; LED daytime running lights; Diamond pattern grille; Quad exhaust tips; Rear spoiler. Interior: Red leather upholstery; Digital dashboard display; Exeed branded door sill plates.",
+      "verified": ["SUV body","Matte grey paint","LED daytime running lights","Diamond pattern grille","Quad exhaust tips","Red leather upholstery"],
+      "flags": []
+    },
+    "258": {
+      "visual": "Lexus LX from its walkaround video: White paint; Chrome door handles; LED taillights. Interior: Tan leather upholstery; Black dashboard; Large infotainment screen; Lexus steering wheel emblem.",
+      "verified": ["SUV body","White paint","Chrome door handles","LED taillights","Tan leather upholstery","Black dashboard"],
+      "flags": []
+    },
+    "257": {
+      "visual": "Nissan Altima from its walkaround video: Gray paint; Alloy wheels. Interior: Black cloth upholstery; Analog instrument cluster.",
+      "verified": ["Sedan body","Gray paint","Alloy wheels","Black cloth upholstery","Analog instrument cluster"],
+      "flags": []
+    },
+    "255": {
+      "visual": "GMC Sierra HD from its walkaround video: Black paint finish; Black front grille with GMC lettering; Lifted suspension setup; Polished chrome American Force wheels; All-terrain/mud-terrain tires.",
+      "verified": ["Crew Cab Pickup Truck body","Black paint finish","Black front grille with GMC lettering","Lifted suspension setup","Polished chrome American Force wheels"],
+      "flags": []
+    },
+    "254": {
+      "visual": "Exeed VX from its walkaround video: White paint; LED light bar across front; Large horizontal slat grille; Vertical LED fog light housings; Full-width rear LED light bar. Interior: Black leather upholstery; Multi-row seating.",
+      "verified": ["SUV body","White paint","LED light bar across front","Large horizontal slat grille","Vertical LED fog light housings","Black leather upholstery"],
+      "flags": []
+    },
+    "253": {
+      "visual": "Chevrolet Camaro from its walkaround video: Red paint; Black wheels. Interior: SS badging on steering wheel; SS badging on door panel; Red paddle shifters; Digital instrument cluster.",
+      "verified": ["Coupe body","Red paint","Black wheels","SS badging on steering wheel","SS badging on door panel"],
+      "flags": []
+    },
+    "250": {
+      "visual": "Ford Expedition from its walkaround video: Black paint; Roof rails; Alloy wheels; LED headlights. Interior: Black interior; Digital instrument cluster; Multifunction steering wheel.",
+      "verified": ["SUV body","Black paint","Roof rails","Alloy wheels","LED headlights","Black interior"],
+      "flags": []
+    },
+    "247": {
+      "visual": "Plymouth Road Runner from its walkaround video: Purple exterior paint; Front chrome loop bumper surround; Dual recessed round headlights; Black rear pillar/quarter stripe decal; Hood scoop. Interior: Black vinyl interior; High-back front seats; Black headliner.",
+      "verified": ["Coupe body","Purple exterior paint","Front chrome loop bumper surround","Dual recessed round headlights","Black rear pillar/quarter stripe decal","Black vinyl interior"],
+      "flags": []
+    },
+    "246": {
+      "visual": "Mercedes-Benz A-Class from its walkaround video: Black paint; 5-spoke alloy wheels; Chrome window trim. Interior: Digital instrument cluster; Infotainment screen; Black upholstery.",
+      "verified": ["Sedan body","Black paint","5-spoke alloy wheels","Chrome window trim","Digital instrument cluster","Infotainment screen"],
+      "flags": []
+    },
+    "245": {
+      "visual": "Toyota Hilux from its walkaround video: White paint; Black fender flares; Black grille; Black side mirrors; Black wheels. Interior: Black leather and suede seats; GR branding on headrests; Red seatbelts; Multifunction steering wheel with GR badge.",
+      "verified": ["Pickup truck body","White paint","Black fender flares","Black grille","Black side mirrors","Black leather and suede seats"],
+      "flags": []
+    },
+    "244": {
+      "visual": "BMW X1 from its walkaround video: Green paint; Multi-spoke alloy wheels; LED headlights; Chrome grille surround. Interior: Light grey upholstery; Curved display infotainment system; Digital instrument cluster.",
+      "verified": ["SUV body","Green paint","Multi-spoke alloy wheels","LED headlights","Chrome grille surround","Light grey upholstery"],
+      "flags": []
+    },
+    "243": {
+      "visual": "Mercedes-Benz GLE 53 from its walkaround video: White paint; AMG Panamericana grille; Quad exhaust tips; AMG badging; Alloy wheels. Interior: Black leather upholstery; Red contrast stitching; Digital instrument cluster; Infotainment touchscreen.",
+      "verified": ["Coupe body","White paint","AMG Panamericana grille","Quad exhaust tips","AMG badging","Black leather upholstery"],
+      "flags": []
+    },
+    "241": {
+      "visual": "Ferrari Purosangue from its walkaround video: Red paint; Black alloy wheels with yellow center caps; Ferrari badge on front grille; Ferrari shield emblem on front fender. Interior: Black leather seats; Red contrast stitching; Ferrari logo on headrest.",
+      "verified": ["SUV body","Red paint","Black alloy wheels with yellow center caps","Ferrari badge on front grille","Ferrari shield emblem on front fender","Black leather seats"],
+      "flags": []
+    },
+    "239": {
+      "visual": "Kia Seltos from its walkaround video: Light beige paint; Full-width LED rear light bar; Distinctive vertical front lighting signature; Black grille trim. Interior: Digital instrument cluster; Large integrated infotainment display; Steering wheel with paddle shifters.",
+      "verified": ["SUV body","Light beige paint","Full-width LED rear light bar","Distinctive vertical front lighting signature","Black grille trim","Digital instrument cluster"],
+      "flags": []
+    },
+    "236": {
+      "visual": "Mercedes-Benz G-Class from its walkaround video: Black paint; Side-exit exhaust. Interior: Red leather upholstery; AMG badging on seats; Digital instrument cluster; Central analog clock.",
+      "verified": ["SUV body","Black paint","Side-exit exhaust","Red leather upholstery","AMG badging on seats"],
+      "flags": []
+    },
+    "235": {
+      "visual": "Ford Mustang from its walkaround video: Grabber Blue paint; Black rear spoiler; Black multi-spoke wheels; GT badge on rear decklid.",
+      "verified": ["Coupe body","Grabber Blue paint","Black rear spoiler","Black multi-spoke wheels","GT badge on rear decklid"],
+      "flags": []
+    },
+    "234": {
+      "visual": "Chevrolet Silverado EV from its walkaround video: Light grey paint; LED light bar front grille; Illuminated Chevrolet bowtie emblem; Black wheels; Black fender flares. Interior: Digital instrument cluster; Large infotainment touchscreen; Black upholstery.",
+      "verified": ["Crew Cab Pickup body","Light grey paint","LED light bar front grille","Illuminated Chevrolet bowtie emblem","Black wheels","Digital instrument cluster"],
+      "flags": []
+    },
+    "233": {
+      "visual": "Cadillac CT5 from its walkaround video: Black exterior paint; Front mesh grille with Cadillac emblem; Front tag labeled 'BLACKWING'; Cadillac V-Series fender badge; Vertical LED lighting signature. Interior: Two-tone sport seats; Dark dashboard.",
+      "verified": ["Sedan body","Black exterior paint","Front mesh grille with Cadillac emblem","Front tag labeled 'BLACKWING'","Cadillac V-Series fender badge","Two-tone sport seats"],
+      "flags": []
+    },
+    "230": {
+      "visual": "Chevrolet Silverado 1500 from its walkaround video: White paint; Black grille; Black hood insert; Black bumpers; Off-road tires.",
+      "verified": ["Crew Cab Pickup body","White paint","Black grille","Black hood insert","Black bumpers"],
+      "flags": []
+    },
+    "229": {
+      "visual": "Toyota Hilux from its walkaround video: White paint; Chrome front grille surround; Black fog light bezels; Alloy wheels; Chrome rear bumper. Interior: Black leather-like upholstery; Automatic transmission shifter; Manual handbrake.",
+      "verified": ["Pickup truck body","White paint","Chrome front grille surround","Black fog light bezels","Alloy wheels","Black leather-like upholstery"],
+      "flags": []
+    },
+    "228": {
+      "visual": "Chevrolet C10 from its walkaround video: Green metallic paint; Chrome front bumper; Chrome grille with CHEVROLET lettering; Embossed CHEVROLET tailgate. Interior: Tan dash and interior trim; Aftermarket steering wheel; Tan upholstery.",
+      "verified": ["Pickup body","Green metallic paint","Chrome front bumper","Chrome grille with CHEVROLET lettering","Embossed CHEVROLET tailgate","Tan dash and interior trim"],
+      "flags": []
+    },
+    "227": {
+      "visual": "Mercedes-Benz GLC 300 from its walkaround video: White paint; Multi-spoke alloy wheels; Panoramic sunroof; LED headlights; Chrome exhaust finishers.",
+      "verified": ["SUV body","White paint","Multi-spoke alloy wheels","Panoramic sunroof","LED headlights"],
+      "flags": []
+    },
+    "226": {
+      "visual": "Jeep Grand Cherokee from its walkaround video: Black paint; Yellow brake calipers; Black multi-spoke wheels; Widebody fender flares; Quad exhaust tips.",
+      "verified": ["SUV body","Black paint","Yellow brake calipers","Black multi-spoke wheels","Widebody fender flares"],
+      "flags": []
+    },
+    "224": {
+      "visual": "Toyota Tundra from its walkaround video: Lunar Rock paint; Black grille; Black wheels. Interior: Black leather seats; Large touchscreen infotainment display; Digital instrument cluster.",
+      "verified": ["Crew Cab body","Lunar Rock paint","Black grille","Black wheels","Black leather seats","Large touchscreen infotainment display"],
+      "flags": []
+    },
+    "223": {
+      "visual": "Chevrolet Colorado from its walkaround video: Black paint; Black wheels; All-terrain tires; Matte black front bumper and grille; Silver front skid plate. Interior: Digital instrument cluster; Large infotainment touchscreen; Automatic transmission shifter; Black interior trim.",
+      "verified": ["Pickup truck body","Black paint","Black wheels","All-terrain tires","Matte black front bumper and grille","Digital instrument cluster"],
+      "flags": []
+    },
+    "222": {
+      "visual": "Volvo VNL from its walkaround video: Grey paint; Chrome grille surround; Chrome mirror caps; Aerodynamic sleeper fairings.",
+      "verified": ["Sleeper Cab body","Grey paint","Chrome grille surround","Chrome mirror caps","Aerodynamic sleeper fairings"],
+      "flags": []
+    },
+    "218": {
+      "visual": "Mercedes-Benz GLE-Class Coupe from its walkaround video: White paint; Black multi-spoke alloy wheels; Red brake calipers; AMG badging; V8 Biturbo badging. Interior: Two-tone red and black leather upholstery; Ambient lighting; Digital instrument cluster; Infotainment touchscreen.",
+      "verified": ["SUV Coupe body","White paint","Black multi-spoke alloy wheels","Red brake calipers","AMG badging","Two-tone red and black leather upholstery"],
+      "flags": []
+    },
+    "217": {
+      "visual": "Lexus LX 600 from its walkaround video: Olive green paint; F Sport mesh grille; F Sport badging on front fender; Multi-spoke alloy wheels. Interior: Two-tone black and red leather seats.",
+      "verified": ["SUV body","Olive green paint","F Sport mesh grille","F Sport badging on front fender","Multi-spoke alloy wheels","Two-tone black and red leather seats"],
+      "flags": []
+    },
+    "215": {
+      "visual": "Ford F-250 from its walkaround video: FX4 Off Road badging; Chrome grille; Chrome bumpers; Aftermarket lifted suspension; Aftermarket off-road tires. Interior: Black leather upholstery; Crew cab rear seating.",
+      "verified": ["Crew Cab body","FX4 Off Road badging","Chrome grille","Chrome bumpers","Aftermarket lifted suspension","Black leather upholstery"],
+      "flags": []
+    },
+    "213": {
+      "visual": "Mercedes-Benz G-Class from its walkaround video: Black paint; Side-exit exhaust; Multi-spoke alloy wheels; Red brake calipers. Interior: Red leather upholstery; Digital instrument cluster; Ambient lighting; AMG steering wheel.",
+      "verified": ["SUV body","Black paint","Side-exit exhaust","Multi-spoke alloy wheels","Red brake calipers","Red leather upholstery"],
+      "flags": []
+    },
+    "212": {
+      "visual": "Mercedes-Maybach S-Class from its walkaround video: Maybach badging on trunk; Mercedes-Benz hood ornament; Vertical slat grille; Monoblock-style wheels with Maybach branding; Two-tone paint scheme.",
+      "verified": ["Sedan body","Maybach badging on trunk","Mercedes-Benz hood ornament","Vertical slat grille","Monoblock-style wheels with Maybach branding"],
+      "flags": []
+    },
+    "211": {
+      "visual": "Ford F-150 Lightning from its walkaround video: Front light bar; Frunk; Dark grey paint. Interior: Large vertical touchscreen; Two-tone leather seats; Platinum badging on center console.",
+      "verified": ["Pickup truck body","Front light bar","Frunk","Dark grey paint","Large vertical touchscreen","Two-tone leather seats"],
+      "flags": []
+    },
+    "210": {
+      "visual": "Kia Carnival from its walkaround video: Maroon paint; Distinctive diamond-pattern front grille; Modern Kia logo. Interior: Customized luxury conversion; Red leather upholstery; Captain's chairs with integrated armrest controls; Limo Pro branding on center console.",
+      "verified": ["Minivan body","Maroon paint","Distinctive diamond-pattern front grille","Modern Kia logo","Customized luxury conversion","Red leather upholstery"],
+      "flags": []
+    },
+    "209": {
+      "visual": "Hyundai Palisade from its walkaround video: Dark grey paint; Multi-spoke alloy wheels. Interior: Leather upholstery; Second-row bench seat; Center console with storage; Drive mode selector dial.",
+      "verified": ["SUV body","Dark grey paint","Multi-spoke alloy wheels","Leather upholstery","Second-row bench seat"],
+      "flags": []
+    },
+    "208": {
+      "visual": "BMW 740i from its walkaround video: White paint; Split headlight design; Large kidney grille; Flush door handles; Panoramic roof. Interior: Brown leather upholstery; Touchscreen door control panel.",
+      "verified": ["Sedan body","White paint","Split headlight design","Large kidney grille","Flush door handles","Brown leather upholstery"],
+      "flags": []
+    },
+    "206": {
+      "visual": "Mercedes-Benz GLE Coupe from its walkaround video: White paint; Multi-spoke alloy wheels; Quad exhaust tips; LED taillights. Interior: Two-tone red and black leather upholstery; Digital instrument cluster; Infotainment touchscreen; Ambient lighting.",
+      "verified": ["SUV Coupe body","White paint","Multi-spoke alloy wheels","Quad exhaust tips","LED taillights","Two-tone red and black leather upholstery"],
+      "flags": []
+    },
+    "205": {
+      "visual": "Mercedes-Benz GLE 63 S from its walkaround video: Matte red wrap; Blacked-out trim; Black multi-spoke alloy wheels; Quad exhaust tips; Rear diffuser.",
+      "verified": ["SUV Coupe body","Matte red wrap","Blacked-out trim","Black multi-spoke alloy wheels","Quad exhaust tips"],
+      "flags": []
+    },
+    "204": {
+      "visual": "Mercedes-Benz CLE from its walkaround video: Grey paint; Dual exhaust outlets; LED taillights. Interior: Digital instrument cluster; Large central touchscreen; Ambient lighting; Black upholstery.",
+      "verified": ["Coupe body","Grey paint","Dual exhaust outlets","LED taillights","Digital instrument cluster","Large central touchscreen"],
+      "flags": []
+    },
+    "202": {
+      "visual": "Mercedes-Benz CLS from its walkaround video: Silver/Grey metallic paint; Multi-spoke alloy wheels. Interior: Two-tone brown and black leather upholstery; Quilted seat pattern; Digital instrument cluster and infotainment screen; Ambient lighting.",
+      "verified": ["4-door coupe body","Silver/Grey metallic paint","Multi-spoke alloy wheels","Two-tone brown and black leather upholstery","Quilted seat pattern"],
+      "flags": []
+    },
+    "201": {
+      "visual": "Lincoln MKZ from its walkaround video: White paint; Chrome window trim; Multi-spoke alloy wheels. Interior: Black leather seats; Wood trim on door panels; Push-button gear selector.",
+      "verified": ["Sedan body","White paint","Chrome window trim","Multi-spoke alloy wheels","Black leather seats","Wood trim on door panels"],
+      "flags": []
+    },
+    "200": {
+      "visual": "Toyota Tacoma from its walkaround video: Cement grey paint; Alloy wheels; Sliding rear window; Shark fin antenna.",
+      "verified": ["Access Cab body","Cement grey paint","Alloy wheels","Sliding rear window","Shark fin antenna"],
+      "flags": []
+    },
+    "198": {
+      "visual": "Chevrolet Equinox EV from its walkaround video: Blue paint; White roof; LED light bar front; LED light bar rear; Alloy wheels.",
+      "verified": ["SUV body","Blue paint","White roof","LED light bar front","LED light bar rear"],
+      "flags": []
+    },
+    "197": {
+      "visual": "BMW 7 Series from its walkaround video: Flush door handles. Interior: BMW Curved Display; Rear seat Theatre Screen; Rear door touch command displays; Ambient lighting.",
+      "verified": ["Sedan body","Flush door handles","BMW Curved Display","Rear seat Theatre Screen"],
+      "flags": []
+    },
+    "195": {
+      "visual": "Chevrolet Chevelle from its walkaround video: Gloss black paint; Dark vinyl roof overlay; Large aftermarket chrome wheels; Chrome window and body trim. Interior: Black custom leather bucket seats; Center console; Black door panels.",
+      "verified": ["Coupe body","Gloss black paint","Dark vinyl roof overlay","Large aftermarket chrome wheels","Chrome window and body trim","Black custom leather bucket seats"],
+      "flags": []
+    },
+    "194": {
+      "visual": "GMC Yukon from its walkaround video: Silver paint; Chrome wheels; Tinted windows. Interior: Tan leather upholstery; Second-row captain's chairs.",
+      "verified": ["SUV body","Silver paint","Chrome wheels","Tinted windows","Tan leather upholstery","Second-row captain's chairs"],
+      "flags": []
+    },
+    "193": {
+      "visual": "Dodge Challenger from its walkaround video: White paint; Black hood vents; Black rear spoiler; Yellow front splitter guards; Black wheels with red brake calipers. Interior: Tan leather seats; Black dashboard; Black steering wheel.",
+      "verified": ["Coupe body","White paint","Black hood vents","Black rear spoiler","Yellow front splitter guards","Tan leather seats"],
+      "flags": []
+    },
+    "192": {
+      "visual": "Mercedes-Benz GLC Coupe from its walkaround video: Black paint; Multi-spoke alloy wheels; LED taillights. Interior: Orange and black two-tone upholstery; Burmester speaker grilles; Ambient lighting; Carbon fiber-style trim.",
+      "verified": ["SUV Coupe body","Black paint","Multi-spoke alloy wheels","LED taillights","Orange and black two-tone upholstery","Burmester speaker grilles"],
+      "flags": []
+    },
+    "191": {
+      "visual": "Chevrolet Silverado 1500 from its walkaround video: Red paint; Black grille; Black front bumper; Red tow hooks; Black wheels.",
+      "verified": ["Crew Cab Pickup body","Red paint","Black grille","Black front bumper","Red tow hooks"],
+      "flags": []
+    },
+    "190": {
+      "visual": "Toyota Camry from its walkaround video: Two-tone paint scheme; Black roof; Blue body; Black side mirrors; Black alloy wheels. Interior: Black upholstery; Light-colored headliner.",
+      "verified": ["Sedan body","Two-tone paint scheme","Black roof","Blue body","Black side mirrors","Black upholstery"],
+      "flags": []
+    },
+    "189": {
+      "visual": "Ford F-150 from its walkaround video: White paint; Black Widow badging; Lifted suspension; Aftermarket black wheels; All-terrain tires. Interior: Black leather seats with red diamond stitching.",
+      "verified": ["Crew Cab Pickup body","White paint","Black Widow badging","Lifted suspension","Aftermarket black wheels","Black leather seats with red diamond stitching"],
+      "flags": []
+    },
+    "187": {
+      "visual": "Ford F-Series Super Duty from its walkaround video: Red paint; Tremor bedside decals; Super Duty hood lettering; Black grille; LED headlights. Interior: Large infotainment touchscreen; Multifunction steering wheel.",
+      "verified": ["Crew Cab Pickup body","Red paint","Tremor bedside decals","Super Duty hood lettering","Black grille","Large infotainment touchscreen"],
+      "flags": []
+    },
+    "185": {
+      "visual": "Mercedes-Maybach S-Class from its walkaround video: Two-tone paint scheme; Maybach grille; Maybach hood ornament.",
+      "verified": ["Sedan body","Two-tone paint scheme","Maybach grille","Maybach hood ornament"],
+      "flags": []
+    },
+    "184": {
+      "visual": "Ford F-150 from its walkaround video: Blue paint; Raptor grille with marker lights; Raptor front bumper. Interior: Black leather seats; Raptor branding on seats.",
+      "verified": ["Crew Cab body","Blue paint","Raptor grille with marker lights","Raptor front bumper","Black leather seats","Raptor branding on seats"],
+      "flags": []
+    },
+    "183": {
+      "visual": "Land Rover Range Rover from its walkaround video: Dark green paint; Multi-spoke alloy wheels; Signature LED headlights. Interior: Tan leather upholstery; Rear seat entertainment screens; Panoramic sunroof; Rear climate control panel.",
+      "verified": ["SUV body","Dark green paint","Multi-spoke alloy wheels","Signature LED headlights","Tan leather upholstery","Rear seat entertainment screens"],
+      "flags": []
+    },
+    "181": {
+      "visual": "Porsche 911 from its walkaround video: Silver paint; 993 generation styling; Multi-piece alloy wheels; Red brake calipers.",
+      "verified": ["Coupe body","Silver paint","993 generation styling","Multi-piece alloy wheels","Red brake calipers"],
+      "flags": []
+    },
+    "180": {
+      "visual": "RAM 1500 TRX from its walkaround video: Matte grey paint; Wide fender flares; Bed-mounted roll bar; Off-road tires; Beadlock-style wheels. Interior: Large vertical touchscreen infotainment system; Digital instrument cluster with TRX branding; Paddle shifters; Leather-wrapped steering wheel.",
+      "verified": ["Crew Cab Pickup body","Matte grey paint","Wide fender flares","Bed-mounted roll bar","Off-road tires","Large vertical touchscreen infotainment system"],
+      "flags": []
+    },
+    "178": {
+      "visual": "Toyota Corolla from its walkaround video: Blue paint; LED headlights; Alloy wheels; Shark fin antenna. Interior: Large infotainment touchscreen; Fabric seats; Automatic gear shifter.",
+      "verified": ["Hatchback body","Blue paint","LED headlights","Alloy wheels","Shark fin antenna","Large infotainment touchscreen"],
+      "flags": []
+    },
+    "177": {
+      "visual": "Lamborghini Revuelto from its walkaround video: Y-shaped daytime running lights; Aggressive front air intakes; Multiple exterior colors visible.",
+      "verified": ["Coupe body","Y-shaped daytime running lights","Aggressive front air intakes","Multiple exterior colors visible"],
+      "flags": []
+    },
+    "175": {
+      "visual": "Ford Mustang from its walkaround video: Black paint; Mach 1 specific front bumper and grille; Black multi-spoke wheels.",
+      "verified": ["Coupe body","Black paint","Mach 1 specific front bumper and grille","Black multi-spoke wheels"],
+      "flags": []
+    },
+    "174": {
+      "visual": "Ford F-150 Raptor from its walkaround video: Black paint; Off-road tires; Black aftermarket-style wheels; Wide fender flares; LED signature headlights.",
+      "verified": ["Crew Cab Pickup body","Black paint","Off-road tires","Black aftermarket-style wheels","Wide fender flares"],
+      "flags": []
+    },
+    "173": {
+      "visual": "GMC Sierra 1500 from its walkaround video: White paint; Black grille; Black aftermarket wheels; Black mirror caps; Black fender flares.",
+      "verified": ["Crew Cab Pickup body","White paint","Black grille","Black aftermarket wheels","Black mirror caps"],
+      "flags": []
+    },
+    "169": {
+      "visual": "Oldsmobile 442 from its walkaround video: Red paint; Chrome bumpers; Dual exhaust. Interior: Black bucket seats with red piping; Center console; Floor shifter.",
+      "verified": ["2-door coupe body","Red paint","Chrome bumpers","Dual exhaust","Black bucket seats with red piping","Center console"],
+      "flags": []
+    },
+    "165": {
+      "visual": "Ford Fairlane from its walkaround video: Red exterior paint; Vertically stacked dual headlights; Chrome front bumper; Chrome front grille; Aftermarket chrome wheels.",
+      "verified": ["Coupe body","Red exterior paint","Vertically stacked dual headlights","Chrome front bumper","Chrome front grille"],
+      "flags": []
+    },
+    "163": {
+      "visual": "Ford Thunderbird from its walkaround video: Pink paint; Wire wheels; Whitewall tires; Chrome bumpers; Hood scoop. Interior: White upholstery; Bench seat.",
+      "verified": ["Convertible body","Pink paint","Wire wheels","Whitewall tires","Chrome bumpers","White upholstery"],
+      "flags": []
+    },
+    "162": {
+      "visual": "Toyota Crown from its walkaround video: Dark grey metallic paint; LED headlights; Alloy wheels. Interior: Digital instrument cluster; Large infotainment touchscreen; Push-button start; Automatic climate control.",
+      "verified": ["Sedan body","Dark grey metallic paint","LED headlights","Alloy wheels","Digital instrument cluster","Large infotainment touchscreen"],
+      "flags": []
+    },
+    "158": {
+      "visual": "Ford F-Series from its walkaround video: Two-tone paint; Chrome bumpers; Steel wheels with hubcaps. Interior: Bench seat; Maroon upholstery; Thin-rimmed steering wheel.",
+      "verified": ["Pickup truck body","Two-tone paint","Chrome bumpers","Steel wheels with hubcaps","Bench seat","Maroon upholstery"],
+      "flags": []
+    },
+    "156": {
+      "visual": "Pontiac GTO from its walkaround video: Blue paint; Chrome bumpers; Stacked headlights. Interior: Black vinyl upholstery; Wood-rimmed steering wheel; Center console.",
+      "verified": ["Coupe body","Blue paint","Chrome bumpers","Stacked headlights","Black vinyl upholstery","Wood-rimmed steering wheel"],
+      "flags": []
+    },
+    "155": {
+      "visual": "Honda Accord from its walkaround video: Black paint; Rear spoiler; C-shaped taillights. Interior: Black leather upholstery; Touchscreen infotainment system; Push-button start.",
+      "verified": ["Sedan body","Black paint","Rear spoiler","C-shaped taillights","Black leather upholstery","Touchscreen infotainment system"],
+      "flags": []
+    },
+    "139": {
+      "visual": "Ford Torino from its walkaround video: Maroon exterior paint; Flush aero front grille and nose; Chrome front bumper; Raised white letter tires. Interior: Black vinyl interior; Headrests.",
+      "verified": ["Fastback body","Maroon exterior paint","Flush aero front grille and nose","Chrome front bumper","Raised white letter tires","Black vinyl interior"],
+      "flags": []
+    },
+    "105": {
+      "visual": "Hyundai Elantra from its walkaround video: Silver paint; Blacked-out wheels; C-pillar trim with geometric pattern.",
+      "verified": ["Sedan body","Silver paint","Blacked-out wheels","C-pillar trim with geometric pattern"],
+      "flags": []
+    },
+    "101": {
+      "visual": "BMW M5 from its walkaround video: Matte green wrap; Aftermarket bronze wheels; Black window trim. Interior: Digital instrument cluster; M-specific steering wheel with red M1/M2 buttons; Black leather upholstery.",
+      "verified": ["Sedan body","Matte green wrap","Aftermarket bronze wheels","Black window trim","Digital instrument cluster","M-specific steering wheel with red M1/M2 buttons"],
+      "flags": []
+    },
+    "87": {
+      "visual": "Ford Bronco Sport from its walkaround video: Blue paint; Black roof rails; Black plastic cladding; Alloy wheels. Interior: Two-tone brown and black leather seats; Large infotainment touchscreen; Digital instrument cluster.",
+      "verified": ["SUV body","Blue paint","Black roof rails","Black plastic cladding","Alloy wheels","Two-tone brown and black leather seats"],
+      "flags": []
+    },
+    "83": {
+      "visual": "Ford Explorer from its walkaround video: White paint; Rear spoiler; Rear wiper; Silver rear bumper trim; Tow hitch receiver. Interior: Brown leather upholstery; Second-row captain's chairs; Large infotainment touchscreen; Panoramic sunroof.",
+      "verified": ["SUV body","White paint","Rear spoiler","Rear wiper","Silver rear bumper trim","Brown leather upholstery"],
+      "flags": []
+    },
+    "60": {
+      "visual": "Pontiac Firebird from its walkaround video: White paint with blue racing stripes; Trans Am badging on trunk lid; Rear spoiler; Chrome bumpers. Interior: Blue vinyl bucket seats; Aftermarket steering wheel; Manual shifter with white knob.",
+      "verified": ["Convertible body","White paint with blue racing stripes","Trans Am badging on trunk lid","Rear spoiler","Chrome bumpers","Blue vinyl bucket seats"],
+      "flags": []
+    },
+    "252": {
+      "visual": "Maybach GLS shown at night: light (white) exterior with cream leather interior, purple ambient lighting, rear seat tablet screens and Maybach sill plates.",
+      "verified": ["White exterior","Cream interior","SUV body"],
+      "flags": []
+    },
+    "242": {
+      "visual": "Grey Lexus NX crossover SUV: metallic grey exterior paint; interior with tan leather seats and dark dashboard.",
+      "verified": ["Grey exterior","Tan interior"],
+      "flags": []
+    },
+    "238": {
+      "visual": "Jetour T2 boxy SUV: black front clip and silver-grey body sides, black wheels; dark interior. Rear badged T2.",
+      "verified": ["Silver / Black exterior","Black interior"],
+      "flags": []
+    },
+    "232": {
+      "visual": "Red Ford F-150 crew-cab pickup: bright red exterior; black quilted leather interior.",
+      "verified": ["Red exterior","Black interior"],
+      "flags": []
+    },
+    "219": {
+      "visual": "Black Cadillac Escalade SUV: black exterior; bright red leather interior with rear entertainment screens.",
+      "verified": ["Black exterior","Red interior"],
+      "flags": []
+    },
+    "176": {
+      "visual": "Red lifted Chevrolet Silverado crew-cab pickup, exterior footage only.",
+      "verified": ["Red exterior"],
+      "flags": []
     }
   }
 }

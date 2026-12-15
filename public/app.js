@@ -6,7 +6,7 @@
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const app = $('#app');
-const state = { user: null, favourites: new Set(), unread: 0, meta: null, settings: {}, wa: '' };
+const state = { user: null, favourites: new Set(), unread: 0, meta: null, settings: {}, wa: '', dealerRating: null };
 const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const fmtMoney = (n, cur = 'USD') => `${cur === 'USD' ? '$' : esc(cur) + ' '}${Number(n || 0).toLocaleString('en-US')}`;
 /* display-only grouping for bank numbers (copy buttons always copy raw) */
@@ -15,6 +15,58 @@ const priceText = (n, cur = 'USD') => (Number(n) > 0 ? fmtMoney(n, cur) : 'Price
 const fmtMi = (n) => Number(n || 0).toLocaleString('en-US') + ' mi';
 const mileageText = (v) => (Number(v && v.mileage) > 0 ? fmtMi(v.mileage) : '');
 const yearText = (v) => (Number(v && v.year) > 0 ? String(v.year) : '');
+const starRowG = (n) => { const f = Math.max(0, Math.min(5, Math.round(Number(n) || 0))); return '★'.repeat(f) + '☆'.repeat(5 - f); };
+/* dealer rating from REAL approved testimonials only — never invented */
+const applyDealerRating = (testimonials) => {
+  const list = Array.isArray(testimonials) ? testimonials.filter((t) => t && t.text) : [];
+  state.testimonials = list;
+  const vals = list.map((t) => Number(t.rating)).filter((r) => r > 0 && r <= 5);
+  if (vals.length) state.dealerRating = { avg: vals.reduce((a, b) => a + b, 0) / vals.length, count: vals.length, recPct: Math.round((100 * vals.filter((r) => r >= 4).length) / vals.length) };
+};
+const initialsG = (n) => String(n || '?').trim().split(/\s+/).map((w) => w[0]).filter(Boolean).slice(0, 2).join('').toUpperCase() || '?';
+/* short engine/transmission labels from the video-derived details spec */
+const shortEngineG = (spec) => {
+  if (!spec) return '';
+  const cap = String(spec.engineCapacity || ''), typ = String(spec.engineType || '');
+  const lm = (cap + ' ' + typ).match(/(\d+(?:\.\d+)?)\s*-?\s*(?:L|litre|liter)\b/i);
+  const litres = lm ? lm[1] : '';
+  let cfg = '';
+  const vm = typ.match(/\b(V\d+)\b/i), im = typ.match(/inline-(\d+)/i), fm = typ.match(/flat[-\s]?(\d+)/i);
+  if (vm) cfg = vm[1].toUpperCase();
+  else if (im) cfg = 'Inline-' + im[1];
+  else if (/four-cylinder/i.test(typ)) cfg = 'Inline-4';
+  else if (/six-cylinder/i.test(typ)) cfg = 'Inline-6';
+  else if (/eight-cylinder/i.test(typ)) cfg = 'V8';
+  else if (/five-cylinder/i.test(typ)) cfg = 'Inline-5';
+  else if (fm) cfg = 'Flat-' + fm[1];
+  if (litres && cfg) return `${litres}L ${cfg}`;
+  if (litres && /electric/i.test(typ)) return `${litres}L Electric`;
+  if (!litres && /electric motor/i.test(typ)) return 'Electric Motor';
+  return litres ? `${litres}L` : '';
+};
+const shortTransG = (spec) => {
+  const t = String((spec && spec.transmission) || '').trim();
+  if (!t) return '';
+  if (/continuously variable/i.test(t)) return 'CVT';
+  const lead = t.match(/^(\d+-(?:speed|gear)\s+[a-z-]+)/i);
+  if (t.length > 30 && lead) return lead[1];
+  return t.replace(/\s+transmission(\s*\(dct\))?$/i, '').replace(/\s+automatic$/i, '');
+};
+const mapSpecsG = (d) => { const m = {}; if (d && d.vehicles) for (const [slug, e] of Object.entries(d.vehicles)) if (e && e.spec) m[slug] = e.spec; return m; };
+/* trust-row icons (same set as the vehicle detail reference block) */
+const svgT = (inner) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+const TRUST_ICONS = {
+  shield: svgT('<path d="M12 3l7 2.6V11c0 4.4-2.9 7.9-7 9.5C7.9 18.9 5 15.4 5 11V5.6L12 3z"/><path d="M9 11.6l2 2 4-4.2"/>'),
+  lock: svgT('<rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7M12 14.8v2"/>'),
+  trust: svgT('<circle cx="9" cy="8.2" r="3.2"/><path d="M3.4 19.6c.6-3 2.8-4.6 5.6-4.6 2.1 0 3.9 1 4.9 2.8"/><circle cx="17.2" cy="9.2" r="2.4"/><path d="M16 15.3c2.2.3 3.7 1.7 4.2 4"/>'),
+  headset: svgT('<path d="M4.5 13.2a7.8 7.8 0 0 1 15.5 0"/><rect x="3.4" y="12.8" width="4.1" height="6.2" rx="1.9"/><rect x="16.5" y="12.8" width="4.1" height="6.2" rx="1.9"/><path d="M19.6 19a3.4 3.4 0 0 1-3.4 2.9h-2.4"/>'),
+};
+const trustRowHtml = () => `<div class="vd-trust-row shop-trust-row">
+  <span><i aria-hidden="true">${TRUST_ICONS.shield}</i>Verified Vehicle</span>
+  <span><i aria-hidden="true">${TRUST_ICONS.lock}</i>Secure Purchase</span>
+  <span><i aria-hidden="true">${TRUST_ICONS.trust}</i>Trusted Dealer</span>
+  <span><i aria-hidden="true">${TRUST_ICONS.headset}</i>Customer Support</span>
+</div>`;
 const NON_COMPONENT_ROWS = /^(selling price|price|mileage|vin|condition|registration|location|ownership|inspection|inspection notes|exterior colour|interior colour|make|model|year|engine number|seating capacity|number of doors|dimensions|fuel economy|overall condition|exterior condition|interior condition|engine condition|tyre condition|accident history|visible damage|mechanical issues established)$/i;
 let currentDetailVehicle = null;
 const currentParts = [];
@@ -545,12 +597,46 @@ function vCard(v, opts = {}) {
   const av = vehicleAvailability(v);
   const drives = v.status === 'coming_soon' ? `<span class="flag">Coming Soon</span>` : (v.status === 'draft' || v.status === 'under_verification') ? `<span class="flag">Under Verification</span>` : '';
   const filmBadge = v.mainVideo ? '<span class="v-film"><span aria-hidden="true">▶</span> Film</span>' : '';
+  const inspBadge = (v.inspectionStatus === 'dealership_inspected' || v.inspectionStatus === 'third_party_inspected') ? '<span class="flag">✓ Verified</span>' : '';
+  const cardTrim = (v.trim && String(v.trim).length <= 24 && !/standard|multiple|variants/i.test(String(v.trim)) && !String(v.model || '').toLowerCase().includes(String(v.trim).toLowerCase())) ? ' ' + v.trim : '';
+  /* same estimate basis as the detail-page financing line (10% deposit, 48 mo, 9.9% APR) */
+  const cardFin = Number(v.price) > 0 ? Math.round((Number(v.price) * 0.9) * (0.099 / 12) / (1 - Math.pow(1 + 0.099 / 12, -48))) : 0;
+  /* resolved display fields: listing record first, then this car's video-derived details spec */
+  const cspec = (state.vdSpecs && state.vdSpecs[v.slug]) || {};
+  const cpick = (...vals) => vals.map((x) => realSpec(x)).find(Boolean) || '';
+  const cMileageFb = realSpec(cspec.mileage);
+  const cMileage = mileageText(v) || ((/[\d,]+\s*(mi|miles|km|kilometres|kilometers)/i.test(cMileageFb) && !/confirmed at handover|odometer|service record/i.test(cMileageFb)) ? cMileageFb : '');
+  const cBodyAll = cpick(v.bodyType, cspec.bodyType);
+  const cBody = cBodyAll.includes('/') ? '' : cBodyAll;
+  const cEngine = cpick(v.engine, shortEngineG(cspec), cspec.engineType, cspec.engineCapacity);
+  const cExt = cpick(v.exteriorColor, cspec.exteriorColour);
+  const cInt = cpick(v.interiorColor, cspec.interiorColour);
+  const cTrans = cpick(v.transmission, shortTransG(cspec));
+  const cDriveRec = realSpec(v.drivetrain || (v.spec && v.spec.drivetrain));
+  const cDriveFb = realSpec(cspec.drivetrain);
+  const cDrive = cDriveRec || (cDriveFb.includes('/') ? '' : cDriveFb);
+  const cIco = {
+    mileage: svgT('<path d="M3.5 17.5a9 9 0 1 1 17 0"/><path d="M12 12.5l3.6-3.6"/><path d="M2.5 17.5h19"/>'),
+    engine: svgT('<rect x="7" y="8.5" width="10" height="8.5" rx="1.5"/><path d="M10 8.5v-3h4v3M7 12.5H4v3h3M17 12.5h3v3h-3M10 17v2.5M14 17v2.5"/>'),
+    exterior: svgT('<path d="M12 3.2s6 7 6 10.8a6 6 0 0 1-12 0C6 10.2 12 3.2 12 3.2z"/>'),
+    interior: svgT('<path d="M7 3v11h12"/><path d="M7 14v3.5M12.5 17.5H19M19 14v3.5"/>'),
+    trans: svgT('<circle cx="12" cy="12" r="3.1"/><path d="M12 3v2.8M12 18.2V21M3 12h2.8M18.2 12H21M5.4 5.4l2 2M16.6 16.6l2 2M18.6 5.4l-2 2M7.4 16.6l-2 2"/>'),
+    drive: svgT('<circle cx="5" cy="12" r="2.1"/><circle cx="19" cy="12" r="2.1"/><circle cx="12" cy="12" r="1.6"/><path d="M7.1 12h3.3M13.6 12h3.3M12 10.4V5M12 19v-5.4"/>'),
+  };
+  const cCell = (label, val, ico) => val ? `<div class="vd-spec-cell"><span class="vd-spec-ico" aria-hidden="true">${ico}</span><span class="vd-spec-txt"><small>${label}</small><b>${esc(val)}</b></span></div>` : '';
+  const cLeft = cCell('Mileage', cMileage, cIco.mileage) + cCell('Engine', cEngine, cIco.engine);
+  const cRight = cCell('Exterior', cExt, cIco.exterior) + cCell('Interior', cInt, cIco.interior) + cCell('Transmission', cTrans, cIco.trans) + cCell('Drivetrain', cDrive, cIco.drive);
+  const cGrid = (cLeft || cRight) ? `<div class="vd-specgrid">${cLeft ? `<div class="vd-spec-left">${cLeft}</div>` : ''}${cRight ? `<div class="vd-spec-right">${cRight}</div>` : ''}</div>` : '';
+  const vidCount = Number(v.videoCount) || 0;
+  const topBadge = (state.dealerRating && state.dealerRating.avg >= 4.5 && state.dealerRating.count >= 5) ? '<span class="flag">▶ Top Rated</span>' : '';
+  const shareSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;flex:none" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg>';
   return `<article class="vcard reveal" data-vid="${v.id}">
     <div class="ph vidph">
       ${drives || ''}
-      <span class="flags">${v.isFeatured ? '<span class="flag gold">★ Featured</span>' : ''}${filmBadge}</span>
+      <span class="flags">${v.isFeatured ? '<span class="flag gold">★ Featured</span>' : ''}${topBadge}${filmBadge}${inspBadge}</span>
       <a class="cover" href="/vehicles/${esc(v.slug)}" aria-label="${esc(v.brand + ' ' + v.model)}"></a>
       ${vidPreview(v.mainVideo, { cls: 'cardvid', label: `${v.brand} ${v.model} ${yearText(v)} video`, poster: v.coverFull || v.cover || '' })}
+      ${vidCount > 1 ? `<span class="vd-dots card-dots" aria-hidden="true">${Array.from({ length: Math.min(vidCount, 6) }, (_, i) => `<span class="vd-dot${i === 0 ? ' on' : ''}"></span>`).join('')}</span><span class="vd-counter card-counter">1 of ${vidCount}</span>` : ''}
       <div class="acts">
         <button class="mini-btn ${fav ? 'on' : ''}" data-act="fav" title="Save to favourites">${fav ? '♥' : '♡'}</button>
         <button class="mini-btn ${inCmp ? 'on2' : ''}" data-act="cmp" title="Compare">⇄</button>
@@ -558,23 +644,27 @@ function vCard(v, opts = {}) {
     </div>
     <div class="body">
       <div class="v-title">
-        <h3><a href="/vehicles/${esc(v.slug)}">${esc(v.brand)} ${esc(v.model)}</a></h3>
+        <h3><a href="/vehicles/${esc(v.slug)}">${esc(yearText(v) ? yearText(v) + ' ' : '')}${esc(v.brand)} ${esc(v.model)}${esc(cardTrim)}</a></h3>
         <span class="v-year">${yearText(v)}</span>
       </div>
-      <div class="vmeta"><span>${esc(v.bodyType || 'Motor vehicle')}</span><span class="v-dot"></span><span>${esc(v.location || 'Location on request')}</span></div>
-      <div class="specs">${[yearText(v), mileageText(v), v.fuel].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join('')}</div>
+      <div class="vmeta">${[cBody || 'Motor vehicle', cMileage, v.location || 'Location on request'].filter(Boolean).map((x, i) => `${i ? '<span class="v-dot"></span>' : ''}<span>${esc(x)}</span>`).join('')}</div>
+      ${v.fuel ? `<div class="specs"><span>${esc(v.fuel)}</span></div>` : ''}
+      ${state.dealerRating && state.dealerRating.count ? `<div class="v-rate"><span class="v-stars" aria-hidden="true">${starRowG(state.dealerRating.avg)}</span><b>${state.dealerRating.avg.toFixed(1)}</b><span>(${state.dealerRating.count} Customer Reviews)</span></div>` : ''}
+      ${cGrid}
       <div class="price-row">
-        <span class="price">${Number(v.price) > 0 ? `<span class="cur">${esc(v.currency)}</span>${Number(v.price).toLocaleString()}` : 'Price to be confirmed'}</span>
+        <span class="price">${Number(v.price) > 0 ? `<span class="cur">${esc(v.currency)}</span> ${Number(v.price).toLocaleString()}` : 'Price to be confirmed'}</span>
+        <span class="avail card-avail ${av.buyable ? 'ok' : av.tone}"><i></i>${esc(av.buyable ? 'In Stock & Ready for Delivery' : av.label)}</span>
         ${v.isFeatured && opts.offer ? '<span class="offer-tag">Special offer</span>' : ''}
       </div>
+      ${cardFin ? `<div class="v-fin">Estimated Financing: <b>${esc(fmtMoney(cardFin, v.currency || 'USD'))}/mo</b> <span aria-hidden="true">•</span> <a href="${esc(checkoutHref(v))}">Get Pre-Approved</a></div>` : ''}
       <div class="foot">
-        <span class="avail card-avail ${av.tone}"><i></i>${esc(av.buyable ? 'AVAILABLE' : av.label.toUpperCase())}</span>
         <a class="btn btn-gold sm" href="/vehicles/${esc(v.slug)}">VIEW DETAILS</a>
+        <button type="button" class="btn btn-ghost sm card-share" data-act="share" data-slug="${esc(v.slug)}" data-brand="${esc(v.brand)}" data-model="${esc(v.model)}" data-year="${esc(v.year || '')}" data-price="${esc(Number(v.price) || 0)}" data-currency="${esc(v.currency || 'USD')}" aria-label="Share ${esc(`${v.brand} ${v.model} ${yearText(v)}`)}">${shareSvg} SHARE VEHICLE</button>
       </div>
-      <button type="button" class="btn btn-ghost sm card-share" data-act="share" data-slug="${esc(v.slug)}" data-brand="${esc(v.brand)}" data-model="${esc(v.model)}" data-year="${esc(v.year || '')}" data-price="${esc(Number(v.price) || 0)}" data-currency="${esc(v.currency || 'USD')}" aria-label="Share ${esc(`${v.brand} ${v.model} ${yearText(v)}`)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;flex:none"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg> SHARE VEHICLE</button>
     </div>
   </article>`;
 }
+
 function bindCards(root) {
   root.querySelectorAll('.vcard').forEach((card) => card.addEventListener('click', (e) => {
     const act = e.target.closest('[data-act]');
@@ -623,8 +713,12 @@ function enquiryModal({ vehicleId, vehicleTitle = 'General enquiry', type = 'que
     ? `I would like a valuation for my current vehicle to trade in towards the ${vehicleTitle}.\nMy car — make / model / year / mileage / condition: `
     : type === 'delivery'
     ? `Please send me the delivery information for the ${vehicleTitle} — timing and cost details I need.`
+    : type === 'testdrive'
+    ? `I would like to book a test drive / viewing of the ${vehicleTitle}. Please confirm available times and what we need to bring.`
+    : type === 'history'
+    ? `Please send me the vehicle history report and documentation available for the ${vehicleTitle} — ownership, service and inspection records you hold for this vehicle.`
     : (vehicleTitle !== 'General enquiry' ? `Please send me the full details and drive-away price for the ${vehicleTitle}.` : 'Hello DM Motor Group, I would like to enquire about…');
-  const types = [['price', 'Request selling price'], ['question', 'Ask a question'], ['delivery', 'Request delivery information'], ['tradein', 'Value my trade (trade-in)']];
+  const types = [['price', 'Request selling price'], ['question', 'Ask a question'], ['delivery', 'Request delivery information'], ['tradein', 'Value my trade (trade-in)'], ['testdrive', 'Book a test drive'], ['history', 'Request vehicle history report']];
   modal(`
     <h3>Vehicle enquiry</h3>
     <p class="sub">${esc(vehicleTitle)} — our team replies by email. We never ask for deposits by text or messaging apps.</p>
@@ -1505,6 +1599,8 @@ async function doRoute(path, initial = false, fromPopState = false) {
   const match = routes.find((r) => r.re.test(url.pathname));
   markNav();
   document.body.classList.remove('shared-landing');
+  document.body.classList.remove('vd-ref');
+  document.body.classList.remove('shop-ref', 'shop-showroom');
   if (match) {
     match.re.test(url.pathname); const m = url.pathname.match(match.re);
     match.title && title(match.title);
@@ -1884,9 +1980,12 @@ async function decorateVehicleWithFrames(vehicleId, url, serverFrames, customBan
 /* ============================================================ HOME */
 const arr = (v) => (Array.isArray(v) ? v : []);
 async function viewHome() {
-  const [data, allVehicles] = await Promise.all([api('/api/home'), fetchAllVehicles('scope=collection')]);
+  document.body.classList.add('shop-ref');
+  const [data, allVehicles, detailsData] = await Promise.all([api('/api/home'), fetchAllVehicles('scope=collection'), loadDetails().catch(() => null)]);
   const home = data || {};
   const banners = arr(home.banners), testimonials = arr(home.testimonials), homeVideos = arr(home.videos);
+  applyDealerRating(testimonials);
+  state.vdSpecs = mapSpecsG(detailsData);
   const vehicles = arr(allVehicles);
   /* featured promotion pool: dealer-featured first, then the strongest real
    * listings (priced, with video or cover) — never placeholder vehicles */
@@ -2355,16 +2454,41 @@ async function spVideoToFrames(file) {
 
 /* ============================================================ SHOWROOM */
 async function viewShowroom(_, sp) {
+  document.body.classList.add('shop-ref', 'shop-showroom');
   title('Vehicle Showroom — DM Motor Group');
   await getMeta();
+  try { const h = await api('/api/home'); applyDealerRating(h && h.testimonials); } catch {}
+  try { state.vdSpecs = mapSpecsG(await loadDetails()); } catch {}
   const cat = sp.get('category') || '';
   const chips = [{ key: '', label: 'All vehicles' }, ...(state.meta.categories || [])];
   const curFilters = Object.fromEntries(sp.entries());
+  const shopQuote = (t) => `<div class="vd-rev-quote"><span class="vd-stars vd-stars-sm" aria-hidden="true">${starRowG(t.rating)}</span><p>“${esc(t.text)}” – ${esc(t.name)}${t.location ? `, ${esc(t.location)}` : ''}</p></div>`;
+  const revBlock = (state.dealerRating && state.testimonials && state.testimonials.length) ? `
+  <div class="vd-rev-summary shop-rev-summary">
+    <div class="vd-rev-score">
+      <div class="vd-rev-big">${state.dealerRating.avg.toFixed(1)}<span> / 5</span></div>
+      <div class="vd-stars" aria-hidden="true">${starRowG(state.dealerRating.avg)}</div>
+      <small>Dealer Rating</small>
+    </div>
+    <div class="vd-rev-mid">
+      <b>${state.testimonials.length} Reviews</b>
+      <span>${state.dealerRating.recPct}% Recommended</span>
+      <div class="vd-avatars">${state.testimonials.slice(0, 4).map((t) => `<span class="vd-ava" title="${esc(t.name)}">${esc(initialsG(t.name))}</span>`).join('')}<span class="vd-ava-pill">${state.dealerRating.avg.toFixed(1)} rating</span></div>
+    </div>
+    <a class="vd-rev-btn" href="#shopReviewsCard" id="shopReadReviews">Read Reviews (${state.testimonials.length}) <span aria-hidden="true">→</span></a>
+  </div>
+  <div class="vd-rev-card" id="shopReviewsCard">
+    <button type="button" class="vd-rev-toggle" id="shopRevToggle" aria-expanded="false" aria-controls="shopRevMore">Read Customer Reviews (${state.testimonials.length}) <span class="vd-chev" aria-hidden="true">▾</span></button>
+    ${shopQuote(state.testimonials[0])}
+    <div class="vd-rev-more" id="shopRevMore" hidden>${state.testimonials.slice(1).map(shopQuote).join('')}</div>
+    <p class="vd-rev-foot"><span aria-hidden="true">☆</span> Rated ${state.dealerRating.avg.toFixed(1)}/5 from ${state.testimonials.length} DM Motor Group customer reviews</p>
+  </div>` : '';
   app.innerHTML = `
   <div class="page-head"><div>
     <span class="crumb"><a href="/">Home</a> → Showroom</span>
     <h1>${esc(cat ? ((state.meta.categories.find((c) => c.key === cat) || {}).label || cat) : 'Vehicle showroom')}<small style="font-family:var(--sans);font-size:15px;color:var(--ink-faint);margin-left:12px">every vehicle in current inventory</small></h1>
   </div></div>
+  ${revBlock}
   <div class="chips" id="catChips">${chips.map((c) => `<button class="chip ${cat === c.key ? 'on' : ''}" data-cat="${esc(c.key)}">${esc(c.label)}</button>`).join('')}</div>
   <div class="show-layout">
     <aside class="filters" id="filters"></aside>
@@ -2379,9 +2503,14 @@ async function viewShowroom(_, sp) {
       </div>
       <div class="grid showroom-grid" id="resGrid" style="margin-bottom:14px"></div>
     </div>
-  </div>`;
+  </div>
+  ${trustRowHtml()}`;
   $('#sortSel').value = curFilters.sort || 'newest';
   $('#catChips').onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return; const p = new URLSearchParams(location.search); if (b.dataset.cat) p.set('category', b.dataset.cat); else p.delete('category'); p.delete('page'); route('/vehicles' + (p.toString() ? '?' + p : '')); };
+  const shopOpenReviews = () => { const m = $('#shopRevMore'), c = $('#shopReviewsCard'), t = $('#shopRevToggle'); if (m) m.hidden = false; if (c) c.classList.add('open'); if (t) t.setAttribute('aria-expanded', 'true'); };
+  const shopReadBtn = $('#shopReadReviews'); if (shopReadBtn) shopReadBtn.addEventListener('click', shopOpenReviews);
+  const shopTgl = $('#shopRevToggle');
+  if (shopTgl) shopTgl.onclick = () => { const m = $('#shopRevMore'), c = $('#shopReviewsCard'); if (!m) return; const willOpen = m.hidden; m.hidden = !willOpen; if (c) c.classList.toggle('open', willOpen); shopTgl.setAttribute('aria-expanded', String(willOpen)); };
   const grid = $('#resGrid');
   /* The showroom is the whole collection view: include every car we hold, not
    * just the currently buyable ones, so customers can browse all of them. */
@@ -2455,7 +2584,7 @@ let __DETAILS = null;
 async function loadDetails() {
   if (__DETAILS) return __DETAILS;
   try {
-    const r = await fetch('/details/vehicles.json?v=7');
+    const r = await fetch('/details/vehicles.json?v=10');
     __DETAILS = await r.json();
   } catch (e) { __DETAILS = { vehicles: {} }; }
   return __DETAILS;
@@ -4296,7 +4425,24 @@ async function viewVehicle(m) {
   return (async () => {
     /* shared-link landing (?shared=1): cinematic full-screen video first */
     if (new URLSearchParams(location.search).has('shared')) document.body.classList.add('shared-landing');
-    const [v, all] = await Promise.all([api(`/api/vehicles/${m[1]}`), fetchAllVehicles()]);
+    document.body.classList.add('vd-ref');
+    const [v, all, homeData, detailsData] = await Promise.all([
+      api(`/api/vehicles/${m[1]}`),
+      fetchAllVehicles(),
+      /* real, approved customer testimonials only — the review card below is
+       * built from these values and is omitted entirely when there are none */
+      api('/api/home').catch(() => ({})),
+      /* video-derived details file (scripts/generate-details.mjs): covers
+       * fields the listing record leaves blank, never overrides it */
+      loadDetails().catch(() => null),
+    ]);
+    const testimonials = (homeData && Array.isArray(homeData.testimonials) ? homeData.testimonials : []).filter((t) => t && t.text);
+    const ratingVals = testimonials.map((t) => Number(t.rating)).filter((r) => r > 0 && r <= 5);
+    const avgRating = ratingVals.length ? ratingVals.reduce((a, b) => a + b, 0) / ratingVals.length : 0;
+    const recommendedPct = ratingVals.length ? Math.round((100 * ratingVals.filter((r) => r >= 4).length) / ratingVals.length) : 0;
+    if (ratingVals.length) state.dealerRating = { avg: avgRating, count: testimonials.length };
+    state.vdSpecs = mapSpecsG(detailsData);
+    const starRow = (n) => { const f = Math.max(0, Math.min(5, Math.round(Number(n) || 0))); return '★'.repeat(f) + '☆'.repeat(5 - f); };
     currentDetailVehicle = v;
     const others = all.filter((x) => x.id !== v.id && x.slug !== v.slug);
     const score = (x) => {
@@ -4342,54 +4488,137 @@ async function viewVehicle(m) {
     const inCmp = cmpList().some((x) => x.slug === v.slug);
     const av = vehicleAvailability(v);
     const avail = [av.label, av.tone];
+    /* ---- reference-layout helpers (every value is this vehicle's own data) ---- */
+    const isInspected = v.inspectionStatus === 'dealership_inspected' || v.inspectionStatus === 'third_party_inspected';
+    const vdSpec = (detailsData && detailsData.vehicles && detailsData.vehicles[v.slug] && detailsData.vehicles[v.slug].spec) || (v.spec && v.spec.trim ? v.spec : {}) || {};
+    const vdPick = (...vals) => vals.map((x) => realSpec(x)).find(Boolean) || '';
+    const vdTrimOk = (t) => { const s = realSpec(t); return (s && s.length <= 32 && !s.includes('/') && !/standard|multiple|variants|varies|across|factory specification/i.test(s)) ? s : ''; };
+    const vdTrim = vdTrimOk(v.trim || (v.spec && v.spec.trim)) || vdTrimOk(vdSpec.trim);
+    const vdTitle = [yearText(v), v.brand, v.model].filter(Boolean).join(' ') + (vdTrim && !String(v.model || '').toLowerCase().includes(vdTrim.toLowerCase()) ? ' ' + vdTrim : '');
+    const vdMileageFb = realSpec(vdSpec.mileage);
+    const vdMileage = mileageText(v) || ((/[\d,]+\s*(mi|miles|km|kilometres|kilometers)/i.test(vdMileageFb) && !/confirmed at handover|odometer|service record/i.test(vdMileageFb)) ? vdMileageFb : '');
+    const vdBodyAll = vdPick(v.bodyType, vdSpec.bodyType);
+    const vdSub = [vdBodyAll.includes('/') ? '' : vdBodyAll, vdMileage, realSpec(v.location)].filter(Boolean);
+    /* same defaults as the payment calculator below (10% deposit, 48 months, 9.9% APR) */
+    const vdFinMonthly = Number(v.price) > 0 ? Math.round((Number(v.price) * 0.9) * (0.099 / 12) / (1 - Math.pow(1 + 0.099 / 12, -48))) : 0;
+    const vdSvg = (inner) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+    const vdIco = {
+      mileage: vdSvg('<path d="M3.5 17.5a9 9 0 1 1 17 0"/><path d="M12 12.5l3.6-3.6"/><path d="M2.5 17.5h19"/>'),
+      engine: vdSvg('<rect x="7" y="8.5" width="10" height="8.5" rx="1.5"/><path d="M10 8.5v-3h4v3M7 12.5H4v3h3M17 12.5h3v3h-3M10 17v2.5M14 17v2.5"/>'),
+      exterior: vdSvg('<path d="M12 3.2s6 7 6 10.8a6 6 0 0 1-12 0C6 10.2 12 3.2 12 3.2z"/>'),
+      interior: vdSvg('<path d="M7 3v11h12"/><path d="M7 14v3.5M12.5 17.5H19M19 14v3.5"/>'),
+      trans: vdSvg('<circle cx="12" cy="12" r="3.1"/><path d="M12 3v2.8M12 18.2V21M3 12h2.8M18.2 12H21M5.4 5.4l2 2M16.6 16.6l2 2M18.6 5.4l-2 2M7.4 16.6l-2 2"/>'),
+      drive: vdSvg('<circle cx="5" cy="12" r="2.1"/><circle cx="19" cy="12" r="2.1"/><circle cx="12" cy="12" r="1.6"/><path d="M7.1 12h3.3M13.6 12h3.3M12 10.4V5M12 19v-5.4"/>'),
+      chat: vdSvg('<path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.3-1.1L3 20l1.2-5.1A8.5 8.5 0 1 1 21 11.5z"/><path d="M8.3 10.8h.01M12 10.8h.01M15.7 10.8h.01" stroke-width="2.8"/>'),
+      cal: vdSvg('<rect x="4" y="5.5" width="16" height="15" rx="2"/><path d="M4 10.2h16M8.5 3.5v3.6M15.5 3.5v3.6"/>'),
+      doc: vdSvg('<path d="M7 3h6.5L18 7.5V21H7z"/><path d="M13.5 3v4.5H18M10 13h5M10 17h5"/>'),
+      shield: vdSvg('<path d="M12 3l7 2.6V11c0 4.4-2.9 7.9-7 9.5C7.9 18.9 5 15.4 5 11V5.6L12 3z"/><path d="M9 11.6l2 2 4-4.2"/>'),
+      lock: vdSvg('<rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7M12 14.8v2"/>'),
+      trust: vdSvg('<circle cx="9" cy="8.2" r="3.2"/><path d="M3.4 19.6c.6-3 2.8-4.6 5.6-4.6 2.1 0 3.9 1 4.9 2.8"/><circle cx="17.2" cy="9.2" r="2.4"/><path d="M16 15.3c2.2.3 3.7 1.7 4.2 4"/>'),
+      headset: vdSvg('<path d="M4.5 13.2a7.8 7.8 0 0 1 15.5 0"/><rect x="3.4" y="12.8" width="4.1" height="6.2" rx="1.9"/><rect x="16.5" y="12.8" width="4.1" height="6.2" rx="1.9"/><path d="M19.6 19a3.4 3.4 0 0 1-3.4 2.9h-2.4"/>'),
+    };
+    const vdCell = (label, val, ico) => (realSpec(val) ? `<div class="vd-spec-cell"><span class="vd-spec-ico" aria-hidden="true">${ico}</span><span class="vd-spec-txt"><small>${label}</small><b>${esc(realSpec(val))}</b></span></div>` : '');
+    const vdEngineShort = (() => {
+      const cap = String(vdSpec.engineCapacity || ''), typ = String(vdSpec.engineType || '');
+      const lm = (cap + ' ' + typ).match(/(\d+(?:\.\d+)?)\s*-?\s*(?:L|litre|liter)\b/i);
+      const litres = lm ? lm[1] : '';
+      let cfg = '';
+      const vm = typ.match(/\b(V\d+)\b/i), im = typ.match(/inline-(\d+)/i), fm = typ.match(/flat[-\s]?(\d+)/i);
+      if (vm) cfg = vm[1].toUpperCase();
+      else if (im) cfg = 'Inline-' + im[1];
+      else if (/four-cylinder/i.test(typ)) cfg = 'Inline-4';
+      else if (/six-cylinder/i.test(typ)) cfg = 'Inline-6';
+      else if (/eight-cylinder/i.test(typ)) cfg = 'V8';
+      else if (/five-cylinder/i.test(typ)) cfg = 'Inline-5';
+      else if (fm) cfg = 'Flat-' + fm[1];
+      if (litres && cfg) return `${litres}L ${cfg}`;
+      if (litres && /electric/i.test(typ)) return `${litres}L Electric`;
+      if (!litres && /electric motor/i.test(typ)) return 'Electric Motor';
+      return litres ? `${litres}L` : '';
+    })();
+    const vdTransShort = (() => {
+      const t = String(vdSpec.transmission || '').trim();
+      if (!t) return '';
+      if (/continuously variable/i.test(t)) return 'CVT';
+      const lead = t.match(/^(\d+-(?:speed|gear)\s+[a-z-]+)/i);
+      if (t.length > 30 && lead) return lead[1];
+      return t.replace(/\s+transmission(\s*\(dct\))?$/i, '').replace(/\s+automatic$/i, '');
+    })();
+    const vdDriveRec = realSpec(v.drivetrain || (v.spec && v.spec.drivetrain));
+    const vdDriveFb = realSpec(vdSpec.drivetrain);
+    const vdLeftCells = vdCell('Mileage', vdMileage, vdIco.mileage) + vdCell('Engine', vdPick(v.engine, vdEngineShort, vdSpec.engineType, vdSpec.engineCapacity), vdIco.engine);
+    const vdRightCells = vdCell('Exterior', vdPick(v.exteriorColor, vdSpec.exteriorColour), vdIco.exterior) + vdCell('Interior', vdPick(v.interiorColor, vdSpec.interiorColour), vdIco.interior) + vdCell('Transmission', vdPick(v.transmission, vdTransShort), vdIco.trans) + vdCell('Drivetrain', vdDriveRec || (vdDriveFb.includes('/') ? '' : vdDriveFb), vdIco.drive);
+    const vdInitials = (n) => String(n || '?').trim().split(/\s+/).map((w) => w[0]).filter(Boolean).slice(0, 2).join('').toUpperCase() || '?';
+    const vdRevQuote = (t) => `<div class="vd-rev-quote"><span class="vd-stars vd-stars-sm" aria-hidden="true">${starRow(t.rating)}</span><p>“${esc(t.text)}” – ${esc(t.name)}${t.location ? `, ${esc(t.location)}` : ''}</p></div>`;
     app.innerHTML = `
-    <div class="crumb"><a href="/">Home</a> → <a href="/vehicles">Showroom</a> → ${esc(v.brand)} ${esc(v.model)} ${yearText(v)}</div>
-    <div class="detail-top">
-      <div class="videoshow" id="videoshow">
+    <div class="detail-top vd-top">
+    <div class="vd-column">
+      <a class="vd-back" href="/vehicles" aria-label="Back to Showroom"><span aria-hidden="true">←</span> Back to Showroom</a>
+      <nav class="vd-crumb" aria-label="Breadcrumb"><a href="/vehicles">Showroom</a><span aria-hidden="true">›</span><span aria-current="page">${esc(v.brand)} ${esc(v.model)}</span></nav>
+      <div class="videoshow vd-media" id="videoshow">
         <div class="videoMain" id="videoMain">${videos.length ? '' : `<div class="vid-none vid-poster"${(v.coverFull || v.cover) ? ` style="background-image:url('${esc(v.coverFull || v.cover)}')"` : ''}>${(v.coverFull || v.cover) ? '<span class="vid-none-tag">Video unavailable · view photos below</span>' : VIDEO_UNAVAILABLE}</div>`}</div>
+        ${(v.isFeatured || videos.length || isInspected || (ratingVals.length >= 5 && avgRating >= 4.5)) ? `<div class="vd-media-badges">${v.isFeatured ? '<span class="vd-badge">▶ Featured</span>' : ((ratingVals.length >= 5 && avgRating >= 4.5) ? '<span class="vd-badge">▶ Top Rated</span>' : (videos.length ? '<span class="vd-badge">▶ Walkaround Video</span>' : ''))}${isInspected ? '<span class="vd-badge">✓ Verified Vehicle</span>' : ''}</div>` : ''}
+        ${videos.length > 1 ? `<div class="vd-dots" id="vdDots">${videos.map((x, i) => `<button type="button" class="vd-dot${i === 0 ? ' on' : ''}" data-vi="${i}" aria-label="Play video ${i + 1} of ${videos.length}"></button>`).join('')}</div><span class="vd-counter" id="vdCounter">1 of ${videos.length}</span>` : ''}
         ${videos.length > 1 ? `<div class="videoList" id="videoList">${videos.map((x, i) => `<button class="vchip${i === 0 ? ' on' : ''}" data-vi="${i}">▶ Video ${i + 1}${x.caption ? ' · ' + esc(x.caption) : ''}</button>`).join('')}</div>` : ''}
         ${videos.length ? `<div class="video-dl-row"><a class="btn btn-ghost sm" id="videoDownloadLink" href="${esc(videos[0].url)}"${isYtUrl(videos[0].url) ? ' target="_blank" rel="noopener noreferrer"' : ' download'}>${isYtUrl(videos[0].url) ? 'Watch on YouTube ↗' : '⬇ Download this video'}</a></div>` : ''}
         ${learnMoreHtml(v)}
       </div>
-      <div class="detail-info">
-        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">
-          <span class="avail ${avail[1]}"><i></i>${avail[0]}</span>
-          ${v.isFeatured ? '<span class="flag gold">★ Featured</span>' : ''}
-
+      <div class="detail-info vd-info">
+        <h1 class="vd-title">${esc(vdTitle)}</h1>
+        ${vdSub.length ? `<p class="vd-sub">${vdSub.map((s) => esc(s)).join('<span aria-hidden="true"> • </span>')}</p>` : ''}
+        ${ratingVals.length ? `<p class="vd-ratingline"><span class="vd-stars" aria-hidden="true">${starRow(avgRating)}</span><b>${avgRating.toFixed(1)}</b><a href="#vdReviewsCard" id="vdRatingLink">(${testimonials.length} Customer Reviews)</a></p>` : ''}
+        ${testimonials.length ? `
+        <div class="vd-rev-summary">
+          <div class="vd-rev-score">
+            <div class="vd-rev-big">${avgRating.toFixed(1)}<span> / 5</span></div>
+            <div class="vd-stars" aria-hidden="true">${starRow(avgRating)}</div>
+            <small>Dealer Rating</small>
+          </div>
+          <div class="vd-rev-mid">
+            <b>${testimonials.length} Reviews</b>
+            <span>${recommendedPct}% Recommended</span>
+            <div class="vd-avatars">${testimonials.slice(0, 4).map((t) => `<span class="vd-ava" title="${esc(t.name)}">${esc(vdInitials(t.name))}</span>`).join('')}<span class="vd-ava-pill">${avgRating.toFixed(1)} rating</span></div>
+          </div>
+          <a class="vd-rev-btn" href="#vdReviewsCard" id="vdReadReviews">Read Reviews (${testimonials.length}) <span aria-hidden="true">→</span></a>
         </div>
-        <h1>${esc(v.brand)} ${esc(v.model)} <span style="color:var(--ink-faint)">${yearText(v)}</span></h1>
-        ${Number(v.price) > 0 ? `<div class="price-line">
-          <span class="price"><span class="cur">${esc(v.currency)}</span>${Number(v.price).toLocaleString()}</span>
-          <span style="color:var(--ink-faint);font-size:14.5px">Transparent pricing · the final drive-away figure is confirmed in writing before any payment.</span>
+        <div class="vd-rev-card" id="vdReviewsCard">
+          <button type="button" class="vd-rev-toggle" id="vdRevToggle" aria-expanded="false" aria-controls="vdRevMore">Read Customer Reviews (${testimonials.length}) <span class="vd-chev" aria-hidden="true">▾</span></button>
+          ${vdRevQuote(testimonials[0])}
+          <div class="vd-rev-more" id="vdRevMore" hidden>${testimonials.slice(1).map(vdRevQuote).join('')}</div>
+          <p class="vd-rev-foot"><span aria-hidden="true">☆</span> Rated ${avgRating.toFixed(1)}/5 from ${testimonials.length} DM Motor Group customer reviews</p>
         </div>` : ''}
-        <div class="buy-panel">
-          <div class="buy-panel-head">
-            <div>
-              <span class="buy-eyebrow">PURCHASE</span>
-              <b>${Number(v.price) > 0 ? fmtMoney(Number(v.price), v.currency || 'USD') : 'Price on request'}</b>
-            </div>
-            ${av.buyable ? `<span class="buy-secure"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg> Secure purchase</span>` : ''}
+        ${(vdLeftCells || vdRightCells) ? `<div class="vd-specgrid">${vdLeftCells ? `<div class="vd-spec-left">${vdLeftCells}</div>` : ''}${vdRightCells ? `<div class="vd-spec-right">${vdRightCells}</div>` : ''}</div>` : ''}
+        <div class="vd-price-row">
+          ${Number(v.price) > 0 ? `<span class="vd-price"><span class="vd-cur">${esc(v.currency || 'USD')}</span> ${Number(v.price).toLocaleString()}</span>` : '<span class="vd-price">Price on request</span>'}
+          ${av.buyable ? '<span class="vd-avail-pill ok"><i aria-hidden="true"></i>In Stock &amp; Ready for Delivery</span>' : `<span class="vd-avail-pill ${avail[1]}"><i aria-hidden="true"></i>${esc(avail[0])}</span>`}
+        </div>
+        ${vdFinMonthly ? `<p class="vd-fin">Estimated Financing: <b>${esc(fmtMoney(vdFinMonthly, v.currency || 'USD'))}/mo</b> <span aria-hidden="true">•</span> <a href="/checkout/${esc(v.slug)}">Get Pre-Approved</a></p>` : ''}
+        ${av.buyable ? '' : `<p class="vd-avail-note">${esc(av.note)}</p>`}
+        <div class="cta-stack vd-cta">
+          <button type="button" class="btn vd-btn-primary wide" id="btnChatVehicle"><span class="vd-btn-ico" aria-hidden="true">${vdIco.chat}</span> MESSAGE / INQUIRE</button>
+          <div class="vd-btn-row">
+            <button type="button" class="btn btn-ghost vd-btn" id="btnTestDrive"><span class="vd-btn-ico" aria-hidden="true">${vdIco.cal}</span> BOOK A TEST DRIVE</button>
+            <button type="button" class="btn btn-ghost vd-btn" id="btnHistory"><span class="vd-btn-ico" aria-hidden="true">${vdIco.doc}</span> VIEW CARFAX / HISTORY</button>
           </div>
-          <div class="cta-stack">
+        </div>
+        <div class="vd-trust-row">
+          <span><i aria-hidden="true">${vdIco.shield}</i>${(isInspected || realSpec(v.vin)) ? 'Verified Vehicle' : 'Dealership Listed'}</span>
+          <span><i aria-hidden="true">${vdIco.lock}</i>${av.buyable ? 'Secure Purchase' : 'Secure Enquiry'}</span>
+          <span><i aria-hidden="true">${vdIco.trust}</i>Trusted Dealer</span>
+          <span><i aria-hidden="true">${vdIco.headset}</i>Customer Support</span>
+        </div>
+        <div class="vd-purchase-row">
           ${av.buyable ? `
-            <button type="button" class="btn btn-gold wide buy-now-btn" id="btnBuyNow" title="Open secure checkout">PURCHASE NOW${Number(v.price) > 0 ? ` · ${fmtMoney(Number(v.price), v.currency || 'USD')}` : ''}</button>
-            <button type="button" class="btn btn-gold wide" id="btnChatVehicle"><span class="wa-ico" aria-hidden="true"><svg viewBox="0 0 32 32"><path fill="#fff" d="M16 3.2C9.2 3.2 3.7 8.6 3.7 15.2c0 2.3.7 4.5 1.9 6.3L3.4 29l7.7-2c1.4.8 3.1 1.2 4.9 1.2 6.8 0 12.3-5.4 12.3-12S22.8 3.2 16 3.2zm0 22.2c-1.7 0-3.4-.5-4.9-1.3l-.4-.2-3.2.8.9-3.1-.3-.4a10 10 0 1 1 8.9 4.2zm5.6-7.5c-.3-.2-1.8-.9-2.1-1-.3-.1-.5-.2-.7.1l-1 1.2c-.2.2-.3.3-.6.1a9 9 0 0 1-2.7-1.7 10 10 0 0 1-1.9-2.3c-.2-.3 0-.5.1-.6l.5-.6c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-1-2.4c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.1 1.1-1.1 2.6s1.1 3.1 1.2 3.3c.2.2 2.1 3.2 5.2 4.5 2.1.9 2.5 1 3.4.8.5-.1 1.6-.7 1.8-1.3.2-.6.2-1 0-1.2l-2.4-1.1z"/></svg></span> Message DM Motor Group about this vehicle</button>
-            <button type="button" class="btn btn-ghost wide" id="btnShare"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;flex:none"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg> Share Vehicle</button>
-            <button type="button" class="btn btn-ghost wide" id="btnTradeIn">Value your trade — part-exchange your current car</button>
-            <p class="note" style="margin-top:10px;text-align:center">Available for purchase. The final drive-away figure is confirmed in writing before any payment.</p>` : `
-            <div class="avail-panel ${av.tone}">
-              <span class="avail ${av.tone}"><i></i>${esc(av.label)}</span>
-              <p>${esc(av.note)}</p>
-            </div>
-            <button type="button" class="btn btn-gold wide" id="btnAsk">${av.action === 'price' ? 'Request the selling price' : 'Ask about this vehicle'}</button>
-            <button type="button" class="btn btn-ghost wide" id="btnChatVehicle"><span class="wa-ico" aria-hidden="true"><svg viewBox="0 0 32 32"><path fill="#fff" d="M16 3.2C9.2 3.2 3.7 8.6 3.7 15.2c0 2.3.7 4.5 1.9 6.3L3.4 29l7.7-2c1.4.8 3.1 1.2 4.9 1.2 6.8 0 12.3-5.4 12.3-12S22.8 3.2 16 3.2zm0 22.2c-1.7 0-3.4-.5-4.9-1.3l-.4-.2-3.2.8.9-3.1-.3-.4a10 10 0 1 1 8.9 4.2zm5.6-7.5c-.3-.2-1.8-.9-2.1-1-.3-.1-.5-.2-.7.1l-1 1.2c-.2.2-.3.3-.6.1a9 9 0 0 1-2.7-1.7 10 10 0 0 1-1.9-2.3c-.2-.3 0-.5.1-.6l.5-.6c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-1-2.4c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.1 1.1-1.1 2.6s1.1 3.1 1.2 3.3c.2.2 2.1 3.2 5.2 4.5 2.1.9 2.5 1 3.4.8.5-.1 1.6-.7 1.8-1.3.2-.6.2-1 0-1.2l-2.4-1.1z"/></svg></span> Message DM Motor Group about this vehicle</button>
-            <button type="button" class="btn btn-ghost wide" id="btnShare"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;flex:none"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg> Share Vehicle</button>`}
+          <button type="button" class="btn btn-gold wide buy-now-btn" id="btnBuyNow" title="Open secure checkout">PURCHASE NOW${Number(v.price) > 0 ? ` · ${fmtMoney(Number(v.price), v.currency || 'USD')}` : ''}</button>
+          <div class="vd-btn-row">
+            <button type="button" class="btn btn-ghost vd-btn" id="btnShare"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;flex:none" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg> Share Vehicle</button>
+            <button type="button" class="btn btn-ghost vd-btn" id="btnTradeIn">Value your trade</button>
           </div>
-          <div class="buy-trust">
-            <span>✓ Written price confirmation before payment</span>
-            <span>✓ Receipt verified by our accounts team</span>
-            <span>✓ Insured delivery arranged</span>
-          </div>
+          <p class="vd-purchase-note">✓ Written price confirmation before payment · ✓ Receipt verified by our accounts team · ✓ Insured delivery arranged</p>` : `
+          <button type="button" class="btn btn-gold wide" id="btnAsk">${av.action === 'price' ? 'Request the selling price' : 'Ask about this vehicle'}</button>
+          <div class="vd-btn-row">
+            <button type="button" class="btn btn-ghost vd-btn" id="btnShare"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;flex:none" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg> Share Vehicle</button>
+          </div>`}
         </div>
         ${Number(v.price) > 0 ? `<div class="paycalc">
           <h3>Calculate your monthly payment</h3>
@@ -4401,14 +4630,9 @@ async function viewVehicle(m) {
           </div>
           <p class="paycalc-note">Estimate only — your final terms are confirmed in writing before any payment. <a href="/checkout/${esc(v.slug)}">Apply for finance at checkout →</a></p>
         </div>` : ''}
-        <div class="keyfacts">
-          ${yearText(v) ? `<div><span><i class="kfi" aria-hidden="true">${KFI.year}</i>Year</span><b>${yearText(v)}</b></div>` : ''}${mileageText(v) ? `<div><span><i class="kfi" aria-hidden="true">${KFI.mileage}</i>Mileage</span><b>${mileageText(v)}</b></div>` : ''}
-          ${[['engine', KFI.engine, 'Engine', v.engine], ['transmission', KFI.trans, 'Transmission', v.transmission], ['fuel', KFI.fuel, 'Fuel', v.fuel], ['bodyType', KFI.body, 'Body', v.bodyType], ['condition', KFI.cond, 'Condition', v.condition], ['location', KFI.loc, 'Location', v.location]]
-            .filter(([, , , val]) => realSpec(val))
-            .map(([, icon, label, val]) => `<div><span><i class="kfi" aria-hidden="true">${icon}</i>${label}</span><b>${esc(realSpec(val))}</b></div>`).join('')}
-        </div>
         ${learnMoreHtml(v)}
       </div>
+    </div>
     </div>
 
     <section class="section sec-spec">${dBanner('spec', 'Specification dossier', 'Full specifications', 'exactly as registered by the dealership')}
@@ -4573,6 +4797,9 @@ async function viewVehicle(m) {
         },
       }));
       $$('#videoList .vchip').forEach((b, j) => b.classList.toggle('on', j === i));
+      $$('#vdDots .vd-dot').forEach((b, j) => b.classList.toggle('on', j === i));
+      const vdCounter = $('#vdCounter');
+      if (vdCounter) vdCounter.textContent = `${i + 1} of ${videos.length}`;
       const dl = $('#videoDownloadLink');
       if (dl) {
         dl.href = vid.url;
@@ -4587,6 +4814,8 @@ async function viewVehicle(m) {
       ? decorateVehicleWithFrames(v.id, videos[0].url, v.frames, v.banner || '') : Promise.resolve();
     const vlist = $('#videoList');
     if (vlist) vlist.onclick = (e) => { const b = e.target.closest('.vchip'); if (b) mountVideo(+b.dataset.vi); };
+    const vdDots = $('#vdDots');
+    if (vdDots) vdDots.onclick = (e) => { const b = e.target.closest('.vd-dot'); if (b) mountVideo(+b.dataset.vi); };
     bindCards(app);
     decorateDetailBanners(v);
     renderVehicleDetails(v.slug, v);
@@ -4598,6 +4827,26 @@ async function viewVehicle(m) {
     $('#btnBuyNow') && ($('#btnBuyNow').onclick = () => route(checkoutHref(v)));
     $('#btnAsk') && ($('#btnAsk').onclick = () => enquiryModal({ vehicleId: v.id, vehicleTitle: `${v.brand} ${v.model} ${yearText(v)}`, type: av.action === 'price' ? 'price' : 'question' }));
     $('#btnTradeIn') && ($('#btnTradeIn').onclick = () => enquiryModal({ vehicleId: v.id, vehicleTitle: `${v.brand} ${v.model} ${yearText(v)}`, type: 'tradein' }));
+    $('#btnTestDrive') && ($('#btnTestDrive').onclick = () => enquiryModal({ vehicleId: v.id, vehicleTitle: `${v.brand} ${v.model} ${yearText(v)}`, type: 'testdrive' }));
+    $('#btnHistory') && ($('#btnHistory').onclick = () => enquiryModal({ vehicleId: v.id, vehicleTitle: `${v.brand} ${v.model} ${yearText(v)}`, type: 'history' }));
+    /* review links open the customer-reviews panel (and jump to it) */
+    const vdOpenReviews = () => {
+      const d = $('#vdReviewsCard'), m = $('#vdRevMore'), tgl = $('#vdRevToggle');
+      if (m) m.hidden = false;
+      if (d) d.classList.add('open');
+      if (tgl) tgl.setAttribute('aria-expanded', 'true');
+    };
+    const vdReadBtn = $('#vdReadReviews'); if (vdReadBtn) vdReadBtn.addEventListener('click', vdOpenReviews);
+    const vdRateLink = $('#vdRatingLink'); if (vdRateLink) vdRateLink.addEventListener('click', vdOpenReviews);
+    const vdTgl = $('#vdRevToggle');
+    if (vdTgl) vdTgl.onclick = () => {
+      const m = $('#vdRevMore'), d = $('#vdReviewsCard');
+      if (!m) return;
+      const willOpen = m.hidden;
+      m.hidden = !willOpen;
+      if (d) d.classList.toggle('open', willOpen);
+      vdTgl.setAttribute('aria-expanded', String(willOpen));
+    };
     /* payment calculator (estimate only; final terms confirmed in writing) */
     (() => {
       const depEl = $('#pcDeposit'), termEl = $('#pcTerm'), aprEl = $('#pcApr'), outEl = $('#pcMonthly'), noteEl = $('#pcFinanceNote');
@@ -4634,6 +4883,7 @@ function metaDesc(d) { $$('meta[name=description]').forEach((m) => (m.content = 
 
 /* ============================================================ VIDEOS PAGE */
 async function viewVideos() {
+  document.body.classList.add('shop-ref');
   title('Video Showroom — Full-length vehicle presentations | DM Motor Group');
   /* Load every published video, not just one small numbered page. The API caps
    * a single request at 50 rows, so walk the remaining pages when needed. */

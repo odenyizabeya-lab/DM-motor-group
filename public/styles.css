@@ -1963,3 +1963,262 @@ body.chat-open .chat-fab{display:none}
 .foot-legal-links{display:inline-flex;gap:16px}
 .foot-legal-links a{color:var(--ink-dim);text-decoration:none}
 .foot-legal-links a:hover{color:var(--gold2)}
+
+/* ======================================================================
+   VEHICLE DETAIL — reference layout (scoped to vehicle pages via body.vd-ref)
+   Single centred column: back link, breadcrumb, video media with badges /
+   dots / counter, title, rating, review cards, spec grid, price row,
+   financing line, Message/Inquire + Book Test Drive / Carfax-History
+   buttons, trust row. Everything below the fold keeps its existing
+   sections, order and styling. All values come from the vehicle record
+   and approved testimonials — nothing is hardcoded.
+   ====================================================================== */
+body.vd-ref .wrap-page{padding-top:8px}
+body.vd-ref .detail-top{display:block}
+body.vd-ref .detail-top.has-photo-bg{background:none !important;border:0;box-shadow:none;padding:0}
+body.vd-ref .vd-column{max-width:430px;margin:0 auto}
+body.vd-ref .vd-back{display:inline-flex;align-items:center;gap:8px;color:var(--navy);font-size:15px;font-weight:600;padding:13px 2px 11px}
+body.vd-ref .vd-back span{font-size:17px;line-height:1}
+body.vd-ref .vd-back:hover{color:var(--gold2)}
+body.vd-ref .vd-crumb{display:flex;align-items:center;gap:7px;font-size:13.5px;color:var(--ink-dim);margin-bottom:12px}
+body.vd-ref .vd-crumb a:hover{color:var(--navy);text-decoration:underline}
+body.vd-ref .vd-crumb span[aria-current]{color:var(--ink);font-weight:500}
+
+/* media */
+body.vd-ref .vd-media{position:relative;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;margin-bottom:15px}
+body.vd-ref .vd-media .videoMain{aspect-ratio:16/9}
+body.vd-ref.shared-landing .vd-media .videoMain{aspect-ratio:auto;height:min(94dvh,920px);min-height:340px}
+body.vd-ref .vd-media .videoList,body.vd-ref .vd-media .video-dl-row,body.vd-ref .vd-media .learn-more{display:none}
+body.vd-ref .vd-media .player .vbar{padding-bottom:28px}
+body.vd-ref .vd-media-badges{position:absolute;top:10px;left:10px;z-index:6;display:flex;gap:6px;flex-wrap:wrap;max-width:calc(100% - 20px)}
+body.vd-ref .vd-badge{background:var(--navy);color:#fff;font-size:10.5px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;padding:5px 10px;border-radius:6px;white-space:nowrap;box-shadow:0 2px 8px rgba(8,9,11,.35)}
+:is(body.vd-ref,body.shop-ref) .vd-counter{position:absolute;right:10px;bottom:9px;z-index:6;background:rgba(8,9,11,.72);color:#fff;font-size:11.5px;font-weight:500;padding:3px 8px;border-radius:5px;font-variant-numeric:tabular-nums}
+:is(body.vd-ref,body.shop-ref) .vd-dots{position:absolute;left:50%;bottom:13px;transform:translateX(-50%);z-index:6;display:flex;gap:5px}
+:is(body.vd-ref,body.shop-ref) .vd-dot{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.5);border:0;padding:0;cursor:pointer}
+:is(body.vd-ref,body.shop-ref) .vd-dot.on{background:#fff}
+
+/* title / sub / rating line */
+body.vd-ref .vd-title{font-family:var(--sans);font-size:23px;font-weight:700;line-height:1.22;letter-spacing:-.2px;color:var(--navy);margin:0 0 6px}
+body.vd-ref .vd-sub{font-size:14.5px;color:var(--ink-dim);margin:0 0 7px}
+body.vd-ref .vd-ratingline{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:14.5px;margin:0 0 4px}
+body.vd-ref .vd-ratingline b{color:var(--navy);font-weight:700}
+body.vd-ref .vd-ratingline a{color:var(--navy);font-weight:500}
+body.vd-ref .vd-ratingline a:hover{text-decoration:underline}
+:is(body.vd-ref,body.shop-ref) .vd-stars{color:#f5a623;font-size:16px;letter-spacing:1.5px;line-height:1;white-space:nowrap}
+:is(body.vd-ref,body.shop-ref) .vd-stars-sm{font-size:13px;padding-top:2px}
+
+/* review cards (real approved testimonials only) */
+:is(body.vd-ref,body.shop-ref) .vd-rev-summary{display:flex;align-items:center;gap:12px;flex-wrap:nowrap;border:1px solid var(--line);border-radius:12px;background:#fbfcfe;padding:13px 14px;margin:13px 0 10px}
+:is(body.vd-ref,body.shop-ref) .vd-rev-big{font-size:25px;font-weight:800;line-height:1;color:var(--navy);font-variant-numeric:tabular-nums;white-space:nowrap}
+:is(body.vd-ref,body.shop-ref) .vd-rev-big span{font-size:13px;font-weight:500;color:var(--ink-dim)}
+:is(body.vd-ref,body.shop-ref) .vd-rev-score .vd-stars{display:block;margin-top:5px;font-size:13px;letter-spacing:1px}
+:is(body.vd-ref,body.shop-ref) .vd-rev-score small{display:block;font-size:12px;color:var(--ink-dim);margin-top:3px;white-space:nowrap}
+:is(body.vd-ref,body.shop-ref) .vd-rev-mid{display:flex;flex-direction:column;gap:1px;min-width:0}
+:is(body.vd-ref,body.shop-ref) .vd-rev-score{flex:none}
+:is(body.vd-ref,body.shop-ref) .vd-rev-mid b{font-size:15px;font-weight:700;color:var(--navy);white-space:nowrap}
+:is(body.vd-ref,body.shop-ref) .vd-rev-mid>span{font-size:12.5px;color:var(--ink-dim);white-space:nowrap}
+:is(body.vd-ref,body.shop-ref) .vd-avatars{display:flex;align-items:center;margin-top:7px}
+:is(body.vd-ref,body.shop-ref) .vd-ava{width:23px;height:23px;border-radius:50%;background:var(--navy);color:#fff;border:2px solid #fff;display:grid;place-items:center;font-size:9px;font-weight:700;letter-spacing:.3px;margin-left:-7px;flex:none}
+:is(body.vd-ref,body.shop-ref) .vd-ava:first-child{margin-left:0}
+:is(body.vd-ref,body.shop-ref) .vd-ava:nth-child(2){background:#3d628c}
+:is(body.vd-ref,body.shop-ref) .vd-ava:nth-child(3){background:#7d94ad}
+:is(body.vd-ref,body.shop-ref) .vd-ava:nth-child(4){background:#a98a3f}
+:is(body.vd-ref,body.shop-ref) .vd-ava-pill{margin-left:6px;border:1px solid #e3b93e;color:#a87e10;background:#fff;border-radius:99px;padding:1px 8px;font-size:11px;font-weight:600;white-space:nowrap}
+:is(body.vd-ref,body.shop-ref) .vd-rev-btn{margin-left:auto;flex:none;border:1.5px solid var(--navy);color:var(--navy);background:#fff;border-radius:99px;padding:7px 12px;font-size:12.5px;font-weight:600;white-space:nowrap;transition:.2s}
+:is(body.vd-ref,body.shop-ref) .vd-rev-btn:hover{background:var(--navy);color:#fff}
+:is(body.vd-ref,body.shop-ref) .vd-rev-card{border:1px solid var(--line);border-radius:12px;background:#fff;padding:12px 16px;margin-bottom:15px;scroll-margin-top:84px}
+:is(body.vd-ref,body.shop-ref) .vd-rev-toggle{cursor:pointer;display:flex;align-items:center;gap:7px;background:none;border:0;padding:0;font-family:var(--sans);font-size:14.5px;font-weight:700;color:var(--navy);text-align:left}
+:is(body.vd-ref,body.shop-ref) .vd-chev{display:inline-block;font-size:12px;transition:transform .2s}
+:is(body.vd-ref,body.shop-ref) .vd-rev-card.open .vd-chev{transform:rotate(180deg)}
+:is(body.vd-ref,body.shop-ref) .vd-rev-more>.vd-rev-quote:first-child{border-top:1px solid var(--line);padding-top:11px}
+:is(body.vd-ref,body.shop-ref) .vd-rev-quote{display:flex;gap:8px;margin-top:11px}
+:is(body.vd-ref,body.shop-ref) .vd-rev-quote+.vd-rev-quote{border-top:1px solid var(--line);padding-top:11px}
+:is(body.vd-ref,body.shop-ref) .vd-rev-quote p{margin:0;font-size:13.5px;line-height:1.55;color:var(--ink)}
+:is(body.vd-ref,body.shop-ref) .vd-rev-foot{margin:11px 0 0;font-size:13px;color:var(--ink-dim)}
+:is(body.vd-ref,body.shop-ref) .vd-rev-foot span{color:#f5a623}
+
+/* specification grid */
+:is(body.vd-ref,body.shop-ref) .vd-specgrid{display:grid;grid-template-columns:.82fr 2.18fr;border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden;margin-bottom:16px}
+:is(body.vd-ref,body.shop-ref) .vd-spec-left{display:grid;grid-template-rows:1fr 1fr;border-right:1px solid var(--line)}
+:is(body.vd-ref,body.shop-ref) .vd-spec-right{display:grid;grid-template-columns:1fr 1fr}
+:is(body.vd-ref,body.shop-ref) .vd-spec-right .vd-spec-cell:nth-child(-n+2){border-bottom:1px solid var(--line)}
+:is(body.vd-ref,body.shop-ref) .vd-specgrid>*:only-child{grid-column:1/-1;border-right:0}
+:is(body.vd-ref,body.shop-ref) .vd-spec-cell{display:flex;gap:6px;align-items:flex-start;min-width:0;padding:10px 9px}
+:is(body.vd-ref,body.shop-ref) .vd-spec-ico{width:16px;height:16px;color:#5b6b7f;flex:none;margin-top:1px}
+:is(body.vd-ref,body.shop-ref) .vd-spec-ico svg{width:100%;height:100%}
+:is(body.vd-ref,body.shop-ref) .vd-spec-txt{min-width:0}
+:is(body.vd-ref,body.shop-ref) .vd-spec-txt small{display:block;font-size:11px;color:var(--ink-faint);line-height:1.3}
+:is(body.vd-ref,body.shop-ref) .vd-spec-txt b{display:block;font-size:11px;font-weight:600;color:var(--ink);line-height:1.32;margin-top:1px;word-break:break-word;letter-spacing:-.3px}
+
+/* price row + financing line */
+body.vd-ref .vd-price-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+body.vd-ref .vd-price{font-family:var(--sans);font-size:24px;font-weight:800;letter-spacing:-.3px;color:var(--navy);font-variant-numeric:tabular-nums}
+:is(body.vd-ref,body.shop-ref) .vd-avail-pill{display:inline-flex;align-items:center;gap:7px;background:#e2f4e4;color:#177245;font-size:12.5px;font-weight:600;padding:5px 12px;border-radius:99px;white-space:nowrap}
+:is(body.vd-ref,body.shop-ref) .vd-avail-pill i{width:7px;height:7px;border-radius:50%;background:#1f9d4d;font-style:normal;flex:none}
+:is(body.vd-ref,body.shop-ref) .vd-avail-pill.s{background:#fdecea;color:#b42318}
+:is(body.vd-ref,body.shop-ref) .vd-avail-pill.s i{background:#b42318}
+:is(body.vd-ref,body.shop-ref) .vd-avail-pill:not(.ok):not(.s){background:#eef2f7;color:var(--navy)}
+:is(body.vd-ref,body.shop-ref) .vd-avail-pill:not(.ok):not(.s) i{background:var(--gold)}
+body.vd-ref .vd-fin{font-size:14px;color:var(--ink-dim);margin:0 0 14px}
+body.vd-ref .vd-fin b{color:var(--ink);font-weight:600}
+body.vd-ref .vd-fin a{color:var(--navy);font-weight:600}
+body.vd-ref .vd-fin a:hover{text-decoration:underline}
+:is(body.vd-ref,body.shop-ref) .vd-avail-note{font-size:13.5px;color:var(--ink-dim);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 14px}
+
+/* CTA buttons + trust row + purchase row */
+body.vd-ref .vd-cta{margin:0 0 12px}
+body.vd-ref .vd-btn-primary{background:var(--navy);color:#fff;border-radius:9px;min-height:47px;font-size:14px;font-weight:700;letter-spacing:1.1px}
+body.vd-ref .vd-btn-primary:hover{filter:brightness(1.18)}
+body.vd-ref .vd-btn-ico{display:inline-flex;flex:none}
+body.vd-ref .vd-btn-ico svg{width:19px;height:19px}
+body.vd-ref .vd-btn-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+body.vd-ref .vd-btn{border:1.5px solid #aebfd2;color:var(--navy);background:#fff;border-radius:9px;min-height:44px;padding:9px 6px;font-size:11.5px;font-weight:700;letter-spacing:.2px;white-space:normal;line-height:1.3}
+body.vd-ref .vd-btn .vd-btn-ico svg{width:15px;height:15px}
+body.vd-ref .vd-btn:hover{border-color:var(--navy);color:var(--navy);background:#eef2f7}
+body.vd-ref .vd-trust-row{display:flex;justify-content:space-between;gap:6px;margin:2px 0 16px}
+body.vd-ref .vd-trust-row span{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:600;color:var(--navy);min-width:0;white-space:nowrap}
+body.vd-ref .vd-trust-row i{display:inline-flex;flex:none;color:var(--navy)}
+body.vd-ref .vd-trust-row svg{width:14px;height:14px}
+body.vd-ref .vd-purchase-row{display:grid;gap:10px;margin-bottom:16px}
+body.vd-ref .vd-purchase-row .vd-btn-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+body.vd-ref .vd-purchase-note{margin:0;font-size:12.5px;line-height:1.55;color:var(--ink-dim)}
+body.vd-ref .vd-info .learn-more{display:none}
+body.vd-ref .paycalc{border-radius:12px;margin-bottom:16px}
+body.vd-ref .paycalc h3{font-family:var(--sans);font-size:16px;font-weight:700;color:var(--navy)}
+
+/* vehicle-page chrome: simplified header, no sticky purchase bar / chat fab */
+body.vd-ref .sticky-buy{display:none !important}
+body.vd-ref #promoStrip{display:none !important}
+.vd-phone-link{display:none}
+@media(max-width:1020px){
+  body.vd-ref .hdr-search-row{display:none}
+  body.vd-ref .lang-wrap,body.vd-ref #btnBell,body.vd-ref #btnSearch,body.vd-ref #btnFav,body.vd-ref #btnCmp,body.vd-ref #btnAcc,body.vd-ref #btnBack{display:none !important}
+  body.vd-ref .vd-phone-link{display:grid;color:var(--navy)}
+  body.vd-ref .header-in{height:58px;gap:12px}
+  body.vd-ref .logo{flex:none}
+  body.vd-ref .logo-mark{display:none}
+  body.vd-ref .logo-text{display:block;max-width:118px;line-height:1.1;font-size:15px;letter-spacing:2px;font-weight:700;color:var(--navy);white-space:normal}
+  body.vd-ref #nav{top:96px}
+  body.vd-ref .chat-fab{display:none}
+}
+@media(max-width:900px){body.vd-ref #nav{top:58px}}
+@media(max-width:520px){body.vd-ref .logo-text{display:block}}
+
+/* bottom navigation icons */
+#bottomNav i svg{width:22px;height:22px;display:block}
+#bottomNav a.on{color:var(--navy)}
+
+/* small-phone tightening for the reference column */
+@media(max-width:420px){
+  body.vd-ref .vd-title{font-size:21px}
+  :is(body.vd-ref,body.shop-ref) .vd-rev-summary{gap:8px;padding:11px 12px}
+  :is(body.vd-ref,body.shop-ref) .vd-rev-big{font-size:23px}
+  :is(body.vd-ref,body.shop-ref) .vd-rev-mid b{font-size:14px}
+  :is(body.vd-ref,body.shop-ref) .vd-rev-mid>span{font-size:12px}
+  :is(body.vd-ref,body.shop-ref) .vd-ava{width:21px;height:21px;font-size:8.5px}
+  :is(body.vd-ref,body.shop-ref) .vd-ava-pill{font-size:10.5px;padding:1px 6px}
+  :is(body.vd-ref,body.shop-ref) .vd-rev-btn{font-size:12px;padding:6px 10px}
+  :is(body.vd-ref,body.shop-ref) .vd-spec-cell{padding:10px}
+  :is(body.vd-ref,body.shop-ref) .vd-spec-txt b{font-size:10.5px}
+  body.vd-ref .vd-price{font-size:22px}
+  body.vd-ref .vd-trust-row span{font-size:8px}
+  body.vd-ref .vd-trust-row svg{width:12px;height:12px}
+}
+@media(max-width:360px){
+  body.vd-ref .vd-btn{font-size:11.5px;letter-spacing:.3px}
+  :is(body.vd-ref,body.shop-ref) .vd-rev-mid{display:none}
+  body.vd-ref .vd-trust-row{flex-wrap:wrap}
+  body.vd-ref .vd-trust-row span{white-space:normal;font-size:9px}
+}
+
+/* ======================================================================
+   OUTSIDE PAGES — shopping style (home, showroom, videos) scoped to
+   body.shop-ref. Same design language as the vehicle detail reference:
+   white cards, navy sans typography, green stock pills, navy buttons.
+   Every value still comes from the car's own record/video data.
+   ====================================================================== */
+body.shop-showroom #promoStrip{display:none !important}
+body.shop-ref .wrap-page{padding-top:14px}
+body.shop-ref .page-head h1{font-family:var(--sans);font-size:26px;font-weight:700;color:var(--navy);letter-spacing:-.2px}
+body.shop-ref .sec-head h2{font-family:var(--sans);font-size:22px;font-weight:700;color:var(--navy)}
+body.shop-ref .showroom-intro h2{font-family:var(--sans);font-weight:700;color:var(--navy);background:none;-webkit-text-fill-color:var(--navy)}
+body.shop-ref .chips .chip{border-radius:99px;background:#fff}
+body.shop-ref .chips .chip.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+body.shop-ref .filters{border-radius:12px}
+body.shop-ref .tcard{border-radius:12px}
+body.shop-ref .tcard .stars{color:#f5a623}
+body.shop-ref .vidcard{border-radius:12px}
+
+/* car cards (shopping style) — also applies to similar/more cars on detail pages */
+:is(body.shop-ref, body.vd-ref) .vcard{background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 2px 10px rgba(23,54,93,.06)}
+:is(body.shop-ref, body.vd-ref) .vcard:hover{transform:none;border-color:var(--line2);box-shadow:0 10px 24px -14px rgba(23,54,93,.28)}
+:is(body.shop-ref, body.vd-ref) .vcard .ph{aspect-ratio:16/9}
+:is(body.shop-ref, body.vd-ref) .vcard .flag{background:var(--navy);border-radius:6px;font-size:10.5px;letter-spacing:.6px}
+:is(body.shop-ref, body.vd-ref) .vcard .flag.gold{background:var(--navy);color:#fff;border:1px solid rgba(255,255,255,.2)}
+:is(body.shop-ref, body.vd-ref) .v-film{background:var(--navy);color:#fff;border-radius:6px;border:1px solid rgba(255,255,255,.2)}
+:is(body.shop-ref, body.vd-ref) .v-film span{color:#fff}
+:is(body.shop-ref, body.vd-ref) .mini-btn{background:rgba(255,255,255,.94);color:var(--navy);border-color:var(--line)}
+:is(body.shop-ref, body.vd-ref) .vcard .body{padding:14px 16px 16px;gap:8px}
+:is(body.shop-ref, body.vd-ref) .vcard h3{font-family:var(--sans);font-size:17px;font-weight:700;line-height:1.3;color:var(--navy)}
+:is(body.shop-ref, body.vd-ref) .vcard h3 a:hover{color:var(--navy);text-decoration:underline}
+:is(body.shop-ref, body.vd-ref) .v-year{display:none}
+:is(body.shop-ref, body.vd-ref) .vmeta{font-size:13px;color:var(--ink-dim)}
+:is(body.shop-ref, body.vd-ref) .vcard .specs{font-size:13px;color:var(--ink-dim)}
+:is(body.shop-ref, body.vd-ref) .v-rate{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink-dim)}
+:is(body.shop-ref, body.vd-ref) .v-rate b{color:var(--navy);font-weight:700}
+:is(body.shop-ref, body.vd-ref) .v-stars{color:#f5a623;font-size:14px;letter-spacing:1px;line-height:1;white-space:nowrap}
+:is(body.shop-ref, body.vd-ref) .vcard .price-row{border-top:1px solid var(--line);padding-top:12px}
+:is(body.shop-ref, body.vd-ref) .vcard .price{font-family:var(--sans);font-size:21px;font-weight:800;color:var(--navy);letter-spacing:-.3px}
+:is(body.shop-ref, body.vd-ref) .vcard .price .cur{font-size:21px;font-weight:800;color:var(--navy);margin-right:0;font-family:var(--sans)}
+:is(body.shop-ref, body.vd-ref) .vcard .foot .btn-gold{background:var(--navy);border-radius:9px}
+:is(body.shop-ref, body.vd-ref) .vcard .card-share{border-radius:9px;color:var(--navy);border-color:#aebfd2}
+:is(body.shop-ref, body.vd-ref) .card-avail{border-radius:99px;font-size:11.5px;font-weight:700;letter-spacing:.5px}
+:is(body.shop-ref, body.vd-ref) .card-avail.ok{background:#e2f4e4;color:#177245;border:0}
+:is(body.shop-ref, body.vd-ref) .card-avail.ok i{background:#1f9d4d}
+:is(body.shop-ref, body.vd-ref) .card-avail.s{background:#fdecea;color:#b42318;border:0}
+:is(body.shop-ref, body.vd-ref) .card-avail.s i{background:#b42318}
+:is(body.shop-ref, body.vd-ref) .card-avail:not(.ok):not(.s){background:#eef2f7;color:var(--navy);border:0}
+:is(body.shop-ref, body.vd-ref) .card-avail:not(.ok):not(.s) i{background:var(--gold)}
+
+/* outside-page header: same simplified chrome as the reference */
+@media(max-width:1020px){
+  body.shop-ref .hdr-search-row{display:none}
+  body.shop-ref .lang-wrap,body.shop-ref #btnBell,body.shop-ref #btnSearch,body.shop-ref #btnFav,body.shop-ref #btnCmp,body.shop-ref #btnAcc,body.shop-ref #btnBack{display:none !important}
+  body.shop-ref .vd-phone-link{display:grid;color:var(--navy)}
+  body.shop-ref .header-in{height:58px;gap:12px}
+  body.shop-ref .logo{flex:none}
+  body.shop-ref .logo-mark{display:none}
+  body.shop-ref .logo-text{display:block;max-width:118px;line-height:1.1;font-size:15px;letter-spacing:2px;font-weight:700;color:var(--navy);white-space:normal}
+  body.shop-ref #nav{top:96px}
+  body.shop-ref .chat-fab{display:none}
+}
+@media(max-width:900px){body.shop-ref #nav{top:58px}}
+@media(max-width:520px){body.shop-ref .logo-text{display:block}}
+@media(max-width:420px){
+  body.shop-ref .page-head h1{font-size:22px}
+  :is(body.shop-ref, body.vd-ref) .vcard h3{font-size:16px}
+}
+
+/* outside-page additions: card financing line + trust row (same style as reference) */
+:is(body.shop-ref, body.vd-ref) .v-fin{font-size:12.5px;color:var(--ink-dim);margin-top:-2px}
+:is(body.shop-ref, body.vd-ref) .v-fin b{color:var(--ink);font-weight:600}
+body.shop-ref .shop-trust-row{display:flex;justify-content:space-between;gap:6px;margin:18px 0 6px;max-width:430px}
+body.shop-ref .shop-trust-row span{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:600;color:var(--navy);min-width:0;white-space:nowrap}
+body.shop-ref .shop-trust-row i{display:inline-flex;flex:none;color:var(--navy)}
+body.shop-ref .shop-trust-row svg{width:14px;height:14px}
+@media(max-width:420px){
+  body.shop-ref .shop-trust-row span{font-size:8px}
+  body.shop-ref .shop-trust-row svg{width:12px;height:12px}
+}
+@media(max-width:360px){
+  body.shop-ref .shop-trust-row{flex-wrap:wrap}
+  body.shop-ref .shop-trust-row span{white-space:normal;font-size:9px}
+}
+
+/* card spec grid + financing link + price-row pill (outside pages) */
+:is(body.shop-ref,body.vd-ref) .vcard .vd-specgrid{margin-bottom:4px}
+:is(body.shop-ref,body.vd-ref) .vcard .foot .card-share{margin-top:0}
+:is(body.shop-ref,body.vd-ref) .v-fin a{color:var(--navy);font-weight:600}
+:is(body.shop-ref,body.vd-ref) .v-fin a:hover{text-decoration:underline}
+:is(body.shop-ref,body.vd-ref) .vcard .price-row .card-avail{white-space:normal;text-align:center;line-height:1.3}
+body.shop-ref .shop-rev-summary{margin-top:6px}

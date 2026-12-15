@@ -1336,7 +1336,7 @@ route('POST', '/api/enquiries', async ({ env, request, ip, ctx }) => {
   if (dup === true) return L.json({ ok: true, message: 'Your enquiry has been received.' });
 
   const u = await L.authUser(env, request);
-  const TYPE_LABEL = { price: 'pricing & availability', inspection: 'physical inspection', testdrive: 'viewing / test drive', delivery: 'delivery & export', purchase: 'purchase & reservation', pictures: 'extra photographs', videos: 'extra videos', question: 'your question' };
+  const TYPE_LABEL = { price: 'pricing & availability', inspection: 'physical inspection', testdrive: 'viewing / test drive', delivery: 'delivery & export', purchase: 'purchase & reservation', pictures: 'extra photographs', videos: 'extra videos', history: 'vehicle history report', question: 'your question' };
   const type = L.ENQ_TYPES.includes(b.type) ? b.type : 'question';
   const saved = await L.rest.insert(env, 'enquiries', {
     vehicle_id: vehicle ? vehicle.id : null,
