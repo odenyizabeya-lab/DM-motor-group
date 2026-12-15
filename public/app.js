@@ -2815,7 +2815,7 @@ async function viewHome() {
         <button type="button" class="vd-write-btn" data-write-review>Write a Review</button>
       </div>
     </div>
-    <div class="tcards" id="customerReviewsList" data-rev-quote-list="card">${displayTestimonials.map(tcardHtmlG).join('')}</div>` : `
+    <div class="tcards" id="customerReviewsList" data-rev-quote-list="card">${displayTestimonials.map(tcardHtmlG).join('')}<div class="tcard tcard-cta"><h3>Your experience matters</h3><p>Bought from DM Motor Group, or thinking about it? Real customer experiences help the next buyer decide with confidence.</p><button type="button" class="vd-write-btn" data-write-review>Write a Review</button><a href="/reviews">Read customer stories →</a></div></div>` : `
     <div class="vd-rev-card vd-rev-empty" data-rev-empty>
       <div class="vd-rev-empty-head"><span class="vd-stars" aria-hidden="true">☆☆☆☆☆</span><b>No customer reviews yet</b></div>
       <p class="vd-rev-empty-sub">Be the first to share your experience with DM Motor Group.</p>
@@ -2842,6 +2842,12 @@ async function viewHome() {
         ${state.wa ? '<a id="waHref2" class="btn btn-wa wide" style="margin-top:16px" target="_blank" rel="noopener">✆ WhatsApp the dealership</a>' : ''}
       </div>
     </div>
+    ${home.stats ? `<div class="home-stats-strip">
+      <div><b>${Number(home.stats.published || 0).toLocaleString()}</b><span>Vehicles in the collection</span></div>
+      <div><b>${Number(home.stats.brands || 0).toLocaleString()}</b><span>Brands represented</span></div>
+      <div><b>${Number(home.stats.videos || 0).toLocaleString()}</b><span>Video presentations</span></div>
+      <div><b>P171725</b><span>Texas Dealer License · TxDMV</span></div>
+    </div>` : ''}
   </section></div>`;
 
   buildSearchPanel($('#searchPanel'));
