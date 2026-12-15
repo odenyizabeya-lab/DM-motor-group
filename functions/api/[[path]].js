@@ -250,11 +250,11 @@ route('POST', '/api/translate', async ({ env, request, ip }) => {
 route('GET', '/api/home', async ({ env }) => {
   const [banners, featured, latest, videos, testimonials, settings, stats] = await Promise.all([
     L.rest.get(env, 'banners', { select: '*', active: 'eq.true', order: 'position.asc,id.asc' }),
-    L.rest.get(env, 'vehicles', { select: '*', is_featured: 'eq.true', order: 'updated_at.desc', limit: '8' }),
-    L.rest.get(env, 'vehicles', { select: '*', order: 'created_at.desc', limit: '12' }),
+    L.rest.get(env, 'vehicles', { select: '*', is_featured: 'eq.true', status: 'eq.published', price: 'gt.0', order: 'updated_at.desc', limit: '8' }),
+    L.rest.get(env, 'vehicles', { select: '*', status: 'eq.published', price: 'gt.0', order: 'created_at.desc', limit: '12' }),
     L.rest.get(env, 'media', {
-      select: 'id,type,url,thumb_url,caption,category,vehicle_id,vehicles!media_vehicle_id_fkey(slug,brand,model,year)',
-      type: 'eq.video', order: 'id.desc', limit: '8',
+      select: 'id,type,url,thumb_url,caption,category,vehicle_id,vehicles!media_vehicle_id_fkey!inner(slug,brand,model,year,status,price)',
+      type: 'eq.video', 'vehicles.status': 'eq.published', 'vehicles.price': 'gt.0', order: 'id.desc', limit: '8',
     }),
     L.rest.get(env, 'testimonials', { select: '*', status: 'eq.approved', order: 'id.desc', limit: '9' }),
     L.rest.get(env, 'settings', { select: '*' }),
@@ -267,7 +267,7 @@ route('GET', '/api/home', async ({ env }) => {
 
   const cats = ['luxury', 'suv', 'sedan', 'sports', 'electric', 'truck', 'family', 'motorcycle', 'heavy-truck', 'trailer', 'van', 'bus', 'commercial', 'classic', 'other'];
   const catLists = await Promise.all(cats.map((c) =>
-    L.rest.get(env, 'vehicles', { select: '*', category: `eq.${c}`, order: 'updated_at.desc', limit: '6' }).catch(() => [])));
+    L.rest.get(env, 'vehicles', { select: '*', category: `eq.${c}`, status: 'eq.published', price: 'gt.0', order: 'updated_at.desc', limit: '6' }).catch(() => [])));
   const cmd = await L.mediaFor(env, [...new Set(catLists.flat().map((v) => v.id))]);
 
   return L.json({
@@ -1031,7 +1031,7 @@ route('POST', '/api/search/visual', async ({ env, request, ip, ctx }) => {
   /* the REAL published inventory is the only thing the model may match to */
   const inventory = await L.rest.get(env, 'vehicles', {
     select: 'id,slug,brand,model,year,body_type,fuel,price,currency,mileage,condition',
-    status: 'eq.published', order: 'updated_at.desc', limit: '300',
+    status: 'eq.published', price: 'gt.0', order: 'updated_at.desc', limit: '300',
   }).catch(() => []);
   if (!inventory || !inventory.length) {
     return L.json({ ok: true, identified: null, confidence: 'none', matches: [], guidance: 'The showroom inventory is being updated. Please try again shortly or contact the dealership.' });
@@ -1128,10 +1128,16 @@ route('GET', '/api/vehicles', async ({ env, request, q }) => {
   const staffList = !!(u && ['admin', 'manager', 'viewer'].includes(u.role) && q('scope') === 'admin');
 
   const filters = {};
-  /* No default status filter: every vehicle we hold is part of the collection.
-   * A status is applied only when a caller explicitly asks for one. This means
-   * a car added later is visible immediately, whatever stage it is in. */
+  /* Public visitors only ever see buyable vehicles (published with a
+   * confirmed price — i.e. with a Buy button). Sold, reserved, draft and
+   * price-less records stay in the database/admin for sales history but
+   * are removed from the public website. Staff lists (scope=admin) are
+   * unaffected and still see every record. */
   if (staffList && q('status')) filters.status = `eq.${imp(q('status'))}`;
+  if (!staffList) {
+    filters.status = 'eq.published';
+    if (!q('priceMin')) filters.price = 'gt.0';
+  }
 
   if (q('q')) {
     const w = `(brand.ilike."%${imp(q('q'))}%",model.ilike."%${imp(q('q'))}%",description.ilike."%${imp(q('q'))}%",vin.ilike."%${imp(q('q'))}%",location.ilike."%${imp(q('q'))}%")`;
@@ -1184,14 +1190,16 @@ route('GET', '/api/vehicles/:slug', async ({ env, request, g, ctx }) => {
   if (!v) throw L.err(404, 'Vehicle not found.');
   const u = await L.authUser(env, request);
   const isStaff = !!(u && ['admin', 'manager', 'viewer'].includes(u.role));
-  /* Every car in the collection has a public detail page, including drafts and
-   * sold cars — the listing links to them and the flag explains their status. */
+  /* Public detail pages exist only for buyable vehicles (published with a
+   * confirmed price). Sold/reserved/draft/price-less vehicles are removed
+   * from the public website (404 for visitors); staff still see them. */
+  if (!isStaff && !(v.status === 'published' && Number(v.price) > 0)) throw L.err(404, 'Vehicle not found.');
   if (!isStaff && ctx) ctx.waitUntil(L.rest.rpc(env, 'vehicle_viewed', { p_id: v.id }).catch(() => {}));
 
   const [md, similar] = await Promise.all([
     L.rest.get(env, 'media', { vehicle_id: `eq.${v.id}`, select: '*', order: 'position.asc,id.asc' }),
     L.rest.get(env, 'vehicles', {
-      select: '*', id: `neq.${v.id}`,
+      select: '*', id: `neq.${v.id}`, status: 'eq.published', price: 'gt.0',
       or: `(category.eq.${imp(v.category)},brand.eq.${imp(v.brand)})`,
       order: 'price.asc,id.asc', limit: '8',
     }),
@@ -1222,18 +1230,13 @@ route('GET', '/api/vehicles/:slug', async ({ env, request, g, ctx }) => {
 route('GET', '/api/videos', async ({ env, q }) => {
   const page = Math.max(+(q('page')) || 1, 1);
   const per = Math.min(+(q('per')) || 18, 50);
-  /* Every video attached to a vehicle is part of the collection. Status is
-   * applied only if explicitly requested, so newly uploaded footage is never
-   * hidden by a publication stage. */
-  const match = { type: 'eq.video' };
-  if (q('status')) match['vehicles.status'] = `eq.${imp(q('status'))}`;
-  const embed = q('status')
-    ? 'vehicles!media_vehicle_id_fkey!inner(slug,brand,model,year,price,currency,status)'
-    : 'vehicles!media_vehicle_id_fkey(slug,brand,model,year,price,currency,status)';
+  /* Public video showroom: only videos of buyable vehicles (published
+   * with a confirmed price — i.e. with a Buy button). Sold/reserved/
+   * draft videos are removed from the public website. */
+  const match = { type: 'eq.video', 'vehicles.status': 'eq.published', 'vehicles.price': 'gt.0' };
+  const embed = 'vehicles!media_vehicle_id_fkey!inner(slug,brand,model,year,price,currency,status)';
   const [total, rows] = await Promise.all([
-    q('status')
-      ? countOf(env, 'media', { ...match, select: 'id,vehicles!media_vehicle_id_fkey!inner(status)' })
-      : L.rest.count(env, 'media', match),
+    countOf(env, 'media', { ...match, select: 'id,vehicles!media_vehicle_id_fkey!inner(status,price)' }),
     L.rest.get(env, 'media', {
       /* !inner filters parent media rows by vehicle status BEFORE limit/offset.
        * Without it pagination consumes unmatched videos and the JS filter then

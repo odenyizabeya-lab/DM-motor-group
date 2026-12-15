@@ -9,7 +9,7 @@ export async function onRequest({ request, env }) {
   for (;;) {
     if (page >= 5) break; /* first 2,500 vehicles */
     const rows = await L.rest.get(env, 'vehicles', {
-      select: 'slug,updated_at', status: 'eq.published',
+      select: 'slug,updated_at', status: 'eq.published', price: 'gt.0',
       order: 'id.asc', limit: '500', offset: String(page * 500),
     });
     if (!rows || !rows.length) break;
