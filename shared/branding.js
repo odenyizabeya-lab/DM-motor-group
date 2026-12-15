@@ -69,25 +69,18 @@ export const BRAND = {
    * width and are auto-fitted per line so nothing overflows the frame. */
   /* sp = extra breathing space after the line (x its font size) so the
    * lines never crowd together — easy to read and to copy the search text.
-   * Layout exactly as the dealership writes it: search block, visit block,
-   * categories, then the repeated search block ending on the website. */
+   * Professional layout: each message said ONCE, clearly — headline,
+   * the Google search instruction, the website HUGE, categories, brand.
+   * Repetition reads as spam; one strong website line is memorable. */
   permanentLines: [
-    { text: 'LOOKING TO BUY A VEHICLE?', fsW: 0.056, color: 'white', head: true, bold: true, sp: 0.35 },
-    { text: 'Search', fsW: 0.046, color: 'white', head: false, bold: true, sp: 0.15 },
-    { text: 'dmmotorgroup.com', fsW: 0.072, color: '0xE3B341', head: false, bold: true, sp: 0.15 },
-    { text: 'on Google', fsW: 0.046, color: 'white', head: false, bold: true, sp: 0.35 },
-    { text: 'or visit:', fsW: 0.042, color: 'white@0.92', head: false, bold: true, sp: 0.3 },
-    { text: 'https://dmmotorgroup.com', fsW: 0.058, color: '0xE3B341', head: false, bold: true, sp: 0.15 },
-    { text: 'On Google', fsW: 0.046, color: 'white', head: false, bold: true, sp: 0.35 },
-    { text: 'Car • SUVs • Luxury Vehicles', fsW: 0.044, color: 'white@0.96', head: false, bold: true, sp: 0.12 },
-    { text: 'Sports Cars • Pickup Trucks', fsW: 0.044, color: 'white@0.96', head: false, bold: true, sp: 0.12 },
-    { text: 'Power Bike • Bicycle', fsW: 0.044, color: 'white@0.96', head: false, bold: true, sp: 0.35 },
-    { text: 'Search on Google', fsW: 0.046, color: 'white', head: false, bold: true, sp: 0.2 },
-    { text: 'https://dmmotorgroup.com', fsW: 0.058, color: '0xE3B341', head: false, bold: true, sp: 0.15 },
-    { text: 'On Google', fsW: 0.046, color: 'white', head: false, bold: true, sp: 0.25 },
-    { text: 'Or', fsW: 0.04, color: 'white', head: false, bold: true, sp: 0.15 },
-    { text: 'dmmotorgroup.com', fsW: 0.072, color: '0xE3B341', head: false, bold: true, sp: 0.3 },
-    { text: 'DM MOTOR GROUP', fsW: 0.06, color: '0xC5A253', head: true, bold: true, sp: 0 },
+    { text: 'LOOKING TO BUY A VEHICLE?', fsW: 0.056, color: 'white', head: true, bold: true, sp: 0.4 },
+    { text: 'Search DM Motor Group on Google', fsW: 0.042, color: 'white', head: false, bold: true, sp: 0.3 },
+    { text: 'or visit:', fsW: 0.04, color: 'white@0.92', head: false, bold: true, sp: 0.25 },
+    { text: 'dmmotorgroup.com', fsW: 0.082, color: '0xE3B341', head: false, bold: true, sp: 0.45 },
+    { text: 'Car • SUVs • Luxury Vehicles', fsW: 0.044, color: 'white@0.96', head: false, bold: true, sp: 0.14 },
+    { text: 'Sports Cars • Pickup Trucks', fsW: 0.044, color: 'white@0.96', head: false, bold: true, sp: 0.14 },
+    { text: 'Power Bike • Bicycle', fsW: 0.044, color: 'white@0.96', head: false, bold: true, sp: 0.4 },
+    { text: 'DM MOTOR GROUP', fsW: 0.062, color: '0xC5A253', head: true, bold: true, sp: 0 },
   ],
   site: 'https://dmmotorgroup.com',
   siteText: 'dmmotorgroup.com',
@@ -365,7 +358,7 @@ export function buildFilterGraph({
       const nameFs = fitFs(vName, 0.054);
       const subFs = fitFs(vSub, 0.034);
       const priceFs = fitFs(vPrice, 0.05);
-      const top0 = Math.round(H * (isShorts ? 0.125 : 0.09));
+      const top0 = Math.round(H * (isShorts ? 0.105 : 0.09));
       draws.push(drawAt(vName, { fs: nameFs, color: 'white', head: true, bold: true, y: top0, win: vWin, boxAlpha: 0.45 }));
       draws.push(drawAt(vSub, { fs: subFs, color: 'white@0.95', head: false, bold: true, y: top0 + nameFs * 1.25, win: vWin, boxAlpha: 0.4 }));
       draws.push(drawAt(vPrice, { fs: priceFs, color: '0xE3B341', head: false, bold: true, y: top0 + nameFs * 1.25 + subFs * 1.3, win: vWin, boxAlpha: 0.45 }));
@@ -374,16 +367,16 @@ export function buildFilterGraph({
      * main segment ends (gentle fade in/out at the two ends only).
      * Generous spacing between lines (each line's sp) so every line is
      * easy to read slowly and copy exactly. */
-    const permWin = [0.35, dur > 0 ? Math.max(1.5, dur - 1.0) : 9999];
+    const permWin = [0.8, dur > 0 ? Math.max(1.8, dur - 1.0) : 9999];
     {
       const advance = (ln, fs, isLast) => fs * 1.28 + (isLast ? 0 : fs * (ln.sp || 0));
       const rawSizes = BRAND.permanentLines.map((ln) => fitFs(ln.text, ln.fsW));
       const rawH = rawSizes.reduce((s0, fs, i) => s0 + advance(BRAND.permanentLines[i], fs, i === rawSizes.length - 1) + (i === rawSizes.length - 1 ? fs * 0.28 : 0), 0);
-      const maxBlockH = Math.round(H * (isShorts ? 0.62 : 0.52));
+      const maxBlockH = Math.round(H * (isShorts ? 0.62 : 0.58));
       const scaleP = rawH > maxBlockH ? maxBlockH / rawH : 1;
       const sizes = rawSizes.map((fs) => Math.max(13, Math.round(fs * scaleP)));
       const blockH = sizes.reduce((s0, fs, i) => s0 + advance(BRAND.permanentLines[i], fs, i === sizes.length - 1) + (i === sizes.length - 1 ? fs * 0.28 : 0), 0);
-      const centerY = Math.round(H * (isShorts ? 0.42 : 0.66));
+      const centerY = Math.round(H * (isShorts ? 0.42 : 0.7));
       let top = centerY - blockH / 2;
       top = Math.max(Math.round(H * 0.22), Math.min(top, Math.round(H * 0.96) - blockH));
       let y = top;
