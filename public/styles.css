@@ -2605,3 +2605,13 @@ body.vd-ref.shared-landing .vd-media .videoMain .player video{object-fit:contain
 .foot-intl-video{flex:none;width:min(430px,42%);aspect-ratio:16/8;border-radius:16px;overflow:hidden;background:#0a2450;box-shadow:0 18px 40px -18px rgba(0,0,0,.65)}
 .foot-intl-video video{width:100%;height:100%;object-fit:cover;display:block;background:#0a2450}
 @media(max-width:760px){.foot-intl-video{width:100%}}
+/* ---- professional DM header logo (badge + wordmark) on every page ---- */
+#header .logo{gap:12px;text-decoration:none}
+#header .logo-mark{display:grid;place-items:center;width:46px;height:46px;flex:none;border-radius:12px;background:linear-gradient(135deg,#14538c,#082c5e);border:1.5px solid #c9a45c;color:#e8c877;font-family:Georgia,'Times New Roman',serif;font-weight:700;font-size:18px;letter-spacing:.5px;box-shadow:0 8px 18px -8px rgba(11,61,145,.6)}
+#header .logo-text{display:block;white-space:nowrap;font-size:17px;font-weight:700;letter-spacing:1.6px;color:#0a2c5a}
+#header .logo-text em{font-style:normal;color:#b8913f}
+body.vd-ref #header .logo-mark,body.shop-ref #header .logo-mark{display:grid;place-items:center;width:46px;height:46px}
+body.vd-ref #header .logo-text,body.shop-ref #header .logo-text{display:block;white-space:nowrap;max-width:none;line-height:1.15;font-size:17px;font-weight:700;letter-spacing:1.6px;color:#0a2c5a}
+body.vd-ref .vd-phone-link,body.shop-ref .vd-phone-link{display:none!important}
+body.vd-ref #header .logo,body.shop-ref #header .logo{flex:none}
+@media(max-width:560px){#header .logo-text,body.vd-ref #header .logo-text,body.shop-ref #header .logo-text{display:none}#header .logo-mark,body.vd-ref #header .logo-mark,body.shop-ref #header .logo-mark{width:40px;height:40px;font-size:16px;border-radius:10px}}
