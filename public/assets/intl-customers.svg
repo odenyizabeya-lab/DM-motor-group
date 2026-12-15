@@ -1,62 +1,77 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 320" role="img" aria-label="Globe with a luxury SUV">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 320" role="img" aria-label="Globe with airplane, ship, truck, SUV, motorcycle and bicycle">
   <defs>
     <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#0d2f5c"/><stop offset="0.55" stop-color="#0a2450"/><stop offset="1" stop-color="#061a3d"/>
+      <stop offset="0" stop-color="#0d3570"/><stop offset="0.55" stop-color="#0a2450"/><stop offset="1" stop-color="#061a3d"/>
     </linearGradient>
-    <radialGradient id="glow" cx="0.68" cy="0.42" r="0.75">
+    <radialGradient id="glow" cx="0.66" cy="0.38" r="0.8">
       <stop offset="0" stop-color="#2b7fd4" stop-opacity="0.5"/><stop offset="0.6" stop-color="#2b7fd4" stop-opacity="0.12"/><stop offset="1" stop-color="#2b7fd4" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#1b2c47"/><stop offset="0.45" stop-color="#0b1626"/><stop offset="1" stop-color="#060d1a"/>
+      <stop offset="0" stop-color="#233a5c"/><stop offset="0.45" stop-color="#0d1c31"/><stop offset="1" stop-color="#060d1a"/>
     </linearGradient>
-    <clipPath id="globeClip"><circle cx="438" cy="148" r="124"/></clipPath>
+    <clipPath id="globeClip"><circle cx="452" cy="124" r="104"/></clipPath>
   </defs>
   <rect width="640" height="320" fill="url(#sky)"/>
   <rect width="640" height="320" fill="url(#glow)"/>
   <g fill="#bfe0ff">
-    <circle cx="38" cy="42" r="2"/><circle cx="96" cy="24" r="1.6"/><circle cx="180" cy="52" r="2"/><circle cx="262" cy="30" r="1.5"/><circle cx="330" cy="58" r="1.8"/><circle cx="70" cy="110" r="1.5"/><circle cx="205" cy="96" r="1.6"/><circle cx="560" cy="36" r="2"/><circle cx="612" cy="84" r="1.6"/><circle cx="30" cy="190" r="1.6"/><circle cx="600" cy="200" r="1.8"/>
+    <circle cx="34" cy="40" r="2"/><circle cx="96" cy="22" r="1.6"/><circle cx="176" cy="50" r="2"/><circle cx="258" cy="28" r="1.5"/><circle cx="330" cy="54" r="1.8"/><circle cx="66" cy="108" r="1.5"/><circle cx="200" cy="94" r="1.6"/><circle cx="572" cy="30" r="2"/><circle cx="618" cy="76" r="1.6"/><circle cx="26" cy="196" r="1.6"/>
   </g>
   <!-- globe -->
   <g clip-path="url(#globeClip)">
-    <circle cx="438" cy="148" r="124" fill="#14457f" opacity="0.55"/>
+    <circle cx="452" cy="124" r="104" fill="#14457f" opacity="0.55"/>
     <g fill="#2e74bd" opacity="0.85">
-      <path d="M372 92c14-16 38-18 52-6 10 9 8 22-2 30-10 9-6 22-16 28-12 8-28 2-34-10-5-11-6-30 0-42z"/>
-      <path d="M396 168c10-8 24-4 28 8 3 12-4 30-12 44-6 11-16 12-21 2-6-12-8-44 5-54z"/>
-      <path d="M452 88c16-10 36-4 42 12 5 14-6 28-20 30-14 2-30-8-32-20-2-10 2-18 10-22z"/>
-      <path d="M486 138c14-4 26 6 26 18 0 14-14 28-28 26-12-2-20-16-16-28 3-8 10-14 18-16z"/>
-      <path d="M512 196c12-2 22 6 22 16 0 10-10 18-20 16-10-2-18-12-16-20 1-6 7-11 14-12z"/>
-      <path d="M340 120c8-6 18-2 20 6 2 9-6 16-14 14-8-2-12-14-6-20z"/>
+      <path d="M392 76c12-14 32-16 44-5 9 8 7 19-2 26-9 8-5 19-14 24-11 7-24 2-29-9-4-10-4-26 1-36z"/>
+      <path d="M408 142c9-7 21-3 24 7 3 11-3 26-10 38-5 10-14 11-18 2-5-11-7-38 4-47z"/>
+      <path d="M460 74c14-9 31-4 37 10 4 12-5 24-17 26-12 2-26-7-28-18-2-9 2-15 8-18z"/>
+      <path d="M490 118c12-3 22 5 22 16 0 12-12 24-24 22-11-2-18-14-14-24 3-7 9-12 16-14z"/>
+      <path d="M500 172c10-2 19 5 19 14 0 9-9 16-17 14-9-2-15-11-14-18 1-6 6-10 12-10z"/>
     </g>
-    <g fill="none" stroke="#63b3f2" stroke-width="1.6" opacity="0.8">
-      <ellipse cx="438" cy="148" rx="52" ry="124"/>
-      <ellipse cx="438" cy="148" rx="98" ry="124"/>
-      <ellipse cx="438" cy="148" rx="124" ry="48"/>
-      <ellipse cx="438" cy="148" rx="124" ry="92"/>
-      <line x1="314" y1="148" x2="562" y2="148"/>
+    <g fill="none" stroke="#63b3f2" stroke-width="1.5" opacity="0.8">
+      <ellipse cx="452" cy="124" rx="44" ry="104"/>
+      <ellipse cx="452" cy="124" rx="82" ry="104"/>
+      <ellipse cx="452" cy="124" rx="104" ry="40"/>
+      <ellipse cx="452" cy="124" rx="104" ry="78"/>
+      <line x1="348" y1="124" x2="556" y2="124"/>
     </g>
   </g>
-  <circle cx="438" cy="148" r="124" fill="none" stroke="#4aa3ec" stroke-width="2.5"/>
-  <g fill="none" stroke="#6fc1ff" stroke-width="2" opacity="0.85">
-    <ellipse cx="438" cy="148" rx="196" ry="54" transform="rotate(-16 438 148)" stroke-dasharray="10 7"/>
-    <ellipse cx="438" cy="148" rx="168" ry="42" transform="rotate(-16 438 148)" opacity="0.5"/>
+  <circle cx="452" cy="124" r="104" fill="none" stroke="#4aa3ec" stroke-width="2.5"/>
+  <path d="M250 92C330 48 500 60 608 176" fill="none" stroke="#6fc1ff" stroke-width="2" opacity="0.8"/>
+  <circle cx="250" cy="92" r="5" fill="#7cc4ff"/>
+  <!-- airplane -->
+  <g transform="translate(318,34) rotate(-8)" fill="#dbeafe">
+    <path d="M0 14 Q60 2 128 10 Q152 13 160 18 Q152 24 126 28 Q60 36 0 24 Q-10 19 0 14Z"/>
+    <path d="M66 12 L96 -14 Q104 -16 106 -8 L92 14 Z" opacity="0.85"/>
+    <path d="M62 26 L88 52 Q96 54 94 44 L80 24 Z" opacity="0.85"/>
+    <path d="M8 14 L-14 2 L-8 18 Z"/>
+    <path d="M10 22 L-12 34 L-4 20 Z" opacity="0.85"/>
+    <circle cx="122" cy="18" r="3.2" fill="#7cc4ff"/>
   </g>
-  <circle cx="252" cy="104" r="5" fill="#7cc4ff"/><circle cx="612" cy="196" r="5" fill="#7cc4ff"/><circle cx="330" cy="240" r="4" fill="#7cc4ff"/>
-  <path d="M252 104C340 60 520 74 612 196" fill="none" stroke="#6fc1ff" stroke-width="2" opacity="0.8"/>
-  <path d="M252 104C330 170 430 250 612 196" fill="none" stroke="#6fc1ff" stroke-width="1.4" opacity="0.45"/>
-  <!-- ground glow -->
-  <ellipse cx="430" cy="274" rx="205" ry="20" fill="#2b7fd4" opacity="0.28"/>
-  <!-- SUV silhouette (side profile, facing left) -->
+  <!-- container ship (right background) -->
   <g>
+    <rect x="512" y="88" width="34" height="34" fill="#8a4a3a"/><rect x="548" y="88" width="34" height="34" fill="#3f7cae"/><rect x="512" y="124" width="34" height="32" fill="#b3894a"/><rect x="548" y="124" width="34" height="32" fill="#4a7a68"/>
+    <rect x="584" y="88" width="30" height="34" fill="#6a5a8a"/><rect x="584" y="124" width="30" height="32" fill="#94483c"/>
+    <rect x="548" y="58" width="26" height="30" fill="#d7e6f5"/><rect x="554" y="66" width="14" height="8" fill="#2b5a8a"/>
+    <path d="M478 160 L636 160 L618 196 L496 196 Z" fill="#123a63" stroke="#4aa3ec" stroke-width="2"/>
+    <path d="M496 196 L618 196 L610 208 L504 208 Z" fill="#8a3324"/>
+    <path d="M560 58 L560 34" stroke="#7cc4ff" stroke-width="2.5"/>
+  </g>
+  <!-- truck (centre-right) -->
+  <g>
+    <rect x="398" y="176" width="118" height="64" rx="4" fill="#1d5fa8" stroke="#6fc1ff" stroke-width="2"/>
+    <path d="M516 240 L516 196 L540 206 L556 222 L556 240 Z" fill="#2b7fd4" stroke="#6fc1ff" stroke-width="2"/>
+    <path d="M522 206 L540 214 L522 214 Z" fill="#bfe3ff"/>
+    <circle cx="428" cy="246" r="15" fill="#04070d" stroke="#6fa5d4" stroke-width="2.5"/><circle cx="428" cy="246" r="6" fill="#16283f"/>
+    <circle cx="532" cy="246" r="15" fill="#04070d" stroke="#6fa5d4" stroke-width="2.5"/><circle cx="532" cy="246" r="6" fill="#16283f"/>
+  </g>
+  <!-- SUV (front-left, large) -->
+  <g transform="translate(-96,40) scale(0.88)">
     <path d="M258 246 L252 220 Q250 203 270 198 L324 186 Q350 150 394 145 L518 141 Q566 145 586 168 L600 198 L606 242 L602 264 L550 264 A35 35 0 0 0 480 264 L394 264 A35 35 0 0 0 324 264 L264 264 Z" fill="url(#body)" stroke="#3577bd" stroke-width="2"/>
     <path d="M354 189 L394 157 L514 154 L550 176 L556 189 Z" fill="#8fc2ee" opacity="0.9"/>
     <path d="M262 208 L292 204 L294 216 L264 220 Z" fill="#cfe9ff"/>
-    <path d="M252 220 L262 220 L262 246 L254 246 Z" fill="#d9e9f7" opacity="0.85"/>
     <path d="M330 196 L336 196 L336 258 L330 258 Z" fill="#3d6ea5" opacity="0.7"/>
     <path d="M452 194 L458 194 L458 258 L452 258 Z" fill="#3d6ea5" opacity="0.7"/>
     <rect x="370" y="200" width="22" height="6" rx="3" fill="#9db9d6"/>
     <rect x="486" y="198" width="22" height="6" rx="3" fill="#9db9d6"/>
-    <path d="M270 198 L324 186 Q340 162 362 154" fill="none" stroke="#6fb2ec" stroke-width="2.5" opacity="0.8"/>
-    <path d="M252 220 Q300 208 360 204 L560 196" fill="none" stroke="#57a5e8" stroke-width="2" opacity="0.55"/>
     <circle cx="359" cy="264" r="30" fill="#04070d" stroke="#41688f" stroke-width="3"/>
     <circle cx="359" cy="264" r="15" fill="#16283f" stroke="#6fa5d4" stroke-width="2"/>
     <path d="M359 250v28M345 264h28M349 254l20 20M369 254l-20 20" stroke="#6fa5d4" stroke-width="2.5"/>
@@ -65,4 +80,16 @@
     <path d="M515 250v28M501 264h28M505 254l20 20M525 254l-20 20" stroke="#6fa5d4" stroke-width="2.5"/>
     <circle cx="359" cy="264" r="4.5" fill="#bfe0ff"/><circle cx="515" cy="264" r="4.5" fill="#bfe0ff"/>
   </g>
+  <!-- motorcycle (right foreground) -->
+  <g fill="none" stroke="#9db9d6" stroke-width="3">
+    <circle cx="552" cy="262" r="16"/><circle cx="602" cy="262" r="16"/>
+    <path d="M552 262 L572 238 L592 246 L602 262 M572 238 L566 230 L578 228 M592 246 L598 232 L606 234"/>
+    <path d="M566 250 Q580 240 592 246" stroke="#57a5e8"/>
+  </g>
+  <!-- bicycle (far right) -->
+  <g fill="none" stroke="#9db9d6" stroke-width="2.5">
+    <circle cx="622" cy="268" r="12" opacity="0.9"/>
+    <path d="M606 252 L622 268 L634 254 M622 268 L616 248 L606 252 M616 248 L632 248 L628 258" opacity="0.9"/>
+  </g>
+  <ellipse cx="400" cy="282" rx="250" ry="16" fill="#2b7fd4" opacity="0.22"/>
 </svg>

@@ -2354,6 +2354,50 @@ body.shop-ref .home-rev-summary{margin:0 0 16px}
   .foot-flag-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media(max-width:420px){.foot-flag-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* ---- reference-style international panel v2 (title, checks, vehicle tiles, trust strip, bottom bar) ---- */
+.foot-intl-title{background:linear-gradient(180deg,#ffffff 30%,#b9d9f7 72%,#5ea9ec);-webkit-background-clip:text;background-clip:text;color:transparent}
+.foot-intl-title span{background:linear-gradient(180deg,#7cc4ff,#1f7fe0);-webkit-background-clip:text;background-clip:text;color:transparent}
+.foot-intl-wrap .foot-intl-copy strong{color:#fff;font-weight:700}
+.foot-intl-checks{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px;color:#dbeafe;font-size:14px;font-weight:650}
+.foot-intl-checks .ck{color:#38bdf8;font-weight:800}
+.foot-intl-checks i{font-style:normal;color:rgba(147,197,253,.45)}
+#footer .foot-flag-card{flex-direction:row;justify-content:flex-start;align-items:center;gap:10px;padding:11px 12px;text-align:left}
+.foot-flag-card img{width:52px;height:34px;flex:none}
+.foot-flag-card .foot-flag-label{flex:1;min-width:0;font-size:13.5px}
+.foot-flag-card .foot-flag-chev{margin-left:auto;color:#7cc4ff;font-size:20px;font-weight:700;line-height:1;flex:none}
+.foot-veh-card svg{width:34px;height:34px;flex:none;color:#bcd9ff}
+.foot-trust-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:22px;border:1px solid rgba(96,165,250,.3);border-radius:14px;padding:16px 6px;background:linear-gradient(180deg,rgba(30,80,150,.35),rgba(13,42,88,.6))}
+.foot-trust-item2{display:flex;gap:11px;align-items:center;justify-content:center;padding:4px 14px;min-width:0}
+.foot-trust-item2+.foot-trust-item2{border-left:1px solid rgba(147,197,253,.25)}
+.foot-trust-item2 svg{width:30px;height:30px;flex:none;color:#7cc4ff}
+.foot-trust-item2 b{display:block;color:#fff;font-size:14.5px;line-height:1.3}
+.foot-trust-item2 small{display:block;color:#a9c8ea;font-size:12px;margin-top:1px}
+.foot-legal-bar{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.foot-legal-brand{display:flex;align-items:center;gap:10px;flex:none}
+.foot-legal-brandtxt b{display:block;color:#fff;font-size:15px;letter-spacing:.5px;line-height:1.25}
+.foot-legal-brandtxt small{display:block;color:#8fb8dd;font-size:9.5px;letter-spacing:2.2px}
+#footer .foot-legal-links{display:flex;align-items:center;gap:0;order:0}
+#footer .foot-legal-links a{display:inline-flex;align-items:center;gap:6px;color:#dbeafe;font-size:14px}
+#footer .foot-legal-links a svg{width:15px;height:15px;color:#7cc4ff;flex:none}
+#footer .foot-legal-links a:not(:last-child)::after{content:"|";margin:0 12px;color:rgba(147,197,253,.55)}
+#footer .foot-social{display:flex;gap:8px;align-items:center}
+.foot-legal-slogan{margin-left:auto;color:#e8c877;font-style:italic;font-size:14.5px;white-space:nowrap}
+.foot-legal-copy{display:block;width:100%;text-align:center;color:rgba(191,219,254,.6);font-size:12px;margin-top:12px}
+@media(max-width:1024px){.foot-flag-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:760px){
+  .foot-flag-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+  #footer .foot-flag-card{padding:9px 10px;gap:7px}
+  .foot-flag-card img{width:38px;height:26px}
+  .foot-flag-card .foot-flag-label{font-size:12px}
+  .foot-veh-card svg{width:26px;height:26px}
+  .foot-trust-strip{grid-template-columns:1fr 1fr;gap:10px;padding:14px 10px}
+  .foot-trust-item2{justify-content:flex-start;padding:6px 8px}
+  .foot-trust-item2+.foot-trust-item2{border-left:0}
+  .foot-legal-bar{justify-content:center;text-align:center}
+  #footer .foot-legal-links{justify-content:center;flex-wrap:wrap}
+  .foot-legal-slogan{margin-left:0;width:100%;text-align:center}
+}
+@media(max-width:420px){.foot-flag-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* vehicle location map row on cards */
 .v-map-row{display:flex;gap:9px;align-items:center;margin-top:9px;padding-top:9px;border-top:1px solid var(--line)}
 .v-rate-avatar{width:22px;height:22px;border-radius:50%;object-fit:cover;vertical-align:-6px;margin:0 3px 0 4px;border:2px solid #e9ce8f;background:#eef2f7}
