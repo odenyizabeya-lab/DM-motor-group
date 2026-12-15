@@ -2374,6 +2374,7 @@ body.shop-ref .home-rev-summary{margin:0 0 16px}
 .foot-trust-item2 small{display:block;color:#a9c8ea;font-size:12px;margin-top:1px}
 .foot-legal-bar{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
 .foot-legal-brand{display:flex;align-items:center;gap:10px;flex:none}
+.foot-legal-brand .logo-mark{display:grid;place-items:center;width:38px;height:38px;border-radius:9px;background:linear-gradient(135deg,#dcba67,#b8913f);color:#171105;font-weight:800;font-size:15px;flex:none;box-shadow:0 4px 12px -4px rgba(201,162,82,.6)}
 .foot-legal-brandtxt b{display:block;color:#fff;font-size:15px;letter-spacing:.5px;line-height:1.25}
 .foot-legal-brandtxt small{display:block;color:#8fb8dd;font-size:9.5px;letter-spacing:2.2px}
 #footer .foot-legal-links{display:flex;align-items:center;gap:0;order:0}
