@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Template profile picture 146">
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbe8d8"/><stop offset="1" stop-color="#f3c9a0"/></linearGradient></defs>
+  <rect width="200" height="200" fill="url(#bg)"/>
+  <circle cx="168" cy="34" r="42" fill="#ffffff" opacity=".28"/><circle cx="26" cy="172" r="34" fill="#ffffff" opacity=".22"/>
+  
+  <rect x="90" y="118" width="20" height="26" rx="7" fill="#e8b98f"/>
+  <rect x="90" y="118" width="20" height="10" fill="#00000033"/>
+  <path d="M42 200c8-34 30-48 58-48s50 14 58 48z" fill="#8f6e1f"/>
+  <path d="M88 152l12 16 12-16-6-4h-12z" fill="#ffffff" opacity=".9"/>
+  <ellipse cx="100" cy="86" rx="38" ry="44" fill="#e8b98f"/>
+  <circle cx="63" cy="92" r="7" fill="#e8b98f"/><circle cx="137" cy="92" r="7" fill="#e8b98f"/>
+  <path d="M64 74c-2-28 14-46 36-46s38 18 36 46c-8-14-16-20-36-20s-28 6-36 20z" fill="#4a3521"/>
+  
+  <path d="M72 82q10-6 18-1" stroke="#3a2a1c" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+  <path d="M110 81q8-5 18 1" stroke="#3a2a1c" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+  <circle cx="83" cy="92" r="3.6" fill="#26190f"/><circle cx="117" cy="92" r="3.6" fill="#26190f"/>
+  <path d="M100 94c-2 8-4 12-1 16" stroke="#00000044" stroke-width="3" fill="none" stroke-linecap="round"/>
+  
+  <path d="M88 114q12 9 24 0" stroke="#8a4b3a" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+  
+  <circle cx="74" cy="106" r="6" fill="#e88a6a" opacity=".35"/><circle cx="126" cy="106" r="6" fill="#e88a6a" opacity=".35"/>
+</svg>

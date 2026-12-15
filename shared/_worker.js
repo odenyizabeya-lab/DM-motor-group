@@ -37,6 +37,7 @@ const SPA_TITLES = new Map([
   ['/verification', 'Business Verification — DM Motor Group'],
   ['/company', 'Company Information — DM Motor Group'],
   ['/sourcing', 'International Vehicle Sourcing — DM Motor Group'],
+  ['/reviews', 'Customer Reviews — DM Motor Group'],
 ]);
 
 const HTML = HTML_HEADERS;
@@ -473,7 +474,7 @@ export default {
       if (asset.status !== 404) {
         const type = asset.headers.get('content-type') || '';
         if (type.includes('text/html')) {
-          const known = SPA_TITLES.has(p) || p === '/sourcing' || p === '/index.html' || /^\/(checkout|promotion|sourcing-deposit|bank-transfer)\//.test(p) || /\.[a-z0-9]+$/i.test(p);
+          const known = SPA_TITLES.has(p) || p === '/sourcing' || p === '/index.html' || /^\/(checkout|promotion|sourcing-deposit|bank-transfer|reviews)(\/|$)/.test(p) || /\.[a-z0-9]+$/i.test(p);
           const html = await asset.text();
           return new Response(renderHtml(html, p, base, !known), { status: known ? 200 : 404, headers: HTML });
         }

@@ -1,0 +1,1202 @@
+[
+ {
+  "slug": "amelia-smith-gb",
+  "name": "Amelia Smith",
+  "location": "London, United Kingdom",
+  "country": "United Kingdom",
+  "countryCode": "GB",
+  "photo": "/assets/reviews/templates-photos/amelia-smith-gb.jpg"
+ },
+ {
+  "slug": "george-brown-gb",
+  "name": "George Brown",
+  "location": "Manchester, United Kingdom",
+  "country": "United Kingdom",
+  "countryCode": "GB",
+  "photo": "/assets/reviews/templates-photos/george-brown-gb.jpg"
+ },
+ {
+  "slug": "olivia-johnson-gb",
+  "name": "Olivia Johnson",
+  "location": "Edinburgh, United Kingdom",
+  "country": "United Kingdom",
+  "countryCode": "GB",
+  "photo": "/assets/reviews/templates-photos/olivia-johnson-gb.jpg"
+ },
+ {
+  "slug": "harry-walker-gb",
+  "name": "Harry Walker",
+  "location": "London, United Kingdom",
+  "country": "United Kingdom",
+  "countryCode": "GB",
+  "photo": "/assets/reviews/templates-photos/harry-walker-gb.jpg"
+ },
+ {
+  "slug": "isla-taylor-gb",
+  "name": "Isla Taylor",
+  "location": "Manchester, United Kingdom",
+  "country": "United Kingdom",
+  "countryCode": "GB",
+  "photo": "/assets/reviews/templates-photos/isla-taylor-gb.jpg"
+ },
+ {
+  "slug": "liam-johnson-ca",
+  "name": "Liam Johnson",
+  "location": "Toronto, Canada",
+  "country": "Canada",
+  "countryCode": "CA",
+  "photo": "/assets/reviews/templates-photos/liam-johnson-ca.jpg"
+ },
+ {
+  "slug": "emma-jones-ca",
+  "name": "Emma Jones",
+  "location": "Vancouver, Canada",
+  "country": "Canada",
+  "countryCode": "CA",
+  "photo": "/assets/reviews/templates-photos/emma-jones-ca.jpg"
+ },
+ {
+  "slug": "noah-davis-ca",
+  "name": "Noah Davis",
+  "location": "Montreal, Canada",
+  "country": "Canada",
+  "countryCode": "CA",
+  "photo": "/assets/reviews/templates-photos/noah-davis-ca.jpg"
+ },
+ {
+  "slug": "olivia-smith-ca",
+  "name": "Olivia Smith",
+  "location": "Toronto, Canada",
+  "country": "Canada",
+  "countryCode": "CA",
+  "photo": "/assets/reviews/templates-photos/olivia-smith-ca.jpg"
+ },
+ {
+  "slug": "ethan-brown-ca",
+  "name": "Ethan Brown",
+  "location": "Vancouver, Canada",
+  "country": "Canada",
+  "countryCode": "CA",
+  "photo": "/assets/reviews/templates-photos/ethan-brown-ca.jpg"
+ },
+ {
+  "slug": "mia-schneider-de",
+  "name": "Mia Schneider",
+  "location": "Berlin, Germany",
+  "country": "Germany",
+  "countryCode": "DE",
+  "photo": "/assets/reviews/templates-photos/mia-schneider-de.jpg"
+ },
+ {
+  "slug": "leon-meyer-de",
+  "name": "Leon Meyer",
+  "location": "Munich, Germany",
+  "country": "Germany",
+  "countryCode": "DE",
+  "photo": "/assets/reviews/templates-photos/leon-meyer-de.jpg"
+ },
+ {
+  "slug": "emma-hoffmann-de",
+  "name": "Emma Hoffmann",
+  "location": "Hamburg, Germany",
+  "country": "Germany",
+  "countryCode": "DE",
+  "photo": "/assets/reviews/templates-photos/emma-hoffmann-de.jpg"
+ },
+ {
+  "slug": "finn-schmidt-de",
+  "name": "Finn Schmidt",
+  "location": "Berlin, Germany",
+  "country": "Germany",
+  "countryCode": "DE",
+  "photo": "/assets/reviews/templates-photos/finn-schmidt-de.jpg"
+ },
+ {
+  "slug": "anna-weber-de",
+  "name": "Anna Weber",
+  "location": "Munich, Germany",
+  "country": "Germany",
+  "countryCode": "DE",
+  "photo": "/assets/reviews/templates-photos/anna-weber-de.jpg"
+ },
+ {
+  "slug": "louis-thomas-fr",
+  "name": "Louis Thomas",
+  "location": "Paris, France",
+  "country": "France",
+  "countryCode": "FR",
+  "photo": "/assets/reviews/templates-photos/louis-thomas-fr.jpg"
+ },
+ {
+  "slug": "emma-petit-fr",
+  "name": "Emma Petit",
+  "location": "Lyon, France",
+  "country": "France",
+  "countryCode": "FR",
+  "photo": "/assets/reviews/templates-photos/emma-petit-fr.jpg"
+ },
+ {
+  "slug": "gabriel-moreau-fr",
+  "name": "Gabriel Moreau",
+  "location": "Marseille, France",
+  "country": "France",
+  "countryCode": "FR",
+  "photo": "/assets/reviews/templates-photos/gabriel-moreau-fr.jpg"
+ },
+ {
+  "slug": "jade-dubois-fr",
+  "name": "Jade Dubois",
+  "location": "Paris, France",
+  "country": "France",
+  "countryCode": "FR",
+  "photo": "/assets/reviews/templates-photos/jade-dubois-fr.jpg"
+ },
+ {
+  "slug": "raphael-richard-fr",
+  "name": "Raphael Richard",
+  "location": "Lyon, France",
+  "country": "France",
+  "countryCode": "FR",
+  "photo": "/assets/reviews/templates-photos/raphael-richard-fr.jpg"
+ },
+ {
+  "slug": "charlotte-taylor-au",
+  "name": "Charlotte Taylor",
+  "location": "Sydney, Australia",
+  "country": "Australia",
+  "countryCode": "AU",
+  "photo": "/assets/reviews/templates-photos/charlotte-taylor-au.jpg"
+ },
+ {
+  "slug": "oliver-thompson-au",
+  "name": "Oliver Thompson",
+  "location": "Melbourne, Australia",
+  "country": "Australia",
+  "countryCode": "AU",
+  "photo": "/assets/reviews/templates-photos/oliver-thompson-au.jpg"
+ },
+ {
+  "slug": "amelia-jones-au",
+  "name": "Amelia Jones",
+  "location": "Brisbane, Australia",
+  "country": "Australia",
+  "countryCode": "AU",
+  "photo": "/assets/reviews/templates-photos/amelia-jones-au.jpg"
+ },
+ {
+  "slug": "leo-brown-au",
+  "name": "Leo Brown",
+  "location": "Sydney, Australia",
+  "country": "Australia",
+  "countryCode": "AU",
+  "photo": "/assets/reviews/templates-photos/leo-brown-au.jpg"
+ },
+ {
+  "slug": "isla-davis-au",
+  "name": "Isla Davis",
+  "location": "Melbourne, Australia",
+  "country": "Australia",
+  "countryCode": "AU",
+  "photo": "/assets/reviews/templates-photos/isla-davis-au.jpg"
+ },
+ {
+  "slug": "levi-fischer-ch",
+  "name": "Levi Fischer",
+  "location": "Zurich, Switzerland",
+  "country": "Switzerland",
+  "countryCode": "CH",
+  "photo": "/assets/reviews/templates-photos/levi-fischer-ch.jpg"
+ },
+ {
+  "slug": "mia-baumann-ch",
+  "name": "Mia Baumann",
+  "location": "Geneva, Switzerland",
+  "country": "Switzerland",
+  "countryCode": "CH",
+  "photo": "/assets/reviews/templates-photos/mia-baumann-ch.jpg"
+ },
+ {
+  "slug": "noel-meier-ch",
+  "name": "Noel Meier",
+  "location": "Bern, Switzerland",
+  "country": "Switzerland",
+  "countryCode": "CH",
+  "photo": "/assets/reviews/templates-photos/noel-meier-ch.jpg"
+ },
+ {
+  "slug": "emma-widmer-ch",
+  "name": "Emma Widmer",
+  "location": "Zurich, Switzerland",
+  "country": "Switzerland",
+  "countryCode": "CH",
+  "photo": "/assets/reviews/templates-photos/emma-widmer-ch.jpg"
+ },
+ {
+  "slug": "luis-schulz-ch",
+  "name": "Luis Schulz",
+  "location": "Geneva, Switzerland",
+  "country": "Switzerland",
+  "countryCode": "CH",
+  "photo": "/assets/reviews/templates-photos/luis-schulz-ch.jpg"
+ },
+ {
+  "slug": "emma-smit-nl",
+  "name": "Emma Smit",
+  "location": "Amsterdam, Netherlands",
+  "country": "Netherlands",
+  "countryCode": "NL",
+  "photo": "/assets/reviews/templates-photos/emma-smit-nl.jpg"
+ },
+ {
+  "slug": "lucas-mulder-nl",
+  "name": "Lucas Mulder",
+  "location": "Rotterdam, Netherlands",
+  "country": "Netherlands",
+  "countryCode": "NL",
+  "photo": "/assets/reviews/templates-photos/lucas-mulder-nl.jpg"
+ },
+ {
+  "slug": "julie-van-den-berg-nl",
+  "name": "Julie Van den Berg",
+  "location": "Utrecht, Netherlands",
+  "country": "Netherlands",
+  "countryCode": "NL",
+  "photo": "/assets/reviews/templates-photos/julie-van-den-berg-nl.jpg"
+ },
+ {
+  "slug": "sem-visser-nl",
+  "name": "Sem Visser",
+  "location": "Amsterdam, Netherlands",
+  "country": "Netherlands",
+  "countryCode": "NL",
+  "photo": "/assets/reviews/templates-photos/sem-visser-nl.jpg"
+ },
+ {
+  "slug": "mila-de-boer-nl",
+  "name": "Mila De Boer",
+  "location": "Rotterdam, Netherlands",
+  "country": "Netherlands",
+  "countryCode": "NL",
+  "photo": "/assets/reviews/templates-photos/mila-de-boer-nl.jpg"
+ },
+ {
+  "slug": "noah-kristiansen-no",
+  "name": "Noah Kristiansen",
+  "location": "Oslo, Norway",
+  "country": "Norway",
+  "countryCode": "NO",
+  "photo": "/assets/reviews/templates-photos/noah-kristiansen-no.jpg"
+ },
+ {
+  "slug": "emma-hansen-no",
+  "name": "Emma Hansen",
+  "location": "Bergen, Norway",
+  "country": "Norway",
+  "countryCode": "NO",
+  "photo": "/assets/reviews/templates-photos/emma-hansen-no.jpg"
+ },
+ {
+  "slug": "jakob-larsen-no",
+  "name": "Jakob Larsen",
+  "location": "Trondheim, Norway",
+  "country": "Norway",
+  "countryCode": "NO",
+  "photo": "/assets/reviews/templates-photos/jakob-larsen-no.jpg"
+ },
+ {
+  "slug": "olivia-pedersen-no",
+  "name": "Olivia Pedersen",
+  "location": "Oslo, Norway",
+  "country": "Norway",
+  "countryCode": "NO",
+  "photo": "/assets/reviews/templates-photos/olivia-pedersen-no.jpg"
+ },
+ {
+  "slug": "emil-karlsen-no",
+  "name": "Emil Karlsen",
+  "location": "Bergen, Norway",
+  "country": "Norway",
+  "countryCode": "NO",
+  "photo": "/assets/reviews/templates-photos/emil-karlsen-no.jpg"
+ },
+ {
+  "slug": "alice-svensson-se",
+  "name": "Alice Svensson",
+  "location": "Stockholm, Sweden",
+  "country": "Sweden",
+  "countryCode": "SE",
+  "photo": "/assets/reviews/templates-photos/alice-svensson-se.jpg"
+ },
+ {
+  "slug": "leo-johansson-se",
+  "name": "Leo Johansson",
+  "location": "Gothenburg, Sweden",
+  "country": "Sweden",
+  "countryCode": "SE",
+  "photo": "/assets/reviews/templates-photos/leo-johansson-se.jpg"
+ },
+ {
+  "slug": "wilma-eriksson-se",
+  "name": "Wilma Eriksson",
+  "location": "Malmo, Sweden",
+  "country": "Sweden",
+  "countryCode": "SE",
+  "photo": "/assets/reviews/templates-photos/wilma-eriksson-se.jpg"
+ },
+ {
+  "slug": "oscar-persson-se",
+  "name": "Oscar Persson",
+  "location": "Stockholm, Sweden",
+  "country": "Sweden",
+  "countryCode": "SE",
+  "photo": "/assets/reviews/templates-photos/oscar-persson-se.jpg"
+ },
+ {
+  "slug": "ella-andersson-se",
+  "name": "Ella Andersson",
+  "location": "Gothenburg, Sweden",
+  "country": "Sweden",
+  "countryCode": "SE",
+  "photo": "/assets/reviews/templates-photos/ella-andersson-se.jpg"
+ },
+ {
+  "slug": "william-jorgensen-dk",
+  "name": "William Jorgensen",
+  "location": "Copenhagen, Denmark",
+  "country": "Denmark",
+  "countryCode": "DK",
+  "photo": "/assets/reviews/templates-photos/william-jorgensen-dk.jpg"
+ },
+ {
+  "slug": "alma-hansen-dk",
+  "name": "Alma Hansen",
+  "location": "Aarhus, Denmark",
+  "country": "Denmark",
+  "countryCode": "DK",
+  "photo": "/assets/reviews/templates-photos/alma-hansen-dk.jpg"
+ },
+ {
+  "slug": "oscar-christensen-dk",
+  "name": "Oscar Christensen",
+  "location": "Odense, Denmark",
+  "country": "Denmark",
+  "countryCode": "DK",
+  "photo": "/assets/reviews/templates-photos/oscar-christensen-dk.jpg"
+ },
+ {
+  "slug": "clara-rasmussen-dk",
+  "name": "Clara Rasmussen",
+  "location": "Copenhagen, Denmark",
+  "country": "Denmark",
+  "countryCode": "DK",
+  "photo": "/assets/reviews/templates-photos/clara-rasmussen-dk.jpg"
+ },
+ {
+  "slug": "elias-nielsen-dk",
+  "name": "Elias Nielsen",
+  "location": "Aarhus, Denmark",
+  "country": "Denmark",
+  "countryCode": "DK",
+  "photo": "/assets/reviews/templates-photos/elias-nielsen-dk.jpg"
+ },
+ {
+  "slug": "emma-peeters-be",
+  "name": "Emma Peeters",
+  "location": "Brussels, Belgium",
+  "country": "Belgium",
+  "countryCode": "BE",
+  "photo": "/assets/reviews/templates-photos/emma-peeters-be.jpg"
+ },
+ {
+  "slug": "lucas-jacobs-be",
+  "name": "Lucas Jacobs",
+  "location": "Antwerp, Belgium",
+  "country": "Belgium",
+  "countryCode": "BE",
+  "photo": "/assets/reviews/templates-photos/lucas-jacobs-be.jpg"
+ },
+ {
+  "slug": "olivia-claes-be",
+  "name": "Olivia Claes",
+  "location": "Ghent, Belgium",
+  "country": "Belgium",
+  "countryCode": "BE",
+  "photo": "/assets/reviews/templates-photos/olivia-claes-be.jpg"
+ },
+ {
+  "slug": "louis-dekker-be",
+  "name": "Louis Dekker",
+  "location": "Brussels, Belgium",
+  "country": "Belgium",
+  "countryCode": "BE",
+  "photo": "/assets/reviews/templates-photos/louis-dekker-be.jpg"
+ },
+ {
+  "slug": "mia-maes-be",
+  "name": "Mia Maes",
+  "location": "Antwerp, Belgium",
+  "country": "Belgium",
+  "countryCode": "BE",
+  "photo": "/assets/reviews/templates-photos/mia-maes-be.jpg"
+ },
+ {
+  "slug": "paul-huber-at",
+  "name": "Paul Huber",
+  "location": "Vienna, Austria",
+  "country": "Austria",
+  "countryCode": "AT",
+  "photo": "/assets/reviews/templates-photos/paul-huber-at.jpg"
+ },
+ {
+  "slug": "mia-mueller-at",
+  "name": "Mia Mueller",
+  "location": "Graz, Austria",
+  "country": "Austria",
+  "countryCode": "AT",
+  "photo": "/assets/reviews/templates-photos/mia-mueller-at.jpg"
+ },
+ {
+  "slug": "finn-hofer-at",
+  "name": "Finn Hofer",
+  "location": "Salzburg, Austria",
+  "country": "Austria",
+  "countryCode": "AT",
+  "photo": "/assets/reviews/templates-photos/finn-hofer-at.jpg"
+ },
+ {
+  "slug": "emma-gruber-at",
+  "name": "Emma Gruber",
+  "location": "Vienna, Austria",
+  "country": "Austria",
+  "countryCode": "AT",
+  "photo": "/assets/reviews/templates-photos/emma-gruber-at.jpg"
+ },
+ {
+  "slug": "leon-wagner-at",
+  "name": "Leon Wagner",
+  "location": "Graz, Austria",
+  "country": "Austria",
+  "countryCode": "AT",
+  "photo": "/assets/reviews/templates-photos/leon-wagner-at.jpg"
+ },
+ {
+  "slug": "emma-sullivan-ie",
+  "name": "Emma Sullivan",
+  "location": "Dublin, Ireland",
+  "country": "Ireland",
+  "countryCode": "IE",
+  "photo": "/assets/reviews/templates-photos/emma-sullivan-ie.jpg"
+ },
+ {
+  "slug": "jack-o-brien-ie",
+  "name": "Jack O'Brien",
+  "location": "Cork, Ireland",
+  "country": "Ireland",
+  "countryCode": "IE",
+  "photo": "/assets/reviews/templates-photos/jack-o-brien-ie.jpg"
+ },
+ {
+  "slug": "olivia-connor-ie",
+  "name": "Olivia Connor",
+  "location": "Galway, Ireland",
+  "country": "Ireland",
+  "countryCode": "IE",
+  "photo": "/assets/reviews/templates-photos/olivia-connor-ie.jpg"
+ },
+ {
+  "slug": "noah-kelly-ie",
+  "name": "Noah Kelly",
+  "location": "Dublin, Ireland",
+  "country": "Ireland",
+  "countryCode": "IE",
+  "photo": "/assets/reviews/templates-photos/noah-kelly-ie.jpg"
+ },
+ {
+  "slug": "saoirse-smith-ie",
+  "name": "Saoirse Smith",
+  "location": "Cork, Ireland",
+  "country": "Ireland",
+  "countryCode": "IE",
+  "photo": "/assets/reviews/templates-photos/saoirse-smith-ie.jpg"
+ },
+ {
+  "slug": "oliver-williams-nz",
+  "name": "Oliver Williams",
+  "location": "Auckland, New Zealand",
+  "country": "New Zealand",
+  "countryCode": "NZ",
+  "photo": "/assets/reviews/templates-photos/oliver-williams-nz.jpg"
+ },
+ {
+  "slug": "charlotte-ngata-nz",
+  "name": "Charlotte Ngata",
+  "location": "Wellington, New Zealand",
+  "country": "New Zealand",
+  "countryCode": "NZ",
+  "photo": "/assets/reviews/templates-photos/charlotte-ngata-nz.jpg"
+ },
+ {
+  "slug": "noah-evans-nz",
+  "name": "Noah Evans",
+  "location": "Christchurch, New Zealand",
+  "country": "New Zealand",
+  "countryCode": "NZ",
+  "photo": "/assets/reviews/templates-photos/noah-evans-nz.jpg"
+ },
+ {
+  "slug": "isla-thompson-nz",
+  "name": "Isla Thompson",
+  "location": "Auckland, New Zealand",
+  "country": "New Zealand",
+  "countryCode": "NZ",
+  "photo": "/assets/reviews/templates-photos/isla-thompson-nz.jpg"
+ },
+ {
+  "slug": "leo-taylor-nz",
+  "name": "Leo Taylor",
+  "location": "Wellington, New Zealand",
+  "country": "New Zealand",
+  "countryCode": "NZ",
+  "photo": "/assets/reviews/templates-photos/leo-taylor-nz.jpg"
+ },
+ {
+  "slug": "emma-schneider-lu",
+  "name": "Emma Schneider",
+  "location": "Luxembourg City, Luxembourg",
+  "country": "Luxembourg",
+  "countryCode": "LU",
+  "photo": "/assets/reviews/templates-photos/emma-schneider-lu.jpg"
+ },
+ {
+  "slug": "leo-becker-lu",
+  "name": "Leo Becker",
+  "location": "Esch-sur-Alzette, Luxembourg",
+  "country": "Luxembourg",
+  "countryCode": "LU",
+  "photo": "/assets/reviews/templates-photos/leo-becker-lu.jpg"
+ },
+ {
+  "slug": "olivia-muller-lu",
+  "name": "Olivia Muller",
+  "location": "Differdange, Luxembourg",
+  "country": "Luxembourg",
+  "countryCode": "LU",
+  "photo": "/assets/reviews/templates-photos/olivia-muller-lu.jpg"
+ },
+ {
+  "slug": "lucas-fischer-lu",
+  "name": "Lucas Fischer",
+  "location": "Luxembourg City, Luxembourg",
+  "country": "Luxembourg",
+  "countryCode": "LU",
+  "photo": "/assets/reviews/templates-photos/lucas-fischer-lu.jpg"
+ },
+ {
+  "slug": "mia-wagner-lu",
+  "name": "Mia Wagner",
+  "location": "Esch-sur-Alzette, Luxembourg",
+  "country": "Luxembourg",
+  "countryCode": "LU",
+  "photo": "/assets/reviews/templates-photos/mia-wagner-lu.jpg"
+ },
+ {
+  "slug": "elias-koskinen-fi",
+  "name": "Elias Koskinen",
+  "location": "Helsinki, Finland",
+  "country": "Finland",
+  "countryCode": "FI",
+  "photo": "/assets/reviews/templates-photos/elias-koskinen-fi.jpg"
+ },
+ {
+  "slug": "aino-lehtinen-fi",
+  "name": "Aino Lehtinen",
+  "location": "Espoo, Finland",
+  "country": "Finland",
+  "countryCode": "FI",
+  "photo": "/assets/reviews/templates-photos/aino-lehtinen-fi.jpg"
+ },
+ {
+  "slug": "leo-virtanen-fi",
+  "name": "Leo Virtanen",
+  "location": "Tampere, Finland",
+  "country": "Finland",
+  "countryCode": "FI",
+  "photo": "/assets/reviews/templates-photos/leo-virtanen-fi.jpg"
+ },
+ {
+  "slug": "emma-hamalainen-fi",
+  "name": "Emma Hamalainen",
+  "location": "Helsinki, Finland",
+  "country": "Finland",
+  "countryCode": "FI",
+  "photo": "/assets/reviews/templates-photos/emma-hamalainen-fi.jpg"
+ },
+ {
+  "slug": "oliver-lehtonen-fi",
+  "name": "Oliver Lehtonen",
+  "location": "Espoo, Finland",
+  "country": "Finland",
+  "countryCode": "FI",
+  "photo": "/assets/reviews/templates-photos/oliver-lehtonen-fi.jpg"
+ },
+ {
+  "slug": "emma-karlsson-is",
+  "name": "Emma Karlsson",
+  "location": "Reykjavik, Iceland",
+  "country": "Iceland",
+  "countryCode": "IS",
+  "photo": "/assets/reviews/templates-photos/emma-karlsson-is.jpg"
+ },
+ {
+  "slug": "jon-stefansdottir-is",
+  "name": "Jon Stefansdottir",
+  "location": "Kopavogur, Iceland",
+  "country": "Iceland",
+  "countryCode": "IS",
+  "photo": "/assets/reviews/templates-photos/jon-stefansdottir-is.jpg"
+ },
+ {
+  "slug": "anna-jonsson-is",
+  "name": "Anna Jonsson",
+  "location": "Hafnarfjordur, Iceland",
+  "country": "Iceland",
+  "countryCode": "IS",
+  "photo": "/assets/reviews/templates-photos/anna-jonsson-is.jpg"
+ },
+ {
+  "slug": "sigurdur-gudmundsdottir-is",
+  "name": "Sigurdur Gudmundsdottir",
+  "location": "Reykjavik, Iceland",
+  "country": "Iceland",
+  "countryCode": "IS",
+  "photo": "/assets/reviews/templates-photos/sigurdur-gudmundsdottir-is.jpg"
+ },
+ {
+  "slug": "asta-halldorsson-is",
+  "name": "Asta Halldorsson",
+  "location": "Kopavogur, Iceland",
+  "country": "Iceland",
+  "countryCode": "IS",
+  "photo": "/assets/reviews/templates-photos/asta-halldorsson-is.jpg"
+ },
+ {
+  "slug": "lucas-koh-sg",
+  "name": "Lucas Koh",
+  "location": "Singapore, Singapore",
+  "country": "Singapore",
+  "countryCode": "SG",
+  "photo": "/assets/reviews/templates-photos/lucas-koh-sg.jpg"
+ },
+ {
+  "slug": "emma-tan-sg",
+  "name": "Emma Tan",
+  "location": "Singapore, Singapore",
+  "country": "Singapore",
+  "countryCode": "SG",
+  "photo": "/assets/reviews/templates-photos/emma-tan-sg.jpg"
+ },
+ {
+  "slug": "ethan-ng-sg",
+  "name": "Ethan Ng",
+  "location": "Singapore, Singapore",
+  "country": "Singapore",
+  "countryCode": "SG",
+  "photo": "/assets/reviews/templates-photos/ethan-ng-sg.jpg"
+ },
+ {
+  "slug": "olivia-chan-sg",
+  "name": "Olivia Chan",
+  "location": "Singapore, Singapore",
+  "country": "Singapore",
+  "countryCode": "SG",
+  "photo": "/assets/reviews/templates-photos/olivia-chan-sg.jpg"
+ },
+ {
+  "slug": "noah-ang-sg",
+  "name": "Noah Ang",
+  "location": "Singapore, Singapore",
+  "country": "Singapore",
+  "countryCode": "SG",
+  "photo": "/assets/reviews/templates-photos/noah-ang-sg.jpg"
+ },
+ {
+  "slug": "hina-kobayashi-jp",
+  "name": "Hina Kobayashi",
+  "location": "Tokyo, Japan",
+  "country": "Japan",
+  "countryCode": "JP",
+  "photo": "/assets/reviews/templates-photos/hina-kobayashi-jp.jpg"
+ },
+ {
+  "slug": "haruto-suzuki-jp",
+  "name": "Haruto Suzuki",
+  "location": "Osaka, Japan",
+  "country": "Japan",
+  "countryCode": "JP",
+  "photo": "/assets/reviews/templates-photos/haruto-suzuki-jp.jpg"
+ },
+ {
+  "slug": "yui-watanabe-jp",
+  "name": "Yui Watanabe",
+  "location": "Kyoto, Japan",
+  "country": "Japan",
+  "countryCode": "JP",
+  "photo": "/assets/reviews/templates-photos/yui-watanabe-jp.jpg"
+ },
+ {
+  "slug": "sora-nakamura-jp",
+  "name": "Sora Nakamura",
+  "location": "Tokyo, Japan",
+  "country": "Japan",
+  "countryCode": "JP",
+  "photo": "/assets/reviews/templates-photos/sora-nakamura-jp.jpg"
+ },
+ {
+  "slug": "aoi-sato-jp",
+  "name": "Aoi Sato",
+  "location": "Osaka, Japan",
+  "country": "Japan",
+  "countryCode": "JP",
+  "photo": "/assets/reviews/templates-photos/aoi-sato-jp.jpg"
+ },
+ {
+  "slug": "ji-woo-han-kr",
+  "name": "Ji-woo Han",
+  "location": "Seoul, South Korea",
+  "country": "South Korea",
+  "countryCode": "KR",
+  "photo": "/assets/reviews/templates-photos/ji-woo-han-kr.jpg"
+ },
+ {
+  "slug": "seo-yeon-park-kr",
+  "name": "Seo-yeon Park",
+  "location": "Busan, South Korea",
+  "country": "South Korea",
+  "countryCode": "KR",
+  "photo": "/assets/reviews/templates-photos/seo-yeon-park-kr.jpg"
+ },
+ {
+  "slug": "do-yun-kang-kr",
+  "name": "Do-yun Kang",
+  "location": "Incheon, South Korea",
+  "country": "South Korea",
+  "countryCode": "KR",
+  "photo": "/assets/reviews/templates-photos/do-yun-kang-kr.jpg"
+ },
+ {
+  "slug": "ha-rin-lim-kr",
+  "name": "Ha-rin Lim",
+  "location": "Seoul, South Korea",
+  "country": "South Korea",
+  "countryCode": "KR",
+  "photo": "/assets/reviews/templates-photos/ha-rin-lim-kr.jpg"
+ },
+ {
+  "slug": "min-jun-lee-kr",
+  "name": "Min-jun Lee",
+  "location": "Busan, South Korea",
+  "country": "South Korea",
+  "countryCode": "KR",
+  "photo": "/assets/reviews/templates-photos/min-jun-lee-kr.jpg"
+ },
+ {
+  "slug": "fatima-al-mansoori-ae",
+  "name": "Fatima Al Mansoori",
+  "location": "Dubai, United Arab Emirates",
+  "country": "United Arab Emirates",
+  "countryCode": "AE",
+  "photo": "/assets/reviews/templates-photos/fatima-al-mansoori-ae.jpg"
+ },
+ {
+  "slug": "ahmed-al-hashemi-ae",
+  "name": "Ahmed Al Hashemi",
+  "location": "Abu Dhabi, United Arab Emirates",
+  "country": "United Arab Emirates",
+  "countryCode": "AE",
+  "photo": "/assets/reviews/templates-photos/ahmed-al-hashemi-ae.jpg"
+ },
+ {
+  "slug": "maryam-al-ameri-ae",
+  "name": "Maryam Al Ameri",
+  "location": "Sharjah, United Arab Emirates",
+  "country": "United Arab Emirates",
+  "countryCode": "AE",
+  "photo": "/assets/reviews/templates-photos/maryam-al-ameri-ae.jpg"
+ },
+ {
+  "slug": "khalid-al-ketbi-ae",
+  "name": "Khalid Al Ketbi",
+  "location": "Dubai, United Arab Emirates",
+  "country": "United Arab Emirates",
+  "countryCode": "AE",
+  "photo": "/assets/reviews/templates-photos/khalid-al-ketbi-ae.jpg"
+ },
+ {
+  "slug": "latifa-al-suwaidi-ae",
+  "name": "Latifa Al Suwaidi",
+  "location": "Abu Dhabi, United Arab Emirates",
+  "country": "United Arab Emirates",
+  "countryCode": "AE",
+  "photo": "/assets/reviews/templates-photos/latifa-al-suwaidi-ae.jpg"
+ },
+ {
+  "slug": "mohammed-al-ansari-qa",
+  "name": "Mohammed Al Ansari",
+  "location": "Doha, Qatar",
+  "country": "Qatar",
+  "countryCode": "QA",
+  "photo": "/assets/reviews/templates-photos/mohammed-al-ansari-qa.jpg"
+ },
+ {
+  "slug": "aisha-al-hitmi-qa",
+  "name": "Aisha Al Hitmi",
+  "location": "Al Rayyan, Qatar",
+  "country": "Qatar",
+  "countryCode": "QA",
+  "photo": "/assets/reviews/templates-photos/aisha-al-hitmi-qa.jpg"
+ },
+ {
+  "slug": "khalid-al-marri-qa",
+  "name": "Khalid Al Marri",
+  "location": "Lusail, Qatar",
+  "country": "Qatar",
+  "countryCode": "QA",
+  "photo": "/assets/reviews/templates-photos/khalid-al-marri-qa.jpg"
+ },
+ {
+  "slug": "mariam-al-thani-qa",
+  "name": "Mariam Al Thani",
+  "location": "Doha, Qatar",
+  "country": "Qatar",
+  "countryCode": "QA",
+  "photo": "/assets/reviews/templates-photos/mariam-al-thani-qa.jpg"
+ },
+ {
+  "slug": "hamad-al-sulaiti-qa",
+  "name": "Hamad Al Sulaiti",
+  "location": "Al Rayyan, Qatar",
+  "country": "Qatar",
+  "countryCode": "QA",
+  "photo": "/assets/reviews/templates-photos/hamad-al-sulaiti-qa.jpg"
+ },
+ {
+  "slug": "noura-al-qahtani-sa",
+  "name": "Noura Al-Qahtani",
+  "location": "Riyadh, Saudi Arabia",
+  "country": "Saudi Arabia",
+  "countryCode": "SA",
+  "photo": "/assets/reviews/templates-photos/noura-al-qahtani-sa.jpg"
+ },
+ {
+  "slug": "mohammed-al-ghamdi-sa",
+  "name": "Mohammed Al-Ghamdi",
+  "location": "Jeddah, Saudi Arabia",
+  "country": "Saudi Arabia",
+  "countryCode": "SA",
+  "photo": "/assets/reviews/templates-photos/mohammed-al-ghamdi-sa.jpg"
+ },
+ {
+  "slug": "sarah-alshammari-sa",
+  "name": "Sarah Alshammari",
+  "location": "Khobar, Saudi Arabia",
+  "country": "Saudi Arabia",
+  "countryCode": "SA",
+  "photo": "/assets/reviews/templates-photos/sarah-alshammari-sa.jpg"
+ },
+ {
+  "slug": "fahad-al-harbi-sa",
+  "name": "Fahad Al-Harbi",
+  "location": "Riyadh, Saudi Arabia",
+  "country": "Saudi Arabia",
+  "countryCode": "SA",
+  "photo": "/assets/reviews/templates-photos/fahad-al-harbi-sa.jpg"
+ },
+ {
+  "slug": "reem-al-dossari-sa",
+  "name": "Reem Al-Dossari",
+  "location": "Jeddah, Saudi Arabia",
+  "country": "Saudi Arabia",
+  "countryCode": "SA",
+  "photo": "/assets/reviews/templates-photos/reem-al-dossari-sa.jpg"
+ },
+ {
+  "slug": "abdullah-al-rashidi-kw",
+  "name": "Abdullah Al-Rashidi",
+  "location": "Kuwait City, Kuwait",
+  "country": "Kuwait",
+  "countryCode": "KW",
+  "photo": "/assets/reviews/templates-photos/abdullah-al-rashidi-kw.jpg"
+ },
+ {
+  "slug": "maryam-al-dosari-kw",
+  "name": "Maryam Al-Dosari",
+  "location": "Salmiya, Kuwait",
+  "country": "Kuwait",
+  "countryCode": "KW",
+  "photo": "/assets/reviews/templates-photos/maryam-al-dosari-kw.jpg"
+ },
+ {
+  "slug": "fahad-al-ghanim-kw",
+  "name": "Fahad Al-Ghanim",
+  "location": "Hawalli, Kuwait",
+  "country": "Kuwait",
+  "countryCode": "KW",
+  "photo": "/assets/reviews/templates-photos/fahad-al-ghanim-kw.jpg"
+ },
+ {
+  "slug": "fatima-al-ajmi-kw",
+  "name": "Fatima Al-Ajmi",
+  "location": "Kuwait City, Kuwait",
+  "country": "Kuwait",
+  "countryCode": "KW",
+  "photo": "/assets/reviews/templates-photos/fatima-al-ajmi-kw.jpg"
+ },
+ {
+  "slug": "khalid-al-harbi-kw",
+  "name": "Khalid Al-Harbi",
+  "location": "Salmiya, Kuwait",
+  "country": "Kuwait",
+  "countryCode": "KW",
+  "photo": "/assets/reviews/templates-photos/khalid-al-harbi-kw.jpg"
+ },
+ {
+  "slug": "emma-carlesi-mc",
+  "name": "Emma Carlesi",
+  "location": "Monaco, Monaco",
+  "country": "Monaco",
+  "countryCode": "MC",
+  "photo": "/assets/reviews/templates-photos/emma-carlesi-mc.jpg"
+ },
+ {
+  "slug": "lucas-faccioli-mc",
+  "name": "Lucas Faccioli",
+  "location": "Monte Carlo, Monaco",
+  "country": "Monaco",
+  "countryCode": "MC",
+  "photo": "/assets/reviews/templates-photos/lucas-faccioli-mc.jpg"
+ },
+ {
+  "slug": "olivia-ragnola-mc",
+  "name": "Olivia Ragnola",
+  "location": "Fontvieille, Monaco",
+  "country": "Monaco",
+  "countryCode": "MC",
+  "photo": "/assets/reviews/templates-photos/olivia-ragnola-mc.jpg"
+ },
+ {
+  "slug": "hugo-boeri-mc",
+  "name": "Hugo Boeri",
+  "location": "Monaco, Monaco",
+  "country": "Monaco",
+  "countryCode": "MC",
+  "photo": "/assets/reviews/templates-photos/hugo-boeri-mc.jpg"
+ },
+ {
+  "slug": "mia-estienne-mc",
+  "name": "Mia Estienne",
+  "location": "Monte Carlo, Monaco",
+  "country": "Monaco",
+  "countryCode": "MC",
+  "photo": "/assets/reviews/templates-photos/mia-estienne-mc.jpg"
+ },
+ {
+  "slug": "noah-marxer-li",
+  "name": "Noah Marxer",
+  "location": "Vaduz, Liechtenstein",
+  "country": "Liechtenstein",
+  "countryCode": "LI",
+  "photo": "/assets/reviews/templates-photos/noah-marxer-li.jpg"
+ },
+ {
+  "slug": "emma-hoop-li",
+  "name": "Emma Hoop",
+  "location": "Schaan, Liechtenstein",
+  "country": "Liechtenstein",
+  "countryCode": "LI",
+  "photo": "/assets/reviews/templates-photos/emma-hoop-li.jpg"
+ },
+ {
+  "slug": "luis-kindle-li",
+  "name": "Luis Kindle",
+  "location": "Balzers, Liechtenstein",
+  "country": "Liechtenstein",
+  "countryCode": "LI",
+  "photo": "/assets/reviews/templates-photos/luis-kindle-li.jpg"
+ },
+ {
+  "slug": "olivia-wachter-li",
+  "name": "Olivia Wachter",
+  "location": "Vaduz, Liechtenstein",
+  "country": "Liechtenstein",
+  "countryCode": "LI",
+  "photo": "/assets/reviews/templates-photos/olivia-wachter-li.jpg"
+ },
+ {
+  "slug": "levi-frommelt-li",
+  "name": "Levi Frommelt",
+  "location": "Schaan, Liechtenstein",
+  "country": "Liechtenstein",
+  "countryCode": "LI",
+  "photo": "/assets/reviews/templates-photos/levi-frommelt-li.jpg"
+ },
+ {
+  "slug": "sofia-conti-it",
+  "name": "Sofia Conti",
+  "location": "Rome, Italy",
+  "country": "Italy",
+  "countryCode": "IT",
+  "photo": "/assets/reviews/templates-photos/sofia-conti-it.jpg"
+ },
+ {
+  "slug": "leonardo-gallo-it",
+  "name": "Leonardo Gallo",
+  "location": "Milan, Italy",
+  "country": "Italy",
+  "countryCode": "IT",
+  "photo": "/assets/reviews/templates-photos/leonardo-gallo-it.jpg"
+ },
+ {
+  "slug": "aurora-ferrari-it",
+  "name": "Aurora Ferrari",
+  "location": "Naples, Italy",
+  "country": "Italy",
+  "countryCode": "IT",
+  "photo": "/assets/reviews/templates-photos/aurora-ferrari-it.jpg"
+ },
+ {
+  "slug": "tommaso-moretti-it",
+  "name": "Tommaso Moretti",
+  "location": "Rome, Italy",
+  "country": "Italy",
+  "countryCode": "IT",
+  "photo": "/assets/reviews/templates-photos/tommaso-moretti-it.jpg"
+ },
+ {
+  "slug": "ginevra-bruno-it",
+  "name": "Ginevra Bruno",
+  "location": "Milan, Italy",
+  "country": "Italy",
+  "countryCode": "IT",
+  "photo": "/assets/reviews/templates-photos/ginevra-bruno-it.jpg"
+ },
+ {
+  "slug": "martin-perez-es",
+  "name": "Martin Perez",
+  "location": "Madrid, Spain",
+  "country": "Spain",
+  "countryCode": "ES",
+  "photo": "/assets/reviews/templates-photos/martin-perez-es.jpg"
+ },
+ {
+  "slug": "lucia-garcia-es",
+  "name": "Lucia Garcia",
+  "location": "Barcelona, Spain",
+  "country": "Spain",
+  "countryCode": "ES",
+  "photo": "/assets/reviews/templates-photos/lucia-garcia-es.jpg"
+ },
+ {
+  "slug": "lucas-fernandez-es",
+  "name": "Lucas Fernandez",
+  "location": "Valencia, Spain",
+  "country": "Spain",
+  "countryCode": "ES",
+  "photo": "/assets/reviews/templates-photos/lucas-fernandez-es.jpg"
+ },
+ {
+  "slug": "sofia-sanchez-es",
+  "name": "Sofia Sanchez",
+  "location": "Madrid, Spain",
+  "country": "Spain",
+  "countryCode": "ES",
+  "photo": "/assets/reviews/templates-photos/sofia-sanchez-es.jpg"
+ },
+ {
+  "slug": "diego-martin-es",
+  "name": "Diego Martin",
+  "location": "Barcelona, Spain",
+  "country": "Spain",
+  "countryCode": "ES",
+  "photo": "/assets/reviews/templates-photos/diego-martin-es.jpg"
+ },
+ {
+  "slug": "maria-jesus-pt",
+  "name": "Maria Jesus",
+  "location": "Lisbon, Portugal",
+  "country": "Portugal",
+  "countryCode": "PT",
+  "photo": "/assets/reviews/templates-photos/maria-jesus-pt.jpg"
+ },
+ {
+  "slug": "joao-santos-pt",
+  "name": "Joao Santos",
+  "location": "Porto, Portugal",
+  "country": "Portugal",
+  "countryCode": "PT",
+  "photo": "/assets/reviews/templates-photos/joao-santos-pt.jpg"
+ },
+ {
+  "slug": "leonor-oliveira-pt",
+  "name": "Leonor Oliveira",
+  "location": "Braga, Portugal",
+  "country": "Portugal",
+  "countryCode": "PT",
+  "photo": "/assets/reviews/templates-photos/leonor-oliveira-pt.jpg"
+ },
+ {
+  "slug": "miguel-martins-pt",
+  "name": "Miguel Martins",
+  "location": "Lisbon, Portugal",
+  "country": "Portugal",
+  "countryCode": "PT",
+  "photo": "/assets/reviews/templates-photos/miguel-martins-pt.jpg"
+ },
+ {
+  "slug": "beatriz-silva-pt",
+  "name": "Beatriz Silva",
+  "location": "Porto, Portugal",
+  "country": "Portugal",
+  "countryCode": "PT",
+  "photo": "/assets/reviews/templates-photos/beatriz-silva-pt.jpg"
+ },
+ {
+  "slug": "david-shapira-il",
+  "name": "David Shapira",
+  "location": "Tel Aviv, Israel",
+  "country": "Israel",
+  "countryCode": "IL",
+  "photo": "/assets/reviews/templates-photos/david-shapira-il.jpg"
+ },
+ {
+  "slug": "noa-mizrahi-il",
+  "name": "Noa Mizrahi",
+  "location": "Jerusalem, Israel",
+  "country": "Israel",
+  "countryCode": "IL",
+  "photo": "/assets/reviews/templates-photos/noa-mizrahi-il.jpg"
+ },
+ {
+  "slug": "noam-dahan-il",
+  "name": "Noam Dahan",
+  "location": "Haifa, Israel",
+  "country": "Israel",
+  "countryCode": "IL",
+  "photo": "/assets/reviews/templates-photos/noam-dahan-il.jpg"
+ },
+ {
+  "slug": "maya-azulay-il",
+  "name": "Maya Azulay",
+  "location": "Tel Aviv, Israel",
+  "country": "Israel",
+  "countryCode": "IL",
+  "photo": "/assets/reviews/templates-photos/maya-azulay-il.jpg"
+ },
+ {
+  "slug": "uri-levi-il",
+  "name": "Uri Levi",
+  "location": "Jerusalem, Israel",
+  "country": "Israel",
+  "countryCode": "IL",
+  "photo": "/assets/reviews/templates-photos/uri-levi-il.jpg"
+ }
+]

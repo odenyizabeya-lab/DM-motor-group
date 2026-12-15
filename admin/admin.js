@@ -185,6 +185,7 @@ const NAV = [
     { r: 'news', label: 'WorldFront News', i: 'globe' },
     { r: 'banners', label: 'Homepage banners', i: 'palette' },
     { r: 'testimonials', label: 'Testimonials', i: 'star' },
+    { r: 'customer_profiles', label: 'Customer Profiles', i: 'users' },
   ]},
   { label: 'SYSTEM & SETTINGS', items: [
     { r: 'company', label: 'Company Information', i: 'building' },
@@ -341,7 +342,7 @@ const PAGES = {
   payment_settings: paymentSettingsPage, flutterwave_settings: flutterwaveSettingsPage,
   bank_accounts: bankAccountsPage, ai_api_settings: aiApiSettingsPage,
   email_settings: emailSettingsPage, supabase_settings: supabaseSettingsPage,
-  ai: aiScanner, video_scanner: videoScannerPage, youtube: youtubeAutomation, tiktok: tiktokAutomationPage, news: newsAutomationPage, banners, testimonials,
+  ai: aiScanner, video_scanner: videoScannerPage, youtube: youtubeAutomation, tiktok: tiktokAutomationPage, news: newsAutomationPage, banners, testimonials, customer_profiles: customerProfilesPage,
   integrations: integrationsPage, activity, system_health: systemHealth,
   company: companyPage, settings: settingsPage, settings_general: settingsGeneral, settings_business: settingsPage,
   settings_website: settingsWebsite, settings_regional: settingsRegional, settings_profile: settingsProfile,
@@ -2988,6 +2989,119 @@ async function testimonials() {
       if (b.dataset.a === 'del') await api(`/api/admin/testimonials/${id}`, { method: 'DELETE' });
       else await api(`/api/admin/testimonials/${id}`, { method: 'PUT', body: { status: (rows.find((r) => String(r.id) === id).status === 'approved') ? 'pending' : 'approved' } });
       toast('Saved.'); testimonials();
+    } catch (e) { toast(e.message, true); }
+  });
+}
+
+/* ================================================== CUSTOMER PROFILES */
+/* Admin-managed customer review profiles shown site-wide and on their own
+   /reviews/<slug> pages. The admin writes exactly what appears: name,
+   location, photo, rating, review text, highlights and date. */
+const CP_COUNTRIES = [['', '— No country flag —'], ['GB', 'United Kingdom'], ['CA', 'Canada'], ['DE', 'Germany'], ['FR', 'France'], ['AU', 'Australia'], ['CH', 'Switzerland'], ['NL', 'Netherlands'], ['NO', 'Norway'], ['SE', 'Sweden'], ['DK', 'Denmark'], ['BE', 'Belgium'], ['AT', 'Austria'], ['IE', 'Ireland'], ['NZ', 'New Zealand'], ['LU', 'Luxembourg'], ['FI', 'Finland'], ['IS', 'Iceland'], ['SG', 'Singapore'], ['JP', 'Japan'], ['KR', 'South Korea'], ['AE', 'United Arab Emirates'], ['QA', 'Qatar'], ['SA', 'Saudi Arabia'], ['KW', 'Kuwait'], ['MC', 'Monaco'], ['LI', 'Liechtenstein'], ['IT', 'Italy'], ['ES', 'Spain'], ['PT', 'Portugal'], ['IL', 'Israel'], ['US', 'United States']];
+const cpFlagEmoji = (code) => { const c = String(code || '').trim().toUpperCase(); return /^[A-Z]{2}$/.test(c) ? String.fromCodePoint(...[...c].map((ch) => 127397 + ch.charCodeAt(0))) : ''; };
+let cpTab = 'profile';
+async function customerProfilesPage() {
+  const rows = await api('/api/admin/customer-profiles');
+  const profilesAll = rows.filter((r) => (r.kind || 'profile') === 'profile');
+  const templatesAll = rows.filter((r) => r.kind === 'template');
+  const shownRows = rows.filter((r) => (r.kind || 'profile') === cpTab);
+  const usageBySlug = {};
+  try {
+    const vehs = await api('/api/admin/vehicles').catch(() => []);
+    const vlist = Array.isArray(vehs) ? vehs : (vehs.items || vehs.vehicles || []);
+    const pool = profilesAll.filter((r) => r.status === 'published');
+    const hashIdx = (key, off, count) => { if (!count) return 0; let h = 0; const s = String(key || ''); for (let i = 0; i < s.length; i++) h = ((h * 31) + s.charCodeAt(i)) >>> 0; return (((h + off) % count) + count) % count; };
+    const keyOf = (v) => v.slug || v.id || `${v.brand || ''}|${v.model || ''}|${v.year || ''}`;
+    vlist.forEach((v) => {
+      if (!pool.length) return;
+      const cardP = pool[hashIdx(keyOf(v), 0, pool.length)];
+      const u1 = (usageBySlug[cardP.slug] ||= { cards: 0, pages: 0, examples: [] }); u1.cards++; if (u1.examples.length < 3) u1.examples.push(`${v.brand} ${v.model}`);
+      const start = hashIdx(keyOf(v), 3, pool.length); const max = Math.min(20, pool.length); const cnt = max <= 4 ? pool.length : 4 + hashIdx(keyOf(v) + '|count', 3, max - 3);
+      const seen = new Set(); for (let i = 0; i < cnt; i++) seen.add(pool[(start + i) % pool.length].slug);
+      seen.forEach((s) => { const u = (usageBySlug[s] ||= { cards: 0, pages: 0, examples: [] }); u.pages++; });
+    });
+    const tplPool = templatesAll;
+    vlist.forEach((v) => { if (!tplPool.length) return; const tp = tplPool[hashIdx(keyOf(v) + '|template', 7, tplPool.length)]; const u = (usageBySlug[tp.slug] ||= { cards: 0, pages: 0, examples: [] }); u.cards++; if (u.examples.length < 3) u.examples.push(`${v.brand} ${v.model}`); });
+  } catch {}
+  const usageHtml = (p) => {
+    if (p.kind === 'template') { const u = usageBySlug[p.slug]; return `<div class="muted" style="margin-top:4px">Template — not published as a review${u && u.cards ? ` · assigned on ${u.cards} car card(s)${u.examples.length ? ` — e.g. ${esc(u.examples.join(', '))}` : ''}` : ''}. Use “Use as profile” to turn it into a genuine published profile.</div>`; }
+    const u = usageBySlug[p.slug];
+    return u ? `<div class="muted" style="margin-top:4px">Used automatically on ${u.cards} car card(s) · in ${u.pages} car page review section(s)${u.examples.length ? ` — e.g. ${esc(u.examples.join(', '))}` : ''}</div>` : '<div class="muted" style="margin-top:4px">Not currently assigned to any vehicle.</div>';
+  };
+  const photoOpts = ['marcus-bennett', 'sofia-ramirez', 'james-whitfield', 'amara-okafor', 'daniel-kowalski', 'emily-hart', 'lars-johansson', 'priya-nair', 'oliver-thompson', 'charlotte-dubois'].map((s) => `<option value="/assets/reviews/${s}.svg">`).join('');
+  pg.innerHTML = `
+  <div class="pg-head"><div><span class="crumb">Reputation</span><h1>Customer Profiles</h1>
+    <p class="muted" style="margin-top:6px;max-width:640px">Published profiles appear in the customer review section on every website page, on vehicle cards, and each one has its own page at <b>/reviews/&lt;name&gt;</b>. The <b>Templates</b> tab holds the 150 reusable profile templates (30 countries) — they are <b>not</b> reviews and never appear on the website until you turn one into a genuine profile with “Use as profile” and write its real review.</p></div>
+    <button class="btn btn-gold" id="addCP">＋ Add customer profile</button></div>
+  <div style="display:flex;gap:8px;margin-bottom:14px">
+    <button class="btn ${cpTab === 'profile' ? 'btn-gold' : 'btn-ghost'} sm" data-cp-tab="profile">Profiles (${profilesAll.length})</button>
+    <button class="btn ${cpTab === 'template' ? 'btn-gold' : 'btn-ghost'} sm" data-cp-tab="template">Templates (${templatesAll.length})</button>
+  </div>
+  <div class="panel">${shownRows.map((p) => `
+    <div class="enq-card" data-id="${p.id}">
+      <div class="top"><b>${p.photoUrl ? `<img src="${esc(p.photoUrl)}" alt="" style="width:38px;height:38px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px;border:2px solid #e9ce8f">` : ''}${esc(p.name)}</b><span class="status ${p.status === 'published' ? 'published' : ''}">${p.kind === 'template' ? 'template' : p.status}</span></div>
+      ${p.text ? `<div class="msg">“${esc(p.text)}”</div>` : '<div class="msg muted">Reusable template — no review text (by design).</div>'}
+      <div class="muted" style="margin-top:6px">${p.countryCode || p.kind === 'template' ? `${cpFlagEmoji(p.countryCode)} ` : ''}${esc(p.location)}${p.kind !== 'template' ? `${'★'.repeat(p.rating)}${'☆'.repeat(5 - p.rating)}${p.topic ? ` · ${esc(p.topic)}` : ''} · ${esc(p.reviewDate || '')} · /reviews/${esc(p.slug)}${p.verified ? ' · <b style="color:#177245">✓ Verified Purchase</b>' : ''}` : ''}</div>
+      ${usageHtml(p)}
+      <div class="acts" style="margin-top:10px">
+        ${p.kind === 'template' ? `
+        <button class="btn btn-gold sm" data-a="edit" data-id="${p.id}">Edit template</button>
+        <button class="btn btn-ghost sm" data-a="use" data-id="${p.id}">Use as profile</button>
+        <button class="btn btn-danger sm" data-a="del" data-id="${p.id}">Delete</button>` : `
+        <button class="btn btn-gold sm" data-a="edit" data-id="${p.id}">Edit profile</button>
+        <a class="btn btn-ghost sm" href="/reviews/${esc(p.slug)}" target="_blank" rel="noopener">View page</a>
+        <button class="btn btn-ghost sm" data-a="pub" data-id="${p.id}">${p.status === 'published' ? 'Unpublish' : 'Publish'}</button>
+        <button class="btn btn-danger sm" data-a="del" data-id="${p.id}">Delete</button>`}
+      </div>
+    </div>`).join('') || (cpTab === 'template' ? '<div class="empty">No templates.</div>' : '<div class="empty">No customer profiles yet. Use “Add customer profile” — or turn a template into a profile from the Templates tab.</div>')}</div>
+  <datalist id="cpPhotos">${photoOpts}</datalist>`;
+
+  const openCPForm = (p = {}) => { modal(`<h2>${p.kind === 'template' && p.id ? 'Edit profile template' : (p.id ? 'Edit customer profile' : 'Add customer profile')}</h2>
+    <p class="muted" style="margin-bottom:12px">${p.kind === 'template' && p.id ? 'This is a reusable template only — it is <b>not</b> shown as a review on the website. Edit its name, country or photo here; use “Use as profile” in the list to publish it with a genuine review.' : `Write exactly what should appear on the website${p.id ? ` at <b>/reviews/${esc(p.slug)}</b>` : ''}. The web address is created from the name automatically.`}</p>
+    <div><label>Customer name *</label><input id="cp_name" value="${esc(p.name || '')}" placeholder="e.g. Sarah Mitchell"></div>
+    <div style="margin-top:8px"><label>Location</label><input id="cp_location" value="${esc(p.location || '')}" placeholder="City, State / Country"></div>
+    <div style="margin-top:8px"><label>Country <span id="cp_flag" style="font-size:18px">${cpFlagEmoji(p.countryCode)}</span></label><select id="cp_country">${CP_COUNTRIES.map(([code, label]) => `<option value="${code}"${(p.countryCode || '') === code ? ' selected' : ''}>${cpFlagEmoji(code) ? cpFlagEmoji(code) + ' ' : ''}${esc(label)}</option>`).join('')}</select><p class="muted" style="margin-top:4px">The flag shown to customers comes from this country.</p></div>
+    <div style="margin-top:8px"><label>Review focus (shown on the profile page)</label><input id="cp_topic" value="${esc(p.topic || '')}" placeholder="e.g. Delivery service"></div>
+    <div style="margin-top:8px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">
+      <div><label>Rating (1–5 stars)</label><select id="cp_rating">${[5, 4, 3, 2, 1].map((n) => `<option value="${n}"${(+p.rating || 5) === n ? ' selected' : ''}>${n} star${n > 1 ? 's' : ''} ${'★'.repeat(n)}</option>`).join('')}</select></div>
+      <div><label>Review date</label><input id="cp_date" type="date" value="${esc(p.reviewDate || '')}"></div>
+      <div><label>Display order</label><input id="cp_sort" type="number" value="${esc(p.sortOrder ?? rows.length + 1)}"></div>
+    </div>
+    <div style="margin-top:8px"><label>Profile photo URL</label><input id="cp_photo" list="cpPhotos" value="${esc(p.photoUrl || '')}" placeholder="/assets/reviews/name.svg or https://… (leave blank for initials)">
+      <p class="muted" style="margin-top:4px">Tip: start typing in the box to pick one of the built-in profile pictures, or paste any <b>https://</b> image link.</p></div>
+    <div style="margin-top:8px"><label>Or upload a new profile photo</label><input type="file" id="cp_photo_file" accept="image/*">
+      <p class="muted" style="margin-top:4px">Uploading fills the Photo URL above.</p></div>
+    <div style="margin-top:8px"><label>Review text *</label><textarea id="cp_text" rows="4" placeholder="Write the customer's review exactly as it should appear…">${esc(p.text || '')}</textarea></div>
+    <div style="margin-top:8px"><label>Experience highlights (one per line, shown on the profile page)</label><textarea id="cp_highlights" rows="3" placeholder="One highlight per line…">${esc((p.highlights || []).join('\n'))}</textarea></div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="cp_published" ${p.status !== 'draft' ? 'checked' : ''} style="width:auto"> Published (visible on the website)</label>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="cp_verified" ${p.verified ? 'checked' : ''} style="width:auto"> Verified Purchase (only tick for a genuine verified customer purchase — shows a ✓ Verified Purchase badge on their profile)</label>
+    <button class="btn btn-gold" style="margin-top:14px" id="cpGo">${p.id ? 'Save changes' : 'Add profile (published)'}</button>
+    <button class="btn btn-ghost" style="margin-top:14px" onclick="closeModal()">Cancel</button>`);
+    const cs = $('#cp_country'); if (cs) cs.onchange = () => { const f = $('#cp_flag'); if (f) f.textContent = cpFlagEmoji(cs.value); };
+    const pf = $('#cp_photo_file');
+    if (pf) pf.onchange = async () => { const file = pf.files && pf.files[0]; if (!file) return; try { const r = await api(`/api/admin/profile-upload?filename=${encodeURIComponent(file.name)}`, { method: 'PUT', raw: { type: file.type || 'image/jpeg', data: file } }); $('#cp_photo').value = r.url; toast('Photo uploaded.'); } catch (e) { toast(e.message, true); } };
+  };
+  const saveCP = async (p = {}, forceKind) => {
+    const body = {
+      name: $('#cp_name').value, location: $('#cp_location').value, topic: $('#cp_topic').value,
+      rating: +$('#cp_rating').value, reviewDate: $('#cp_date').value, sortOrder: +$('#cp_sort').value,
+      photoUrl: $('#cp_photo').value.trim(), text: $('#cp_text').value,
+      highlights: $('#cp_highlights').value, status: $('#cp_published').checked ? 'published' : 'draft', verified: $('#cp_verified').checked,
+      countryCode: $('#cp_country') ? $('#cp_country').value : '', kind: forceKind || p.kind || 'profile',
+    };
+    if (p.id) await api(`/api/admin/customer-profiles/${p.id}`, { method: 'PUT', body });
+    else await api('/api/admin/customer-profiles', { method: 'POST', body });
+    closeModal(); toast(body.kind === 'template' ? 'Template saved.' : 'Customer profile saved — it is live on the website.'); customerProfilesPage();
+  };
+  $$('#pg [data-cp-tab]').forEach((b) => b.onclick = () => { cpTab = b.dataset.cpTab; customerProfilesPage(); });
+  $('#addCP').onclick = () => { openCPForm(); $('#cpGo').onclick = () => saveCP().catch((e) => toast(e.message, true)); };
+  $$('#pg [data-a]').forEach((b) => b.onclick = async () => {
+    const id = b.dataset.id; const row = rows.find((r) => String(r.id) === String(id));
+    try {
+      if (b.dataset.a === 'edit') { openCPForm(row); $('#cpGo').onclick = () => saveCP(row).catch((e) => toast(e.message, true)); }
+      else if (b.dataset.a === 'use') { openCPForm({ ...row, id: null, kind: 'profile', status: 'published', text: '', highlights: [], verified: false }); $('#cpGo').onclick = () => saveCP({}, 'profile').catch((e) => toast(e.message, true)); }
+      else if (b.dataset.a === 'del') { if (!confirm(row.kind === 'template' ? `Delete the template for ${row.name}?` : `Delete the profile for ${row.name}? Their page at /reviews/${row.slug} will be removed.`)) return; await api(`/api/admin/customer-profiles/${id}`, { method: 'DELETE' }); toast('Deleted.'); customerProfilesPage(); }
+      else if (b.dataset.a === 'pub') { await api(`/api/admin/customer-profiles/${id}`, { method: 'PUT', body: { status: row.status === 'published' ? 'draft' : 'published' } }); toast('Saved.'); customerProfilesPage(); }
     } catch (e) { toast(e.message, true); }
   });
 }

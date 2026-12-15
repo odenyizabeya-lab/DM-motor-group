@@ -282,7 +282,8 @@ route('GET', '/api/home', async ({ env }) => {
     })),
     testimonials: (testimonials || []).map((t) => ({
       id: t.id, name: t.name, location: t.location, rating: t.rating,
-      text: t.body, vehicleLabel: t.vehicle_label, createdAt: t.created_at,
+      text: t.body, vehicleLabel: t.vehicle_label, vehicleSlug: t.vehicle_slug || '', topic: t.topic || '',
+      avatar: t.avatar_url || '', createdAt: t.created_at,
     })),
     settings: publicSettings(settings),
     stats: stats || { published: 0, brands: 0, photos: 0, videos: 0 },
@@ -1587,10 +1588,70 @@ route('PUT', '/api/ai/settings', async ({ env, request }) => {
 });
 
 /* --------------------------------------------------------- testimonials */
-route('GET', '/api/testimonials', async ({ env }) => {
-  const rows = await L.rest.get(env, 'testimonials',
-    { select: 'id,name,location,rating,body,vehicle_label,created_at', status: 'eq.approved', order: 'id.desc' });
-  return L.json(rows || []);
+/* Public review submission: published immediately (status 'approved') with
+ * rate limiting, a honeypot and a duplicate guard. Reviews are the
+ * customer's own words — nothing is invented or altered here. */
+const TESTIMONIAL_TOPICS = ['Vehicle quality & condition', 'Buying experience', 'Payment experience', 'Delivery experience', 'Customer service', 'Communication', 'Vehicle performance', 'Overall satisfaction'];
+route('POST', '/api/testimonials', async ({ env, request, ip, ctx }) => {
+  if (+(request.headers.get('content-length') || 0) > 16384) throw L.err(413, 'Request too large.');
+  const rlRows = await L.rest.get(env, 'settings', {
+    key: 'in.(testimonial_rate_limit,testimonial_rate_window_min)', select: 'key,value',
+  }).catch(() => []);
+  const rlMap = Object.fromEntries((rlRows || []).map((r) => [r.key, r.value]));
+  const limit = Math.max(2, Math.min(+rlMap.testimonial_rate_limit || 6, 60));
+  const windowMin = Math.max(1, Math.min(+rlMap.testimonial_rate_window_min || 60, 1440));
+  if (!L.rateLimit(`rev:${ip}`, limit, windowMin * 60e3)) throw L.err(429, 'You have submitted several reviews recently. Please wait a little while.');
+  const b = await readJson(request);
+  if (b.website) return L.json({ ok: true }); /* honeypot: silently swallow bots */
+  const name = String(b.name || '').trim().slice(0, 60);
+  const text = String(b.text || '').trim().slice(0, 1000);
+  const rating = Math.round(Number(b.rating));
+  const location = String(b.location || '').trim().slice(0, 80);
+  const vehicleLabel = String(b.vehicleLabel || b.vehicle_label || '').trim().slice(0, 80);
+  const vehicleSlugRaw = String(b.vehicleSlug || b.vehicle_slug || '').trim();
+  const vehicleSlug = /^[a-z0-9-]+$/.test(vehicleSlugRaw) ? vehicleSlugRaw.slice(0, 80) : '';
+  const topicRaw = String(b.topic || '').trim();
+  const topic = TESTIMONIAL_TOPICS.includes(topicRaw) ? topicRaw : '';
+  const avatar = String(b.avatar || b.avatarUrl || '').trim().slice(0, 300);
+  if (name.length < 2) throw L.err(400, 'Please enter your name.');
+  if (!Number.isFinite(rating) || rating < 1 || rating > 5) throw L.err(400, 'Please choose a star rating.');
+  if (text.length < 5) throw L.err(400, 'Please write a short review.');
+  if (avatar && !/^https:\/\/[^\s"']+$/.test(avatar)) throw L.err(400, 'Profile picture must be an https image link.');
+  const since = new Date(Date.now() - 10 * 60e3).toISOString();
+  const dup = await L.rest.get(env, 'testimonials', {
+    select: 'id', name: `eq.${name}`, body: `eq.${text}`, created_at: `gt.${since}`, limit: '1',
+  }).catch(() => []);
+  if (dup && dup.length) return L.json({ ok: true, message: 'Your review was received.' });
+  const row = { name, location, body: text, rating, vehicle_label: vehicleLabel, status: 'approved' };
+  const attempts = [];
+  if (avatar) attempts.push({ ...row, avatar_url: avatar, vehicle_slug: vehicleSlug, topic });
+  attempts.push({ ...row, vehicle_slug: vehicleSlug, topic }, { ...row, topic }, row);
+  let saved = null;
+  for (const attempt of attempts) { saved = await L.rest.insert(env, 'testimonials', attempt).catch(() => null); if (saved) break; }
+  if (!saved) throw L.err(500, 'Could not save your review. Please try again.');
+  if (ctx) ctx.waitUntil(L.logActivity(env, 'customer', 'testimonial_submitted', `${rating}-star review by ${name}`));
+  return L.json({ ok: true, testimonial: { id: saved && saved.id, name, location, rating, text, vehicleLabel, vehicleSlug, topic, avatar: avatar || '' } });
+});
+
+route('GET', '/api/testimonials', async ({ env, url }) => {
+  const veh = String(url.searchParams.get('vehicle') || '').trim();
+  const attempts = [
+    { select: 'id,name,location,rating,body,vehicle_label,vehicle_slug,topic,avatar_url,created_at' },
+    { select: 'id,name,location,rating,body,vehicle_label,avatar_url,created_at' },
+    { select: 'id,name,location,rating,body,vehicle_label,created_at' },
+  ];
+  let rows = null;
+  for (const a of attempts) {
+    try {
+      rows = await L.rest.get(env, 'testimonials', { ...a, status: 'eq.approved', order: 'id.desc', ...(veh ? { vehicle_slug: `eq.${veh}` } : {}) });
+      break;
+    } catch { rows = null; }
+  }
+  return L.json((rows || []).map((t) => ({
+    id: t.id, name: t.name, location: t.location, rating: t.rating, text: t.body,
+    vehicleLabel: t.vehicle_label || '', vehicleSlug: t.vehicle_slug || '', topic: t.topic || '',
+    avatar: t.avatar_url || '', createdAt: t.created_at,
+  })));
 });
 
 /* ========================================================== AUTHENTICATION */
@@ -3192,6 +3253,127 @@ route('DELETE', '/api/admin/testimonials/:id', async ({ env, request, g }) => {
   await L.writeStaff(env, request);
   await L.rest.del(env, 'testimonials', { id: `eq.${+g.id || 0}` });
   return L.json({ ok: true });
+});
+
+/* ---------------- customer profiles (admin-managed review profiles) ---------------- */
+const cpSlugify = (s) => String(s || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+const cpNormalize = (b, existing = {}) => {
+  const name = String(b.name ?? existing.name ?? '').trim().slice(0, 80);
+  const text = String(b.text ?? existing.body ?? existing.text ?? '').trim().slice(0, 2000);
+  const kind = b.kind === 'template' ? 'template' : (b.kind === 'profile' ? 'profile' : (existing.kind || 'profile'));
+  if (name.length < 2) throw L.err(400, 'Profile name is required.');
+  if (kind === 'profile' && text.length < 5) throw L.err(400, 'Review text is required.');
+  const photo = String(b.photoUrl ?? b.photo_url ?? existing.photo_url ?? '').trim().slice(0, 300);
+  if (photo && !(/^\/(assets|uploads|media)\/[^\s"']+$/.test(photo) || /^https:\/\/[^\s"']+$/.test(photo))) throw L.err(400, 'Photo must be an https link or a site path like /assets/reviews/name.svg.');
+  const hlRaw = Array.isArray(b.highlights) ? b.highlights.join('|') : String(b.highlights ?? existing.highlights ?? '');
+  const highlights = hlRaw.split(/[\n|]+/).map((s) => s.trim()).filter(Boolean).slice(0, 8).join('|').slice(0, 2000);
+  let date = String(b.reviewDate ?? b.review_date ?? existing.review_date ?? '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) date = new Date().toISOString().slice(0, 10);
+  return {
+    name, body: text,
+    location: String(b.location ?? existing.location ?? '').trim().slice(0, 80),
+    topic: String(b.topic ?? existing.topic ?? '').trim().slice(0, 80),
+    rating: Math.min(5, Math.max(1, Math.round(+b.rating || existing.rating || 5))),
+    photo_url: photo, highlights, review_date: date,
+    status: kind === 'template' ? 'draft' : ((b.status === 'draft' || b.status === 'published') ? b.status : (existing.status === 'published' ? 'published' : 'draft')),
+    verified: (b.verified === true || b.verified === 1 || b.verified === 'true') ? true : (b.verified === undefined ? !!existing.verified : false),
+    kind,
+    country_code: (/^[A-Z]{2}$/.test(String(b.countryCode ?? b.country_code ?? existing.country_code ?? '').trim().toUpperCase())) ? String(b.countryCode ?? b.country_code ?? existing.country_code ?? '').trim().toUpperCase() : '',
+    sort_order: Math.round(Number(b.sortOrder ?? b.sort_order ?? existing.sort_order) || 0),
+    slugIn: cpSlugify(b.slug || existing.slug || name),
+  };
+};
+const cpMap = (r) => (r ? {
+  id: r.id, slug: r.slug, name: r.name, location: r.location || '', topic: r.topic || '',
+  rating: r.rating, text: r.body, photoUrl: r.photo_url || '',
+  highlights: String(r.highlights || '').split(/[\n|]+/).map((s) => s.trim()).filter(Boolean),
+  reviewDate: r.review_date || '', status: r.status, verified: r.verified === true,
+  kind: r.kind === 'template' ? 'template' : 'profile', countryCode: r.country_code || '',
+  sortOrder: r.sort_order, createdAt: r.created_at,
+} : null);
+const cpSetupErr = (e) => { if (e && e.status) throw e; throw L.err(503, 'Customer Profiles is not set up yet — run supabase/migrations/00017_customer_profiles.sql in the Supabase SQL editor, then try again.'); };
+async function cpUniqueSlug(env, base, excludeId) {
+  let slug = base || 'customer'; let n = 2;
+  for (;;) {
+    const rows = await L.rest.get(env, 'customer_profiles', { select: 'id', slug: `eq.${slug}`, limit: '1' }).catch(() => []);
+    if (!rows || !rows.length || +rows[0].id === +excludeId) return slug;
+    slug = `${base}-${n++}`;
+  }
+}
+
+route('GET', '/api/customer-profiles', async ({ env }) => {
+  try {
+    const rows = await L.rest.get(env, 'customer_profiles', { select: '*', status: 'eq.published', kind: 'eq.profile', order: 'sort_order.asc,id.asc' });
+    return L.json((rows || []).map(cpMap));
+  } catch {
+    try {
+      const rows = await L.rest.get(env, 'customer_profiles', { select: '*', status: 'eq.published', order: 'sort_order.asc,id.asc' });
+      return L.json((rows || []).map(cpMap).filter((p) => p.kind === 'profile'));
+    } catch { return L.json([]); }
+  }
+});
+route('GET', '/api/profile-templates', async ({ env }) => {
+  try {
+    const rows = await L.rest.get(env, 'customer_profiles', { select: '*', kind: 'eq.template', order: 'sort_order.asc,id.asc' });
+    return L.json((rows || []).map(cpMap));
+  } catch { return L.json([]); }
+});
+route('GET', '/api/admin/customer-profiles', async ({ env, request }) => {
+  await L.staff(env, request);
+  const rows = await L.rest.get(env, 'customer_profiles', { select: '*', order: 'sort_order.asc,id.asc' }).catch((e) => cpSetupErr(e));
+  return L.json((rows || []).map(cpMap));
+});
+route('POST', '/api/admin/customer-profiles', async ({ env, request }) => {
+  await L.writeStaff(env, request);
+  const b = await readJson(request); const n = cpNormalize(b); const slug = await cpUniqueSlug(env, n.slugIn, 0);
+  const row = { slug, name: n.name, location: n.location, topic: n.topic, rating: n.rating, body: n.body, photo_url: n.photo_url, highlights: n.highlights, review_date: n.review_date, status: n.status, sort_order: n.sort_order };
+  let saved = null;
+  for (const attempt of [{ ...row, verified: n.verified, kind: n.kind, country_code: n.country_code }, { ...row, verified: n.verified }, row]) {
+    saved = await L.rest.insert(env, 'customer_profiles', attempt).catch(() => null);
+    if (saved) break;
+  }
+  if (!saved) cpSetupErr(new Error('insert failed'));
+  return L.json({ ok: true, id: saved && saved.id, slug });
+});
+route('PUT', '/api/admin/customer-profiles/:id', async ({ env, request, g }) => {
+  await L.writeStaff(env, request);
+  const id = +g.id || 0;
+  const rows = await L.rest.get(env, 'customer_profiles', { select: '*', id: `eq.${id}`, limit: '1' }).catch((e) => cpSetupErr(e));
+  const existing = rows && rows[0];
+  if (!existing) throw L.err(404, 'Profile not found');
+  const b = await readJson(request);
+  if (b.status && !b.name && !b.text) {
+    if (!['published', 'draft'].includes(b.status)) throw L.err(400, 'Invalid status.');
+    await L.rest.update(env, 'customer_profiles', { id: `eq.${id}` }, { status: b.status, updated_at: new Date().toISOString() }, true).catch((e) => cpSetupErr(e));
+    return L.json({ ok: true, slug: existing.slug });
+  }
+  const n = cpNormalize(b, existing); const slug = await cpUniqueSlug(env, n.slugIn || existing.slug, id);
+  const patch = { slug, name: n.name, location: n.location, topic: n.topic, rating: n.rating, body: n.body, photo_url: n.photo_url, highlights: n.highlights, review_date: n.review_date, status: n.status, sort_order: n.sort_order, updated_at: new Date().toISOString() };
+  let patched = null;
+  for (const attempt of [{ ...patch, verified: n.verified, kind: n.kind, country_code: n.country_code }, { ...patch, verified: n.verified }, patch]) {
+    patched = await L.rest.update(env, 'customer_profiles', { id: `eq.${id}` }, attempt, true).catch(() => null);
+    if (patched) break;
+  }
+  if (!patched) cpSetupErr(new Error('update failed'));
+  return L.json({ ok: true, slug });
+});
+route('DELETE', '/api/admin/customer-profiles/:id', async ({ env, request, g }) => {
+  await L.writeStaff(env, request);
+  await L.rest.del(env, 'customer_profiles', { id: `eq.${+g.id || 0}` }).catch((e) => cpSetupErr(e));
+  return L.json({ ok: true });
+});
+route('PUT', '/api/admin/profile-upload', async ({ env, request, url, ctx }) => {
+  await L.writeStaff(env, request);
+  const origName = String(url.searchParams.get('filename') || 'profile.jpg');
+  const ext = (origName.toLowerCase().match(/\.([a-z0-9]+)$/i) || [])[1] || 'bin';
+  if (!L.IMG_EXT.includes(ext)) throw L.err(400, `Allowed image formats: ${L.IMG_EXT.map((x) => '.' + x).join(', ')}`);
+  const MIME_BY_EXT = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' };
+  const contentType = MIME_BY_EXT[ext] || 'application/octet-stream';
+  if (+(request.headers.get('content-length') || 0) > 25 * 1024 * 1024) throw L.err(413, 'Maximum 25 MB for profile photos.');
+  const objectPath = `profiles/${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
+  const publicUrl = await L.storageUpload(env, 'banners', objectPath, request.body, contentType, true);
+  if (ctx) ctx.waitUntil(L.logActivity(env, 'admin', 'profile_photo_uploaded', objectPath));
+  return L.json({ ok: true, url: publicUrl });
 });
 
 /* ---------------- banners ---------------- */

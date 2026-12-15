@@ -2222,3 +2222,149 @@ body.shop-ref .shop-trust-row svg{width:14px;height:14px}
 :is(body.shop-ref,body.vd-ref) .v-fin a:hover{text-decoration:underline}
 :is(body.shop-ref,body.vd-ref) .vcard .price-row .card-avail{white-space:normal;text-align:center;line-height:1.3}
 body.shop-ref .shop-rev-summary{margin-top:6px}
+
+/* customer review system: actions, avatars, empty/demo states, write form */
+.vd-rev-actions{display:flex;flex-direction:column;gap:8px;align-items:flex-end;margin-left:auto;flex:none}
+body.vd-ref .vd-rev-actions .vd-rev-btn{margin-left:0}
+body.shop-ref .vd-rev-actions .vd-rev-btn{margin-left:0}
+.vd-write-btn{border:1.5px solid #c5a253;color:#8f6e1f;background:#fff;border-radius:99px;padding:7px 14px;font-size:12.5px;font-weight:600;white-space:nowrap;cursor:pointer;transition:.2s;font-family:var(--sans)}
+.vd-write-btn:hover{background:#fdf6e3;border-color:#a9822f}
+.vd-ava{overflow:hidden;padding:0}
+.vd-ava img{width:100%;height:100%;object-fit:cover;display:block}
+.rev-ava{flex:none;margin-top:1px}
+.vd-rev-quote .rev-ava{margin-left:0}
+.rev-demo-banner{margin:0 0 12px;padding:10px 14px;border:1.5px dashed #c9a45c;background:#fff8e6;border-radius:10px;font-size:12.5px;line-height:1.55;color:#6b5510}
+.rev-demo-banner a{font-weight:700;color:#8f6e1f;text-decoration:underline}
+.vd-rev-empty-head{display:flex;align-items:center;gap:10px}
+.vd-rev-empty-head b{font-size:14.5px;color:var(--navy)}
+.vd-rev-empty-head .vd-stars{color:#d8c690;font-size:16px}
+.vd-rev-empty-sub{margin:8px 0 12px;font-size:13.5px;color:var(--ink-dim)}
+.rev-stars-input{display:flex;gap:4px;padding:2px 0 4px}
+.rev-stars-input button{font-size:27px;line-height:1;color:#cfd6df;background:none;border:0;padding:0 2px;cursor:pointer}
+.rev-stars-input button.on{color:#f5a623}
+.rev-stars-input button:focus-visible{outline:2px solid var(--navy);outline-offset:2px;border-radius:4px}
+.tcard-top{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.tcard-who{min-width:0}
+.tcard-who b{display:block;font-size:14.5px;color:var(--ink);font-weight:600}
+.tcard-who span{display:block;font-size:12.5px;color:var(--ink-faint)}
+.tcard-top .vd-ava{width:38px;height:38px;margin-left:0;font-size:12px}
+body.shop-ref .home-rev-summary{margin:0 0 16px}
+@media(max-width:420px){
+  .vd-write-btn{font-size:12px;padding:6px 10px}
+}
+
+/* ---- site-wide customer review profiles (static section above the footer,
+   shown on every page; content managed in Admin -> Customer Profiles) ---- */
+.site-reviews{padding:52px 0 60px;background:linear-gradient(180deg,#ffffff,#f4f6f9);border-top:1px solid var(--line)}
+.site-rev-head{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;flex-wrap:wrap}
+.site-rev-head-text{max-width:720px}
+.site-rev-eyebrow{font-size:12px;font-weight:700;letter-spacing:2.2px;text-transform:uppercase;color:var(--gold2);margin-bottom:8px}
+.site-reviews h2{font-size:clamp(28px,4vw,38px);line-height:1.15;color:var(--navy);margin-bottom:10px}
+.site-rev-sub{font-size:16px;line-height:1.65;color:var(--ink-dim)}
+.site-rev-notice{margin-top:14px;padding:11px 14px;border:1.5px dashed #c9a45c;background:#fff8e6;border-radius:10px;font-size:13px;line-height:1.6;color:#6b5510}
+.site-rev-write{flex:none;margin-top:6px}
+.site-rev-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:30px}
+.site-rev-card{position:relative;display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px;overflow:hidden;box-shadow:0 12px 32px -20px rgba(23,54,93,.22);transition:transform .35s ease,box-shadow .35s ease,border-color .35s ease,opacity .6s ease}
+.site-rev-card::before{content:"";position:absolute;top:0;left:0;right:0;height:4px;background:linear-gradient(90deg,#b8913f,#e9ce8f,#c5a253)}
+.site-rev-card:hover{transform:translateY(-4px);border-color:#d9bc72;box-shadow:0 22px 44px -22px rgba(23,54,93,.35)}
+.site-rev-card.rev-pre{opacity:0;transform:translateY(14px)}
+.site-rev-card.rev-in{opacity:1;transform:none}
+.site-rev-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.site-rev-photo{width:64px;height:64px;border-radius:50%;object-fit:cover;flex:none;background:#eef2f7;border:2px solid #e9ce8f;box-shadow:0 0 0 3px #fdf6e3}
+.site-rev-who{min-width:0}
+.site-rev-who h3{font-family:var(--sans);font-size:16px;font-weight:700;line-height:1.3;color:var(--navy)}
+.site-rev-who p{font-size:13px;color:var(--ink-faint)}
+.site-rev-verified{display:inline-flex;align-items:center;gap:4px;margin-top:5px;font-size:11px;font-weight:700;letter-spacing:.3px;color:#177245;background:#e2f4e4;border-radius:99px;padding:2px 9px;white-space:nowrap}
+.rev-verified-inline{color:#177245;font-weight:700;white-space:nowrap}
+/* per-car customer excerpt on vehicle cards (different customer per car) */
+.v-rate-profile{display:block;margin:2px 0 0}
+.v-rate-profile .v-stars{margin-right:6px}
+.v-rate-profile b{color:var(--navy)}
+.v-rate-quote{margin:4px 0 0;font-size:12.5px;line-height:1.5;color:var(--ink-dim)}
+.v-rate-quote a{color:var(--gold2);font-weight:700;text-decoration:none;white-space:nowrap}
+.v-rate-quote a:hover{text-decoration:underline}
+.v-rate-profile .site-rev-verified{margin-left:6px}
+/* assigned profile template on vehicle cards (identity only, no review claim) */
+.v-template-chip{display:flex;align-items:center;gap:7px;margin-top:7px;font-size:11.5px;line-height:1.4;color:var(--ink-faint);min-width:0}
+.v-template-chip img,.v-template-initials{width:24px;height:24px;border-radius:50%;object-fit:cover;flex:none;border:2px solid #e9ce8f;background:#eef2f7}
+.v-template-initials{display:grid;place-items:center;font-size:9px;font-weight:800;color:var(--navy)}
+.v-template-chip b{color:var(--navy)}
+.v-template-label{margin-left:auto;flex:none;font-size:9.5px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:#8f6e1f;background:#fff8e6;border:1.5px dashed #c9a45c;border-radius:99px;padding:1px 7px;white-space:nowrap}
+.flag-img{width:16px;height:auto;border-radius:2px;vertical-align:-2px;margin-right:2px;box-shadow:0 0 0 1px rgba(23,54,93,.12)}
+.site-rev-badge{margin-left:auto;font-size:10.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#8f6e1f;background:#fff8e6;border:1.5px dashed #c9a45c;border-radius:99px;padding:4px 10px;white-space:nowrap}
+.site-rev-stars{color:#c9971f;font-size:18px;letter-spacing:3px;line-height:1;margin:16px 0 10px;text-shadow:0 1px 0 #f7e7bb}
+.site-rev-star-off{color:#d5dbe3;text-shadow:none}
+.site-rev-text{flex:1;font-size:15px;line-height:1.7;color:var(--ink-dim)}
+.site-rev-meta{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:2px;font-size:12.5px;line-height:1.5;color:var(--ink-faint)}
+.site-rev-meta time{font-weight:700;color:var(--ink-dim)}
+.site-rev-cta{background:linear-gradient(160deg,var(--navy),var(--navy2));border-color:var(--navy2);color:#fff;justify-content:center;align-items:flex-start}
+.site-rev-cta:hover{border-color:#d9bc72}
+.site-rev-cta h3{font-family:var(--sans);font-size:20px;font-weight:700;line-height:1.3;margin-bottom:8px}
+.site-rev-cta p{font-size:14.5px;line-height:1.65;color:#c9d4e4;margin-bottom:18px}
+.site-rev-cta small{margin-top:12px;font-size:12px;color:#9fb0c6}
+.site-rev-cta-stars{margin-top:0}
+.site-rev-cta .btn-gold{background:linear-gradient(135deg,#dcba67,#b8913f);color:#1d1503}
+.site-rev-cta .btn-gold:hover{box-shadow:0 12px 28px -10px rgba(201,162,82,.65)}
+@media(max-width:1024px){.site-rev-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){
+  .site-reviews{padding:40px 0 48px}
+  .site-rev-grid{grid-template-columns:1fr;gap:16px;margin-top:24px}
+  .site-rev-card{padding:20px}
+  .site-rev-write{width:100%;justify-content:center}
+  .site-rev-badge{margin-left:0}
+}
+@media(prefers-reduced-motion:reduce){
+  .site-rev-card,.site-rev-card:hover{transition:none;transform:none}
+  .site-rev-card.rev-pre{opacity:1;transform:none}
+}
+
+/* ---- clickable customer profiles + /reviews hub + profile pages ---- */
+.site-rev-head-actions{display:flex;gap:10px;flex-wrap:wrap;flex:none;margin-top:6px}
+.site-rev-write{margin-top:0}
+.site-rev-top-link{text-decoration:none;color:inherit;cursor:pointer;border-radius:12px}
+.site-rev-top-link .site-rev-photo{transition:transform .3s ease}
+.site-rev-top-link:hover .site-rev-photo{transform:scale(1.05)}
+.site-rev-top-link:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.site-rev-view{display:inline-flex;align-items:center;gap:6px;margin-top:14px;font-size:13.5px;font-weight:700;color:var(--gold2);text-decoration:none}
+.site-rev-view span{transition:transform .25s ease}
+.site-rev-view:hover{text-decoration:underline}
+.site-rev-view:hover span{transform:translateX(3px)}
+.site-rev-view:focus-visible{outline:2px solid var(--gold);outline-offset:3px;border-radius:4px}
+.site-rev-photo-initials{display:grid;place-items:center;font-weight:800;color:var(--navy);background:linear-gradient(135deg,#fdf3d7,#e9ce8f);font-size:22px}
+.rev-mini-topic{font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--navy);margin-bottom:2px}
+.rev-index-wrap{max-width:1000px;margin:0 auto;padding:10px 0 36px}
+.rev-profile-crumb{margin-bottom:16px}
+.rev-index-title{font-family:var(--sans);font-size:clamp(28px,4vw,38px);font-weight:800;line-height:1.15;color:var(--navy);margin:0 0 10px}
+.rev-index-lede{font-size:16px;line-height:1.65;color:var(--ink-dim);max-width:70ch}
+.rev-index-grid{margin-top:24px}
+.rev-profile-notice{max-width:860px}
+.rev-profile-card{position:relative;background:#fff;border:1px solid var(--line);border-radius:20px;padding:32px;overflow:hidden;box-shadow:0 18px 44px -24px rgba(23,54,93,.28)}
+.rev-profile-card::before{content:"";position:absolute;top:0;left:0;right:0;height:5px;background:linear-gradient(90deg,#b8913f,#e9ce8f,#c5a253)}
+.rev-profile-head{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+.rev-profile-photo{width:128px;height:128px;border-radius:50%;object-fit:cover;flex:none;background:#eef2f7;border:3px solid #e9ce8f;box-shadow:0 0 0 5px #fdf6e3}
+.rev-profile-head-main{min-width:220px;flex:1}
+.rev-profile-badge{display:inline-block;margin-bottom:10px}
+.rev-profile-name{font-family:var(--sans);font-size:clamp(26px,4vw,34px);font-weight:800;line-height:1.15;color:var(--navy)}
+.rev-profile-loc{font-size:15px;color:var(--ink-faint);margin-top:4px}
+.rev-profile-stars{font-size:22px;margin:10px 0 4px}
+.rev-profile-rating-note{font-size:13.5px;font-weight:600;color:var(--ink-dim);letter-spacing:0;margin-left:10px;text-shadow:none}
+.rev-profile-focus{font-size:14.5px;color:var(--ink-dim)}
+.rev-profile-quote{margin:26px 0 0;padding:20px 22px;border-left:4px solid var(--gold);background:#fdf9ee;border-radius:0 14px 14px 0;font-size:17px;line-height:1.75;color:var(--ink)}
+.rev-profile-highlights{margin-top:26px}
+.rev-profile-highlights h2{font-family:var(--sans);font-size:19px;font-weight:700;color:var(--navy);margin-bottom:10px}
+.rev-profile-highlights ul{list-style:none;display:grid;gap:8px}
+.rev-profile-highlights li{position:relative;padding-left:26px;font-size:15px;line-height:1.6;color:var(--ink-dim)}
+.rev-profile-highlights li::before{content:"\2713";position:absolute;left:0;top:0;color:var(--gold2);font-weight:800}
+.rev-profile-details{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:28px;padding-top:20px;border-top:1px solid var(--line)}
+.rev-profile-details dt{font-size:11.5px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--ink-faint);margin-bottom:3px}
+.rev-profile-details dd{font-size:14.5px;font-weight:600;color:var(--ink)}
+.rev-profile-note{margin-top:22px;font-size:14px;line-height:1.65;color:var(--ink-faint)}
+.rev-profile-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}
+@media(max-width:720px){
+  .rev-profile-card{padding:24px 20px}
+  .rev-profile-head{gap:16px}
+  .rev-profile-photo{width:96px;height:96px}
+  .rev-profile-details{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .rev-profile-actions .btn{flex:1 1 100%;justify-content:center}
+}
+@media(max-width:420px){.rev-profile-details{grid-template-columns:1fr}}
