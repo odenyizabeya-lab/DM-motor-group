@@ -62,26 +62,19 @@ export const BRAND = {
     'SPORTS CARS • PICKUP TRUCKS',
     'VANS • COMMERCIAL VEHICLES',
   ],
-  /* Promotional sequence drawn on the vehicle footage (staged messages,
-   * each fading in/out in turn — see buildFilterGraph). Emoji-free for
-   * video fonts. Font sizes are fractions of the canvas width and are
-   * auto-fitted per line so nothing ever overflows the frame. */
-  footageWindows: [
-    { lines: [{ text: 'LOOKING TO BUY A VEHICLE?', fsW: 0.056, color: 'white', head: true, bold: true }] },
-    { lines: [
-      { text: 'SEARCH DM MOTOR GROUP ON GOOGLE', fsW: 0.046, color: 'white', head: true, bold: true },
-      { text: 'OR VISIT', fsW: 0.038, color: 'white@0.92', head: false, bold: true },
-    ] },
-    { lines: [{ text: 'dmmotorgroup.com', fsW: 0.082, color: '0xE3B341', head: false, bold: true }] },
-    { lines: [
-      { text: 'CARS • SUVs • LUXURY VEHICLES', fsW: 0.044, color: 'white@0.96', head: false, bold: true },
-      { text: 'SPORTS CARS • PICKUP TRUCKS', fsW: 0.044, color: 'white@0.96', head: false, bold: true },
-      { text: 'VANS • COMMERCIAL VEHICLES', fsW: 0.044, color: 'white@0.96', head: false, bold: true },
-    ] },
-    { lines: [
-      { text: 'DM MOTOR GROUP', fsW: 0.062, color: '0xC5A253', head: true, bold: true },
-      { text: 'YOUR NEXT VEHICLE STARTS HERE!', fsW: 0.044, color: 'white', head: false, bold: true },
-    ] },
+  /* PERMANENT promotional panel drawn on the vehicle footage for the
+   * WHOLE video (fade in once at the start, stay on screen, fade out only
+   * at the very end into the outro card) — see buildFilterGraph.
+   * Emoji-free for video fonts. Font sizes are fractions of the canvas
+   * width and are auto-fitted per line so nothing overflows the frame. */
+  permanentLines: [
+    { text: 'LOOKING TO BUY A VEHICLE?', fsW: 0.056, color: 'white', head: true, bold: true },
+    { text: 'Search DM Motor Group on Google or visit:', fsW: 0.04, color: 'white', head: false, bold: true },
+    { text: 'dmmotorgroup.com', fsW: 0.082, color: '0xE3B341', head: false, bold: true },
+    { text: 'Cars • SUVs • Luxury Vehicles', fsW: 0.044, color: 'white@0.96', head: false, bold: true },
+    { text: 'Sports Cars • Pickup Trucks', fsW: 0.044, color: 'white@0.96', head: false, bold: true },
+    { text: 'Vans • Commercial Vehicles.', fsW: 0.044, color: 'white@0.96', head: false, bold: true },
+    { text: 'DM MOTOR GROUP', fsW: 0.062, color: '0xC5A253', head: true, bold: true },
   ],
   site: 'https://dmmotorgroup.com',
   siteText: 'dmmotorgroup.com',
@@ -338,14 +331,15 @@ export function buildFilterGraph({
   if (watermark) {
     mainChain += `[mainBg];[mainBg][wm]overlay=W-w-${margin}:24:format=auto:eof_action=endall`;
   }
-  /* PROMOTIONAL OVERLAYS ON THE FOOTAGE (big, staged, smooth fades):
+  /* PROMOTIONAL OVERLAYS ON THE FOOTAGE (big, permanent):
    *  1) Vehicle block at the top for the first seconds — this vehicle's
    *     own name, FOR SALE line and real price from the listing.
-   *  2) Promotional sequence in the lower centre — one message at a time
-   *     (headline -> Google search -> website -> categories -> brand),
-   *     each fading gently in and out, then a slim website banner for
-   *     the rest of the video. Shorts anchor higher (platform UI covers
-   *     the bottom); every size auto-fits the frame width. */
+   *  2) PERMANENT promotional panel in the lower centre with the exact
+   *     dealership lines — it fades in once at the start and stays on
+   *     screen for the whole video (no appearing/disappearing messages).
+   *     Shorts anchor higher (platform UI covers the bottom); every size
+   *     auto-fits the frame width, and the whole panel is scaled down
+   *     when needed so it never covers too much of a landscape frame. */
   {
     const draws = [];
     const vName = vehicle ? [vehicle.brand, vehicle.model, vehicle.year].filter(Boolean).join(' ').toUpperCase().slice(0, 46) : '';
@@ -363,28 +357,24 @@ export function buildFilterGraph({
       draws.push(drawAt(vSub, { fs: subFs, color: 'white@0.95', head: false, bold: true, y: top0 + nameFs * 1.25, win: vWin, boxAlpha: 0.4 }));
       draws.push(drawAt(vPrice, { fs: priceFs, color: '0xE3B341', head: false, bold: true, y: top0 + nameFs * 1.25 + subFs * 1.3, win: vWin, boxAlpha: 0.45 }));
     }
-    const baseWins = [[0.9, 3.4], [3.4, 6.1], [6.1, 8.6], [8.6, 11.3], [11.3, 14.0]];
-    const k = dur > 0 && dur < 20 ? Math.max(0.5, dur / 20) : 1;
-    const wins = baseWins.map(([a, b]) => [a * k, b * k]);
-    const centerY = Math.round(H * (isShorts ? 0.42 : 0.66));
-    BRAND.footageWindows.forEach((winDef, wi) => {
-      const sizes = winDef.lines.map((ln) => fitFs(ln.text, ln.fsW));
+    /* permanent panel: on screen from just after the start until the
+     * main segment ends (gentle fade in/out at the two ends only) */
+    const permWin = [0.35, dur > 0 ? Math.max(1.5, dur - 1.0) : 9999];
+    {
+      const rawSizes = BRAND.permanentLines.map((ln) => fitFs(ln.text, ln.fsW));
+      const rawH = rawSizes.reduce((s0, fs) => s0 + fs * 1.28, 0);
+      const maxBlockH = Math.round(H * 0.52);
+      const scaleP = rawH > maxBlockH ? maxBlockH / rawH : 1;
+      const sizes = rawSizes.map((fs) => Math.max(13, Math.round(fs * scaleP)));
       const blockH = sizes.reduce((s0, fs) => s0 + fs * 1.28, 0);
+      const centerY = Math.round(H * (isShorts ? 0.42 : 0.66));
       let top = centerY - blockH / 2;
-      top = Math.max(Math.round(H * 0.24), Math.min(top, Math.round(H * 0.94) - blockH));
+      top = Math.max(Math.round(H * 0.22), Math.min(top, Math.round(H * 0.96) - blockH));
       let y = top;
-      winDef.lines.forEach((ln, li) => {
-        draws.push(drawAt(ln.text, { fs: sizes[li], color: ln.color, head: ln.head, bold: ln.bold, y, win: wins[wi], boxAlpha: 0.45 }));
+      BRAND.permanentLines.forEach((ln, li) => {
+        draws.push(drawAt(ln.text, { fs: sizes[li], color: ln.color, head: ln.head, bold: ln.bold, y, win: permWin, boxAlpha: 0.45 }));
         y += sizes[li] * 1.28;
       });
-    });
-    const slimStart = 14.0 * k;
-    const slimEnd = dur > 0 ? Math.max(slimStart + 1, dur - 1.2) : 9999;
-    if (slimEnd > slimStart + 1) {
-      draws.push(drawAt(siteText, {
-        fs: fitFs(siteText, 0.04), color: '0xE3B341', head: false, bold: true,
-        y: Math.round(H * (isShorts ? 0.70 : 0.905)), win: [slimStart, slimEnd], boxAlpha: 0.45,
-      }));
     }
     chains.push(mainChain + (watermark ? '' : '') + `,${draws.join(',')},format=yuv420p[mainRaw]`);
   }
