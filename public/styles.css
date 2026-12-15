@@ -2347,7 +2347,7 @@ body.shop-ref .home-rev-summary{margin:0 0 16px}
 #footer .foot-legal-links{order:-1}
 #footer .foot-legal-links a{display:inline-block;color:#dbeafe;font-size:14px}
 #footer .foot-legal-links a:not(:last-child)::after{content:"|";margin:0 12px;color:rgba(147,197,253,.55)}
-@media(max-width:1024px){.foot-flag-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:1024px){.foot-flag-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.foot-legal-slogan{margin-left:0;width:100%;text-align:center}}
 @media(max-width:760px){
   .foot-intl-head{flex-direction:column;align-items:stretch}
   .foot-intl-img{width:100%}
@@ -2384,7 +2384,7 @@ body.shop-ref .home-rev-summary{margin:0 0 16px}
 #footer .foot-social{display:flex;gap:8px;align-items:center}
 .foot-legal-slogan{margin-left:auto;color:#e8c877;font-style:italic;font-size:14.5px;white-space:nowrap}
 .foot-legal-copy{display:block;width:100%;text-align:center;color:rgba(191,219,254,.6);font-size:12px;margin-top:12px}
-@media(max-width:1024px){.foot-flag-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:1024px){.foot-flag-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.foot-legal-slogan{margin-left:0;width:100%;text-align:center}}
 @media(max-width:760px){
   .foot-flag-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
   #footer .foot-flag-card{padding:9px 10px;gap:7px}
