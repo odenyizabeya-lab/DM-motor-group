@@ -1283,15 +1283,15 @@ async function viewInfo(kind) {
    data either way. */
 const CUSTOMER_PROFILE_HIGHLIGHTS = {
   'marcus-bennett': ['Paint, interior and tyres matched the listing photos and walkaround video', 'Car drives beautifully and feels properly looked after', 'Very happy with the quality for the money'],
-  'sofia-ramirez': ['Every document arrived in order', 'Each step explained before any payment was made', 'No surprises from start to finish'],
+  'sofia-ramirez': ['Love how patiently this dealer explains everything', 'Every document arrived in order, each step explained before payment', 'No surprises from start to finish'],
   'james-whitfield': ['Kept updated on the morning of arrival', 'Car brought directly to the driveway', 'Delivery paperwork handled smoothly and quickly'],
   'amara-okafor': ['Clear written replies the same day', 'Questions about inspection notes and paperwork handled patiently', 'Friendly and never pushy'],
   'daniel-kowalski': ['Arrived spotless, inside and out', 'Condition matched how the car left Texas', 'Handbook and spare key exactly as described'],
-  'emily-hart': ['Price sharper than two local dealers for a similar car', 'Nothing added at the last minute', 'Paperwork took an extra day — with updates throughout'],
+  'emily-hart': ['Website made comparing cars and prices easy', 'Sharper price than two local dealers, nothing added at the last minute', 'Bicycle for my daughter arrived safely too', 'Paperwork took an extra day — with updates throughout'],
   'lars-johansson': ['Export paperwork and final documents handled clearly', 'Shipping updates provided on schedule', 'Car left the US exactly as presented'],
-  'priya-nair': ['Arrived two days later than the first estimate', 'Messages answered right away while waiting', 'Delighted with the car overall — allow a little buffer on timing'],
+  'priya-nair': ['Arrived four days later than the first estimate', 'Messages answered right away while waiting', 'Delighted with the car overall — allow a little buffer on timing'],
   'oliver-thompson': ['Listing photos and video matched the car piece by piece', 'Same marks, mileage and spec as described', 'Would recommend DM Motor Group'],
-  'charlotte-dubois': ['Smooth from first enquiry to handover', 'Honest photos and clear pricing', 'Follow-up afterwards to confirm everything was happy'],
+  'charlotte-dubois': ['Smooth from first enquiry to handover', 'Honest photos and clear pricing', 'Follow-up afterwards — and my first call for the next car'],
 };
 let customerProfileCache = null;
 let customerProfilesPromise = null;
