@@ -68,15 +68,26 @@ export const BRAND = {
    * Emoji-free for video fonts. Font sizes are fractions of the canvas
    * width and are auto-fitted per line so nothing overflows the frame. */
   /* sp = extra breathing space after the line (x its font size) so the
-   * lines never crowd together — easy to read and to copy the search text */
+   * lines never crowd together — easy to read and to copy the search text.
+   * Layout exactly as the dealership writes it: search block, visit block,
+   * categories, then the repeated search block ending on the website. */
   permanentLines: [
-    { text: 'LOOKING TO BUY A VEHICLE?', fsW: 0.056, color: 'white', head: true, bold: true, sp: 0.5 },
-    { text: 'Search DM Motor Group on Google or visit:', fsW: 0.04, color: 'white', head: false, bold: true, sp: 0.35 },
-    { text: 'dmmotorgroup.com', fsW: 0.082, color: '0xE3B341', head: false, bold: true, sp: 0.45 },
-    { text: 'Cars • SUVs • Luxury Vehicles', fsW: 0.044, color: 'white@0.96', head: false, bold: true, sp: 0.18 },
-    { text: 'Sports Cars • Pickup Trucks', fsW: 0.044, color: 'white@0.96', head: false, bold: true, sp: 0.18 },
-    { text: 'Vans • Commercial Vehicles.', fsW: 0.044, color: 'white@0.96', head: false, bold: true, sp: 0.45 },
-    { text: 'DM MOTOR GROUP', fsW: 0.062, color: '0xC5A253', head: true, bold: true, sp: 0 },
+    { text: 'LOOKING TO BUY A VEHICLE?', fsW: 0.056, color: 'white', head: true, bold: true, sp: 0.35 },
+    { text: 'Search', fsW: 0.046, color: 'white', head: false, bold: true, sp: 0.15 },
+    { text: 'dmmotorgroup.com', fsW: 0.072, color: '0xE3B341', head: false, bold: true, sp: 0.15 },
+    { text: 'on Google', fsW: 0.046, color: 'white', head: false, bold: true, sp: 0.35 },
+    { text: 'or visit:', fsW: 0.042, color: 'white@0.92', head: false, bold: true, sp: 0.3 },
+    { text: 'https://dmmotorgroup.com', fsW: 0.058, color: '0xE3B341', head: false, bold: true, sp: 0.15 },
+    { text: 'On Google', fsW: 0.046, color: 'white', head: false, bold: true, sp: 0.35 },
+    { text: 'Car • SUVs • Luxury Vehicles', fsW: 0.044, color: 'white@0.96', head: false, bold: true, sp: 0.12 },
+    { text: 'Sports Cars • Pickup Trucks', fsW: 0.044, color: 'white@0.96', head: false, bold: true, sp: 0.12 },
+    { text: 'Power Bike • Bicycle', fsW: 0.044, color: 'white@0.96', head: false, bold: true, sp: 0.35 },
+    { text: 'Search on Google', fsW: 0.046, color: 'white', head: false, bold: true, sp: 0.2 },
+    { text: 'https://dmmotorgroup.com', fsW: 0.058, color: '0xE3B341', head: false, bold: true, sp: 0.15 },
+    { text: 'On Google', fsW: 0.046, color: 'white', head: false, bold: true, sp: 0.25 },
+    { text: 'Or', fsW: 0.04, color: 'white', head: false, bold: true, sp: 0.15 },
+    { text: 'dmmotorgroup.com', fsW: 0.072, color: '0xE3B341', head: false, bold: true, sp: 0.3 },
+    { text: 'DM MOTOR GROUP', fsW: 0.06, color: '0xC5A253', head: true, bold: true, sp: 0 },
   ],
   site: 'https://dmmotorgroup.com',
   siteText: 'dmmotorgroup.com',
@@ -368,7 +379,7 @@ export function buildFilterGraph({
       const advance = (ln, fs, isLast) => fs * 1.28 + (isLast ? 0 : fs * (ln.sp || 0));
       const rawSizes = BRAND.permanentLines.map((ln) => fitFs(ln.text, ln.fsW));
       const rawH = rawSizes.reduce((s0, fs, i) => s0 + advance(BRAND.permanentLines[i], fs, i === rawSizes.length - 1) + (i === rawSizes.length - 1 ? fs * 0.28 : 0), 0);
-      const maxBlockH = Math.round(H * 0.52);
+      const maxBlockH = Math.round(H * (isShorts ? 0.62 : 0.52));
       const scaleP = rawH > maxBlockH ? maxBlockH / rawH : 1;
       const sizes = rawSizes.map((fs) => Math.max(13, Math.round(fs * scaleP)));
       const blockH = sizes.reduce((s0, fs, i) => s0 + advance(BRAND.permanentLines[i], fs, i === sizes.length - 1) + (i === sizes.length - 1 ? fs * 0.28 : 0), 0);
