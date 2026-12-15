@@ -619,10 +619,12 @@ async function toggleFav(v, btn) {
 
 /* ---------------- enquiry modal ---------------- */
 function enquiryModal({ vehicleId, vehicleTitle = 'General enquiry', type = 'question' } = {}) {
-  const msg = type === 'delivery'
+  const msg = type === 'tradein'
+    ? `I would like a valuation for my current vehicle to trade in towards the ${vehicleTitle}.\nMy car — make / model / year / mileage / condition: `
+    : type === 'delivery'
     ? `Please send me the delivery information for the ${vehicleTitle} — timing and cost details I need.`
     : (vehicleTitle !== 'General enquiry' ? `Please send me the full details and drive-away price for the ${vehicleTitle}.` : 'Hello DM Motor Group, I would like to enquire about…');
-  const types = [['price', 'Request selling price'], ['question', 'Ask a question'], ['delivery', 'Request delivery information']];
+  const types = [['price', 'Request selling price'], ['question', 'Ask a question'], ['delivery', 'Request delivery information'], ['tradein', 'Value my trade (trade-in)']];
   modal(`
     <h3>Vehicle enquiry</h3>
     <p class="sub">${esc(vehicleTitle)} — our team replies by email. We never ask for deposits by text or messaging apps.</p>
@@ -4352,6 +4354,7 @@ async function viewVehicle(m) {
             <button type="button" class="btn btn-gold wide buy-now-btn" id="btnBuyNow" title="Open secure checkout">PURCHASE NOW${Number(v.price) > 0 ? ` · ${fmtMoney(Number(v.price), v.currency || 'USD')}` : ''}</button>
             <button type="button" class="btn btn-gold wide" id="btnChatVehicle"><span class="wa-ico" aria-hidden="true"><svg viewBox="0 0 32 32"><path fill="#fff" d="M16 3.2C9.2 3.2 3.7 8.6 3.7 15.2c0 2.3.7 4.5 1.9 6.3L3.4 29l7.7-2c1.4.8 3.1 1.2 4.9 1.2 6.8 0 12.3-5.4 12.3-12S22.8 3.2 16 3.2zm0 22.2c-1.7 0-3.4-.5-4.9-1.3l-.4-.2-3.2.8.9-3.1-.3-.4a10 10 0 1 1 8.9 4.2zm5.6-7.5c-.3-.2-1.8-.9-2.1-1-.3-.1-.5-.2-.7.1l-1 1.2c-.2.2-.3.3-.6.1a9 9 0 0 1-2.7-1.7 10 10 0 0 1-1.9-2.3c-.2-.3 0-.5.1-.6l.5-.6c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-1-2.4c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.1 1.1-1.1 2.6s1.1 3.1 1.2 3.3c.2.2 2.1 3.2 5.2 4.5 2.1.9 2.5 1 3.4.8.5-.1 1.6-.7 1.8-1.3.2-.6.2-1 0-1.2l-2.4-1.1z"/></svg></span> Message DM Motor Group about this vehicle</button>
             <button type="button" class="btn btn-ghost wide" id="btnShare"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;flex:none"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg> Share Vehicle</button>
+            <button type="button" class="btn btn-ghost wide" id="btnTradeIn">Value your trade — part-exchange your current car</button>
             <p class="note" style="margin-top:10px;text-align:center">Available for purchase. The final drive-away figure is confirmed in writing before any payment.</p>` : `
             <div class="avail-panel ${av.tone}">
               <span class="avail ${av.tone}"><i></i>${esc(av.label)}</span>
@@ -4367,6 +4370,16 @@ async function viewVehicle(m) {
             <span>✓ Insured delivery arranged</span>
           </div>
         </div>
+        ${Number(v.price) > 0 ? `<div class="paycalc">
+          <h3>Calculate your monthly payment</h3>
+          <div class="paycalc-out">Estimated <b id="pcMonthly">—</b> per month <span id="pcFinanceNote"></span></div>
+          <div class="paycalc-grid">
+            <label>Deposit (${esc(v.currency || 'USD')})<input id="pcDeposit" type="number" min="0" step="100" value="${Math.round(Number(v.price) * 0.1)}"></label>
+            <label>Term (months)<select id="pcTerm"><option value="24">24</option><option value="36">36</option><option value="48" selected>48</option><option value="60">60</option><option value="72">72</option></select></label>
+            <label>APR (%)<input id="pcApr" type="number" min="0" max="40" step="0.1" value="9.9"></label>
+          </div>
+          <p class="paycalc-note">Estimate only — your final terms are confirmed in writing before any payment. <a href="/checkout/${esc(v.slug)}">Apply for finance at checkout →</a></p>
+        </div>` : ''}
         <div class="keyfacts">
           ${yearText(v) ? `<div><span><i class="kfi" aria-hidden="true">${KFI.year}</i>Year</span><b>${yearText(v)}</b></div>` : ''}${mileageText(v) ? `<div><span><i class="kfi" aria-hidden="true">${KFI.mileage}</i>Mileage</span><b>${mileageText(v)}</b></div>` : ''}
           ${[['engine', KFI.engine, 'Engine', v.engine], ['transmission', KFI.trans, 'Transmission', v.transmission], ['fuel', KFI.fuel, 'Fuel', v.fuel], ['bodyType', KFI.body, 'Body', v.bodyType], ['condition', KFI.cond, 'Condition', v.condition], ['location', KFI.loc, 'Location', v.location]]
@@ -4412,7 +4425,7 @@ async function viewVehicle(m) {
     ${learnMoreHtml(v)}
 
     <section class="section sec-parts">${dBanner('search', 'Explore the components', 'Vehicle parts gallery', 'tap any component for details')}
-      <p class="muted" style="margin:-4px 0 16px">Explore the components of this <b>${esc(v.brand)} ${esc(v.model)} ${esc(yearText(v))}</b>. Every image below is a screenshot extracted from this vehicle’s own walkaround video, and each one keeps its original video timestamp. Only components that are clearly visible in the video are shown — nothing is sourced from the internet or from any other vehicle. A component that is not visible in the video is simply not displayed.</p>
+      <p class="muted" style="margin:-4px 0 16px">Close-ups of this <b>${esc(v.brand)} ${esc(v.model)} ${esc(yearText(v))}</b>, taken from its own walkaround video above — tap any component to see it up close.</p>
       <div id="partsGallery" class="parts-gallery"><div class="parts-loading">Extracting frames from this vehicle's video…</div></div>
     </section>
 
@@ -4563,6 +4576,25 @@ async function viewVehicle(m) {
     $('#btnStickyAsk') && ($('#btnStickyAsk').onclick = () => openVehicleChat(v));
     $('#btnBuyNow') && ($('#btnBuyNow').onclick = () => route(checkoutHref(v)));
     $('#btnAsk') && ($('#btnAsk').onclick = () => enquiryModal({ vehicleId: v.id, vehicleTitle: `${v.brand} ${v.model} ${yearText(v)}`, type: av.action === 'price' ? 'price' : 'question' }));
+    $('#btnTradeIn') && ($('#btnTradeIn').onclick = () => enquiryModal({ vehicleId: v.id, vehicleTitle: `${v.brand} ${v.model} ${yearText(v)}`, type: 'tradein' }));
+    /* payment calculator (estimate only; final terms confirmed in writing) */
+    (() => {
+      const depEl = $('#pcDeposit'), termEl = $('#pcTerm'), aprEl = $('#pcApr'), outEl = $('#pcMonthly'), noteEl = $('#pcFinanceNote');
+      if (!depEl || !outEl) return;
+      const upd = () => {
+        const price = Number(v.price) || 0;
+        const dep = Math.min(Math.max(Number(depEl.value) || 0, 0), price);
+        const n = Math.min(72, Math.max(1, Math.round(Number(termEl.value) || 48)));
+        const apr = Math.min(40, Math.max(0, Number(aprEl.value) || 0));
+        const loan = Math.max(0, price - dep);
+        const r = apr / 100 / 12;
+        const monthly = r > 0 ? loan * r / (1 - Math.pow(1 + r, -n)) : loan / n;
+        outEl.textContent = fmtMoney(Math.round(monthly), v.currency || 'USD');
+        if (noteEl) noteEl.textContent = `· financing ${fmtMoney(Math.round(loan), v.currency || 'USD')} over ${n} months at ${apr}% APR`;
+      };
+      [depEl, termEl, aprEl].forEach((el) => { el.addEventListener('input', upd); el.addEventListener('change', upd); });
+      upd();
+    })();
     $('#btnShare') && ($('#btnShare').onclick = () => shareVehicle(v));
     $('#copyVin') && ($('#copyVin').onclick = async () => { await navigator.clipboard.writeText(v.vin); toast('VIN copied.'); });
     $$('.spec-2col').forEach((el) => {

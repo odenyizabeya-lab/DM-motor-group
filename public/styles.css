@@ -369,8 +369,8 @@ body.ai-open .ai-backdrop{display:block}
 .pc-badge.actual{background:linear-gradient(135deg,#c9a45c,#e6c983);color:#17130b}
 .pc-time{position:absolute;z-index:2;right:10px;top:10px;font-size:12px;font-weight:700;letter-spacing:.6px;padding:4px 8px;border-radius:99px;background:rgba(8,10,14,.8);color:#e8e4da;border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(6px);font-variant-numeric:tabular-nums}
 .pc-body{display:flex;flex-direction:column;gap:3px;padding:13px 15px 15px}
-.pc-name{font-size:14.5px;font-weight:700;color:var(--ink);line-height:1.25}
-.pc-sub{font-size:12px;letter-spacing:.3px;color:var(--ink-faint)}
+.pc-name{font-size:14.5px;font-weight:700;color:#f2ede3;line-height:1.25}
+.pc-sub{font-size:12px;letter-spacing:.3px;color:#b9c0cb}
 .pc-arrow{position:absolute;right:12px;bottom:12px;color:var(--gold2);font-size:15px}
 /* component detail modal */
 .pd-wrap .pd-media{display:block;width:100%;height:250px;border-radius:14px;background-size:cover;background-position:center;background-color:#151a21;position:relative}
@@ -1714,6 +1714,18 @@ body.chat-open .chat-fab{display:none}
 .buy-secure svg{width:15px;height:15px}
 .buy-trust{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;color:var(--ink-dim)}
 .buy-trust span{white-space:nowrap}
+
+/* ---------- payment calculator (vehicle page) ---------- */
+.paycalc{border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin:0 0 16px;background:var(--panel)}
+.paycalc h3{font-family:var(--serif);font-size:19px;margin:0 0 4px;color:var(--ink)}
+.paycalc-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0}
+.paycalc-grid label{font-size:12.5px;font-weight:600;color:var(--ink-dim);display:flex;flex-direction:column;gap:5px}
+.paycalc-grid input,.paycalc-grid select{font:inherit;font-size:15px;padding:9px 10px;border:1px solid var(--line2);border-radius:10px;background:#fff;color:var(--ink);width:100%}
+.paycalc-out{font-size:16px;color:var(--ink-dim)}
+.paycalc-out b{font-family:var(--serif);font-size:26px;color:var(--gold2)}
+.paycalc-note{font-size:12.5px;color:var(--ink-faint);margin:8px 0 0;line-height:1.5}
+.paycalc-note a{color:var(--gold2);font-weight:700}
+@media(max-width:560px){.paycalc-grid{grid-template-columns:1fr 1fr}}
 
 /* ---------- checkout trust bar ---------- */
 .co-trustbar{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin:0 0 18px;padding:12px 16px;
