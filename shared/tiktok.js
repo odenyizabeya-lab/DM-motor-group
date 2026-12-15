@@ -374,8 +374,17 @@ export async function refreshStatuses(env, pubs) {
 export async function publishOne(env, vehicle, { mode, captionOverride } = {}) {
   const s = await getSettings(env);
   const useMode = mode === 'direct' || mode === 'inbox' ? mode : (s.mode || 'inbox');
-  const video = (vehicle.videos || [])[0];
-  if (!video) throw err(400, 'This vehicle has no video to publish.');
+  const sourceVideo = (vehicle.videos || []).find((v) => !/^branded\d*-from-/.test(String(v.caption || ''))) || (vehicle.videos || [])[0];
+  if (!sourceVideo) throw err(400, 'This vehicle has no video to publish.');
+  /* branded copy with the big promotional overlays (same renderer as
+   * YouTube); if the agent is unavailable, publish the source video
+   * unbranded rather than failing the TikTok post */
+  let video = sourceVideo;
+  try {
+    const yt = await import('./youtube.js');
+    const prepared = await yt.prepareBrandedVideo(env, vehicle, sourceVideo);
+    if (prepared && prepared.video) video = prepared.video;
+  } catch { /* fall back to the source video */ }
   let caption = fixCaption(String(captionOverride || '').trim() || buildCaption(vehicle));
   const check = verifyCaption(caption);
   if (!check.ok) caption = fixCaption(caption);

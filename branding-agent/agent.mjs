@@ -69,6 +69,11 @@ function pickFont(candidates) {
 const fonts = {
   heading: pickFont([
     'C:/Windows/Fonts/georgia.ttf',
+    '/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf',
+    '/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf',
+  ]),
+  headingBold: pickFont([
+    'C:/Windows/Fonts/georgiab.ttf',
     '/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf',
     '/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf',
   ]),
@@ -76,6 +81,11 @@ const fonts = {
     'C:/Windows/Fonts/arial.ttf',
     '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
     '/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf',
+  ]),
+  bodyBold: pickFont([
+    'C:/Windows/Fonts/arialbd.ttf',
+    '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+    '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf',
   ]),
 };
 /* Copy fonts next to the agent data dir and reference them RELATIVELY in
@@ -92,7 +102,10 @@ function localFont(absPath) {
     return `fonts/${path.basename(absPath)}`;
   } catch { return ''; }
 }
-const localFonts = { heading: localFont(fonts.heading), body: localFont(fonts.body) };
+const localFonts = {
+  heading: localFont(fonts.heading), body: localFont(fonts.body),
+  headingBold: localFont(fonts.headingBold), bodyBold: localFont(fonts.bodyBold),
+};
 
 async function probe(file) {
   const j = JSON.parse(await execOut('ffprobe', ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', file]));
@@ -104,8 +117,8 @@ async function probe(file) {
   };
 }
 
-/** Render one branded file. opts: {input, output, brand:{slogan,cta,introSeconds,outroSeconds,watermark}, forceFormat} */
-export async function renderBranded({ input, output, brand = {}, forceFormat = '' }) {
+/** Render one branded file. opts: {input, output, brand:{...}, forceFormat, vehicle:{brand,model,year,price,currency,location}} */
+export async function renderBranded({ input, output, brand = {}, forceFormat = '', vehicle = null }) {
   if (!fs.existsSync(LOGO_PATH)) throw new Error(`Transparent logo not found at ${LOGO_PATH}`);
   const meta = await probe(input);
   const det = forceFormat === 'shorts'
@@ -119,6 +132,8 @@ export async function renderBranded({ input, output, brand = {}, forceFormat = '
     mainDuration: meta.durationSec, hasAudio: meta.hasAudio, watermark: brand.watermark !== false,
     slogan: brand.slogan || BRAND.slogan, cta: brand.cta || BRAND.cta, siteText: BRAND.siteText,
     fontFile: localFonts.body, headingFontFile: localFonts.heading || localFonts.body,
+    headingBoldFontFile: localFonts.headingBold, bodyBoldFontFile: localFonts.bodyBold,
+    vehicle,
   });
   await run('ffmpeg', [
     '-y', '-i', input,
@@ -159,7 +174,7 @@ export async function renderThumbnail({ sourceUrl, output }) {
   const graph = `[0:v]scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,setsar=1[bg];` +
     `[1:v]scale=170:-1:flags=lanczos,format=rgba[lg];` +
     `[bg][lg]overlay=28:H-h-28:format=auto,` +
-    `drawtext=${fontOpt}text='${BRAND.siteText}':fontsize=44:fontcolor=white:x=W-text_w-40:y=H-text_h-44:box=1:boxcolor=black@0.5:boxborderw=12,format=yuvj420p[out]`;
+    `drawtext=${fontOpt}text='${BRAND.siteText}':fontsize=58:fontcolor=white:x=W-text_w-40:y=H-text_h-48:box=1:boxcolor=black@0.5:boxborderw=16,format=yuvj420p[out]`;
   /* seek to 1.5s for video posters; retry from frame 0 for still images
    * (seeking past a still image's duration yields zero frames) */
   const attempt = async (seek) => {
@@ -201,6 +216,7 @@ async function processJob(job, payload) {
     const result = await renderBranded({
       input: srcPath, output: outPath,
       brand: payload.brand || {}, forceFormat: String(payload.format || ''),
+      vehicle: payload.vehicle && typeof payload.vehicle === 'object' ? payload.vehicle : null,
     });
     let url = null;
     try { url = await uploadToStorage(outPath, payload.vehicleId, payload.slug || payload.vehicleLabel); } catch (e) { job.storageError = String(e.message || e).slice(0, 300); }

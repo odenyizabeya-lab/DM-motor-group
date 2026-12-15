@@ -22,43 +22,66 @@ export const BRAND = {
   promo: 'Looking for your dream car? Search Google for DMMotorGroup.com, visit our website, explore our available vehicles and find the right car for you!',
   /* outro-card rendering of the promo sentence (two centred lines) */
   promoLines: [
-    'Looking for your dream car?',
-    'Search Google for DMMotorGroup.com and explore our vehicles.',
+    'LOOKING TO BUY A VEHICLE?',
+    'SEARCH DM MOTOR GROUP ON GOOGLE',
+    'OR VISIT DMMOTORGROUP.COM',
   ],
   /* big call-to-action shown large on intro + outro cards */
   bigPromo: 'Search DM Motor Group on Google, visit dmmotorgroup.com, and buy your car today!',
   bigPromoLines: [
     'SEARCH DM MOTOR GROUP ON GOOGLE',
-    'VISIT DMMOTORGROUP.COM TO BUY YOUR CAR',
+    'OR VISIT DMMOTORGROUP.COM',
   ],
   /* full promotional block (description/first comment; video cards use the
    * emoji-free lines below — video fonts cannot render colour emoji) */
   promoBlock: [
-    '🚘 Looking to Buy a Vehicle?',
+    '🚘 LOOKING TO BUY A VEHICLE?',
     '',
-    'Find us on Google! Simply type DM Motor Group into Google Search or enter our official website address exactly as shown below:👇',
+    'SEARCH DM MOTOR GROUP ON GOOGLE',
+    'OR VISIT 👇',
     '',
     '🌐  dmmotorgroup.com',
     '',
-    'Your destination for cars, SUVs, luxury vehicles, sports cars, pickup trucks, vans, commercial vehicles and much more!',
+    'CARS • SUVs • LUXURY VEHICLES • SPORTS CARS • PICKUP TRUCKS • VANS • COMMERCIAL VEHICLES',
     '',
-    'DM MOTOR GROUP – YOUR NEXT VEHICLE STARTS HERE!',
+    'DM MOTOR GROUP',
+    'YOUR NEXT VEHICLE STARTS HERE!',
   ].join('\n'),
+  /* card copy (intro/outro) — big, bold, readable on a phone screen */
   cardLines: {
-    introHead: 'Looking to Buy a Vehicle?',
-    introFind: 'Find us on Google — simply type DM Motor Group into Google Search',
-    outroDest1: 'Your destination for cars, SUVs, luxury vehicles, sports cars,',
-    outroDest2: 'pickup trucks, vans, commercial vehicles and much more!',
+    introHead: 'LOOKING TO BUY A VEHICLE?',
+    introSearch: 'SEARCH DM MOTOR GROUP ON GOOGLE',
+    introOrVisit: 'OR VISIT',
+    outroDest1: 'CARS • SUVs • LUXURY VEHICLES',
+    outroDest2: 'SPORTS CARS • PICKUP TRUCKS',
+    outroDest3: 'VANS • COMMERCIAL VEHICLES',
     outroFinal: 'DM MOTOR GROUP – YOUR NEXT VEHICLE STARTS HERE!',
   },
-  /* big promotional panel drawn on the vehicle footage itself (middle of
-   * frame, gentle float + fade edges; emoji-free for video fonts) */
-  footageLines: [
-    { text: 'LOOKING TO BUY A VEHICLE?', color: 'white', fsW: 0.03, offH: -0.105, head: true },
-    { text: 'Search DM Motor Group on Google or visit:', color: 'white@0.95', fsW: 0.02, offH: -0.05 },
-    { text: 'dmmotorgroup.com', color: '0xE3B341', fsW: 0.04, offH: 0.012 },
-    { text: 'Cars • SUVs • Luxury Vehicles • Sports Cars • Pickup Trucks • Vans • Commercial Vehicles.', color: 'white@0.95', fsW: 0.0165, offH: 0.082 },
-    { text: 'DM MOTOR GROUP – YOUR NEXT VEHICLE STARTS HERE!', color: '0xC5A253', fsW: 0.024, offH: 0.138 },
+  categoriesLines: [
+    'CARS • SUVs • LUXURY VEHICLES',
+    'SPORTS CARS • PICKUP TRUCKS',
+    'VANS • COMMERCIAL VEHICLES',
+  ],
+  /* Promotional sequence drawn on the vehicle footage (staged messages,
+   * each fading in/out in turn — see buildFilterGraph). Emoji-free for
+   * video fonts. Font sizes are fractions of the canvas width and are
+   * auto-fitted per line so nothing ever overflows the frame. */
+  footageWindows: [
+    { lines: [{ text: 'LOOKING TO BUY A VEHICLE?', fsW: 0.056, color: 'white', head: true, bold: true }] },
+    { lines: [
+      { text: 'SEARCH DM MOTOR GROUP ON GOOGLE', fsW: 0.046, color: 'white', head: true, bold: true },
+      { text: 'OR VISIT', fsW: 0.038, color: 'white@0.92', head: false, bold: true },
+    ] },
+    { lines: [{ text: 'dmmotorgroup.com', fsW: 0.082, color: '0xE3B341', head: false, bold: true }] },
+    { lines: [
+      { text: 'CARS • SUVs • LUXURY VEHICLES', fsW: 0.044, color: 'white@0.96', head: false, bold: true },
+      { text: 'SPORTS CARS • PICKUP TRUCKS', fsW: 0.044, color: 'white@0.96', head: false, bold: true },
+      { text: 'VANS • COMMERCIAL VEHICLES', fsW: 0.044, color: 'white@0.96', head: false, bold: true },
+    ] },
+    { lines: [
+      { text: 'DM MOTOR GROUP', fsW: 0.062, color: '0xC5A253', head: true, bold: true },
+      { text: 'YOUR NEXT VEHICLE STARTS HERE!', fsW: 0.044, color: 'white', head: false, bold: true },
+    ] },
   ],
   site: 'https://dmmotorgroup.com',
   siteText: 'dmmotorgroup.com',
@@ -215,7 +238,8 @@ export function buildFilterGraph({
   introSeconds = 2.5, outroSeconds = 3,
   mainDuration = 0, hasAudio = true, watermark = true,
   slogan = BRAND.slogan, cta = BRAND.cta, siteText = BRAND.siteText,
-  fontFile = '', headingFontFile = '',
+  fontFile = '', headingFontFile = '', headingBoldFontFile = '', bodyBoldFontFile = '',
+  vehicle = null,
 } = {}) {
   const W = Math.round(canvasW), H = Math.round(canvasH);
   const intro = Math.max(0, Number(introSeconds) || 0);
@@ -226,16 +250,47 @@ export function buildFilterGraph({
   const escFont = (p) => String(p).replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
   const fontOpt = fontFile ? `fontfile=${escFont(fontFile)}:` : '';
   const headFontOpt = headingFontFile ? `fontfile=${escFont(headingFontFile)}:` : fontOpt;
-  const sloganFs = Math.max(20, Math.round(W * 0.026));
-  const ctaFs = Math.max(18, Math.round(W * 0.022));
-  const siteFs = Math.max(14, Math.round(W * 0.013));
-  const logoBigW = Math.round(W * 0.52);
+  const bodyBoldOpt = bodyBoldFontFile ? `fontfile=${escFont(bodyBoldFontFile)}:` : fontOpt;
+  const headBoldOpt = headingBoldFontFile ? `fontfile=${escFont(headingBoldFontFile)}:` : headFontOpt;
+  const fontFor = (head, bold) => head ? (bold ? headBoldOpt : headFontOpt) : (bold ? bodyBoldOpt : fontOpt);
+  const isShorts = H > W;
+  const logoBigW = Math.round(Math.min(W * 0.36, H * 0.3));
   const wmW = Math.round(W * 0.11);
   const margin = Math.round(W * 0.013);
-  const wmLabelY = 24 + wmW + 8; /* transparent logo is square, so its rendered height == its width */
 
-  const drawLine = (text, yExpr, color, fs, useHead) =>
-    `drawtext=${useHead ? headFontOpt : fontOpt}text='${escDraw(text)}':fontsize=${fs}:fontcolor=${color}:x=(w-text_w)/2:y=${yExpr}`;
+  /* Auto-fit: never let a line overflow the frame (bold serif glyphs avg
+   * ~0.70 of the font size; keep text within ~88% of the width with the
+   * place box inside ~91% — verified against rendered frames). */
+  const fitFs = (text, targetFsW) =>
+    Math.max(13, Math.round(W * Math.min(targetFsW, 1.28 / Math.max(1, String(text).length))));
+
+  /* One centred drawtext at an absolute Y. win=[start,end] adds a gentle
+   * 0.55s fade-in/out inside the window and disables the line outside it. */
+  const drawAt = (text, { fs, color, head = false, bold = false, y, win = null, boxAlpha = 0 }) => {
+    let s = `drawtext=${fontFor(head, bold)}text='${escDraw(text)}':fontsize=${fs}:fontcolor=${color}:x=(w-text_w)/2:y=${Math.round(y)}`;
+    if (win) {
+      const [a, b] = win; const f = 0.55;
+      s += `:enable='between(t,${a.toFixed(2)},${b.toFixed(2)})':alpha='max(0,min(1,min((t-${a.toFixed(2)})/${f},(${b.toFixed(2)}-t)/${f})))'`;
+    }
+    if (boxAlpha > 0) s += `:box=1:boxcolor=black@${boxAlpha}:boxborderw=${Math.max(8, Math.round(W * 0.012))}`;
+    return s;
+  };
+
+  /* A centred block of card lines starting at y0, uniformly shrunk if its
+   * height would run past the safe bottom margin. */
+  const cardBlock = (lines, y0) => {
+    const items = lines.map((l) => ({ ...l, fs: fitFs(l.text, l.fsW) }));
+    const total = items.reduce((s0, l) => s0 + l.fs * 1.3, 0);
+    const avail = Math.max(50, Math.round(H * 0.96) - y0);
+    const scale = total > avail ? avail / total : 1;
+    let y = y0; const draws = [];
+    for (const l of items) {
+      const fs = Math.max(13, Math.round(l.fs * scale));
+      draws.push(drawAt(l.text, { fs, color: l.color, head: l.head, bold: l.bold, y }));
+      y += fs * 1.3;
+    }
+    return draws.join(',');
+  };
 
   const fadeSeg = (segDur, tag) => {
     const parts = [`fade=t=in:st=0:d=0.4`];
@@ -258,63 +313,97 @@ export function buildFilterGraph({
     chains.push(`[lgW]scale=${wmW}:-1:flags=lanczos,format=rgba,colorchannelmixer=aa=0.85${trimWm}[wm]`);
   }
 
-  /* ---- intro card ---- */
+  /* ---- intro card: logo on top, then the big message block ---- */
   if (intro > 0) {
     chains.push(`color=c=0x0A0B0D:s=${W}x${H}:r=${fps}:d=${intro}[bgI]`);
     chains.push(`[lgI]scale=${logoBigW}:-1:flags=lanczos,format=rgba,trim=end=${intro.toFixed(3)},setpts=PTS-STARTPTS[lgIs]`);
-    const logoYOffset = Math.round(H * 0.14);
-    const bigFs = Math.max(26, Math.round(W * 0.032));
-    const smallFs = Math.max(15, Math.round(W * 0.017));
+    const introLines = [
+      { text: BRAND.cardLines.introHead, fsW: 0.058, color: 'white', head: true, bold: true },
+      { text: BRAND.cardLines.introSearch, fsW: 0.046, color: 'white', head: false, bold: true },
+      { text: BRAND.cardLines.introOrVisit, fsW: 0.038, color: 'white@0.92', head: false, bold: true },
+      { text: siteText, fsW: 0.082, color: '0xE3B341', head: false, bold: true },
+      { text: slogan, fsW: 0.027, color: '0xE8EAEE', head: true, bold: false },
+    ];
     chains.push(
-      `[bgI][lgIs]overlay=(W-w)/2:(H-h)/2-${logoYOffset}:format=auto:eof_action=endall,` +
-      `${drawLine(slogan, `(h-text_h)/2+${Math.round(H * 0.2)}`, '0xE8EAEE', sloganFs, true)},` +
-      `${drawLine(BRAND.cardLines.introHead, `(h-text_h)/2+${Math.round(H * 0.255)}`, 'white', Math.round(sloganFs * 0.85), false)},` +
-      `${drawLine(BRAND.cardLines.introFind, `(h-text_h)/2+${Math.round(H * 0.295)}`, 'white@0.9', smallFs, false)},` +
-      `${drawLine(siteText, `(h-text_h)/2+${Math.round(H * 0.345)}`, '0xC5A253', bigFs, false)},` +
+      `[bgI][lgIs]overlay=(W-w)/2:${Math.round(H * 0.045)}:format=auto:eof_action=endall,` +
+      `${cardBlock(introLines, Math.round(H * (isShorts ? 0.34 : 0.4)))},` +
       `format=yuv420p,settb=AVTB[introRaw]`,
     );
     chains.push(`[introRaw]${fadeSeg(intro, '').replace(/^,/, '')}[introV]`);
   }
 
-  /* ---- main segment: contained scale/pad, watermark top-right (never centre/bottom) ---- */
+  /* ---- main segment: contained scale/pad, watermark top-right ---- */
   let mainChain = `[0:v]scale=${W}:${H}:force_original_aspect_ratio=decrease:flags=lanczos,fps=${fps},pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:color=0x0A0B0D,setsar=1,settb=AVTB`;
   if (dur > 0) mainChain += `,trim=end=${dur.toFixed(3)},setpts=PTS-STARTPTS`;
   if (watermark) {
     mainChain += `[mainBg];[mainBg][wm]overlay=W-w-${margin}:24:format=auto:eof_action=endall`;
-    /* PROMOTIONAL PANEL ON THE FOOTAGE: the full DM Motor Group message
-     * big and bold in the middle of the frame, over a subtle transparent
-     * dark background per line. The whole block floats smoothly up and
-     * down (gentle sine, 5s period) and fades in/out over the first/last
-     * second of the main segment. The website address is the largest
-     * line. Replaces the old single-pill banner (same message, bigger). */
-    const floatAmp = Math.round(H * 0.018);
-    const fadeExpr = dur > 2 ? `:alpha='if(lt(t,1),t,if(gt(t,${(dur - 1).toFixed(3)}),${(dur - 1).toFixed(3)}-t,1))'` : '';
-    const promoDraws = BRAND.footageLines.map((ln) => {
-      const fs = Math.max(15, Math.round(W * ln.fsW));
-      const yOff = Math.round(H * ln.offH);
-      const yExpr = `(h-text_h)/2+${yOff}+${floatAmp}*sin(2*PI*t/5)`;
-      return `drawtext=${ln.head ? headFontOpt : fontOpt}text='${escDraw(ln.text)}':fontsize=${fs}:fontcolor=${ln.color}:x=(w-text_w)/2:y='${yExpr}'${fadeExpr}:box=1:boxcolor=black@0.38:boxborderw=14`;
-    }).join(',');
-    chains.push(mainChain + `,${promoDraws},format=yuv420p[mainRaw]`);
-  } else {
-    chains.push(mainChain + `,format=yuv420p[mainRaw]`);
+  }
+  /* PROMOTIONAL OVERLAYS ON THE FOOTAGE (big, staged, smooth fades):
+   *  1) Vehicle block at the top for the first seconds — this vehicle's
+   *     own name, FOR SALE line and real price from the listing.
+   *  2) Promotional sequence in the lower centre — one message at a time
+   *     (headline -> Google search -> website -> categories -> brand),
+   *     each fading gently in and out, then a slim website banner for
+   *     the rest of the video. Shorts anchor higher (platform UI covers
+   *     the bottom); every size auto-fits the frame width. */
+  {
+    const draws = [];
+    const vName = vehicle ? [vehicle.brand, vehicle.model, vehicle.year].filter(Boolean).join(' ').toUpperCase().slice(0, 46) : '';
+    const locRaw = vehicle && vehicle.location ? String(vehicle.location) : '';
+    const vSub = vehicle ? (/usa|united states/i.test(locRaw) || !locRaw ? 'FOR SALE IN USA' : `FOR SALE IN ${locRaw.toUpperCase()}`.slice(0, 42)) : '';
+    const vPrice = vehicle ? (Number(vehicle.price) > 0 ? `${vehicle.currency || 'USD'} ${Number(vehicle.price).toLocaleString('en-US')}` : 'PRICE ON REQUEST') : '';
+    if (vName) {
+      const vEnd = dur > 0 ? (dur < 20 ? Math.max(4.5, dur * 0.5) : 7.3) : 7.3;
+      const vWin = [0.3, vEnd];
+      const nameFs = fitFs(vName, 0.054);
+      const subFs = fitFs(vSub, 0.034);
+      const priceFs = fitFs(vPrice, 0.05);
+      const top0 = Math.round(H * (isShorts ? 0.125 : 0.09));
+      draws.push(drawAt(vName, { fs: nameFs, color: 'white', head: true, bold: true, y: top0, win: vWin, boxAlpha: 0.45 }));
+      draws.push(drawAt(vSub, { fs: subFs, color: 'white@0.95', head: false, bold: true, y: top0 + nameFs * 1.25, win: vWin, boxAlpha: 0.4 }));
+      draws.push(drawAt(vPrice, { fs: priceFs, color: '0xE3B341', head: false, bold: true, y: top0 + nameFs * 1.25 + subFs * 1.3, win: vWin, boxAlpha: 0.45 }));
+    }
+    const baseWins = [[0.9, 3.4], [3.4, 6.1], [6.1, 8.6], [8.6, 11.3], [11.3, 14.0]];
+    const k = dur > 0 && dur < 20 ? Math.max(0.5, dur / 20) : 1;
+    const wins = baseWins.map(([a, b]) => [a * k, b * k]);
+    const centerY = Math.round(H * (isShorts ? 0.42 : 0.66));
+    BRAND.footageWindows.forEach((winDef, wi) => {
+      const sizes = winDef.lines.map((ln) => fitFs(ln.text, ln.fsW));
+      const blockH = sizes.reduce((s0, fs) => s0 + fs * 1.28, 0);
+      let top = centerY - blockH / 2;
+      top = Math.max(Math.round(H * 0.24), Math.min(top, Math.round(H * 0.94) - blockH));
+      let y = top;
+      winDef.lines.forEach((ln, li) => {
+        draws.push(drawAt(ln.text, { fs: sizes[li], color: ln.color, head: ln.head, bold: ln.bold, y, win: wins[wi], boxAlpha: 0.45 }));
+        y += sizes[li] * 1.28;
+      });
+    });
+    const slimStart = 14.0 * k;
+    const slimEnd = dur > 0 ? Math.max(slimStart + 1, dur - 1.2) : 9999;
+    if (slimEnd > slimStart + 1) {
+      draws.push(drawAt(siteText, {
+        fs: fitFs(siteText, 0.04), color: '0xE3B341', head: false, bold: true,
+        y: Math.round(H * (isShorts ? 0.70 : 0.905)), win: [slimStart, slimEnd], boxAlpha: 0.45,
+      }));
+    }
+    chains.push(mainChain + (watermark ? '' : '') + `,${draws.join(',')},format=yuv420p[mainRaw]`);
   }
   chains.push(`[mainRaw]${dur > 0.9 ? fadeSeg(dur, '').replace(/^,/, '') : 'null'}[mainV]`);
 
-  /* ---- outro card ---- */
+  /* ---- outro card: brand, promise, categories, big website, slogan ---- */
   if (outro > 0) {
     chains.push(`color=c=0x0A0B0D:s=${W}x${H}:r=${fps}:d=${outro}[bgO]`);
     chains.push(`[lgO]scale=${logoBigW}:-1:flags=lanczos,format=rgba,trim=end=${outro.toFixed(3)},setpts=PTS-STARTPTS[lgOs]`);
-    const promoFs = Math.max(15, Math.round(W * 0.017));
-    const bigFsO = Math.max(24, Math.round(W * 0.027));
+    const outroLines = [
+      { text: 'DM MOTOR GROUP', fsW: 0.075, color: '0xC5A253', head: true, bold: true },
+      { text: 'YOUR NEXT VEHICLE STARTS HERE!', fsW: 0.046, color: 'white', head: false, bold: true },
+      ...BRAND.categoriesLines.map((text) => ({ text, fsW: 0.044, color: 'white@0.95', head: false, bold: true })),
+      { text: siteText, fsW: 0.082, color: '0xE3B341', head: false, bold: true },
+      { text: slogan, fsW: 0.027, color: '0xE8EAEE', head: true, bold: false },
+    ];
     chains.push(
-      `[bgO][lgOs]overlay=(W-w)/2:(H-h)/2-${Math.round(H * 0.16)}:format=auto:eof_action=endall,` +
-      `${drawLine(slogan, `(h-text_h)/2+${Math.round(H * 0.16)}`, '0xE8EAEE', sloganFs, true)},` +
-      `${drawLine(cta, `(h-text_h)/2+${Math.round(H * 0.21)}`, '0xC5A253', ctaFs, false)},` +
-      `${drawLine(BRAND.cardLines.outroDest1, `(h-text_h)/2+${Math.round(H * 0.265)}`, 'white@0.92', promoFs, false)},` +
-      `${drawLine(BRAND.cardLines.outroDest2, `(h-text_h)/2+${Math.round(H * 0.3)}`, 'white@0.92', promoFs, false)},` +
-      `${drawLine(BRAND.cardLines.outroFinal, `(h-text_h)/2+${Math.round(H * 0.355)}`, '0xC5A253', bigFsO, false)},` +
-      `${drawLine(siteText, `(h-text_h)/2+${Math.round(H * 0.405)}`, 'white', Math.round(siteFs * 1.4), false)},` +
+      `[bgO][lgOs]overlay=(W-w)/2:${Math.round(H * 0.045)}:format=auto:eof_action=endall,` +
+      `${cardBlock(outroLines, Math.round(H * (isShorts ? 0.34 : 0.4)))},` +
       `format=yuv420p,settb=AVTB[introRawO]`,
     );
     chains.push(`[introRawO]${fadeSeg(outro, '').replace(/^,/, '')}[outroV]`);
