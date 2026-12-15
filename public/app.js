@@ -3629,7 +3629,7 @@ async function checkoutModal(v) {
       <div>
         <div style="font-size:12.5px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-faint)">Vehicle</div>
         <div style="font-size:17px;font-weight:700">${esc(v.brand)} ${esc(v.model)} ${yearText(v)}</div>
-        <div style="font-size:14.5px;color:var(--ink-dim)">VIN: ${esc(v.vin || '—')}</div>
+        <div style="font-size:14.5px;color:var(--ink-dim)">VIN: ${esc(realSpec(v.vin) || '—')}</div>
       </div>
     </div>
 
@@ -3756,9 +3756,9 @@ async function viewCheckout(m, sp) {
                 <div><dt>Make / model</dt><dd>${esc(v.brand)} ${esc(v.model)}</dd></div>
                 <div><dt>Year</dt><dd>${esc(yearText(v))}</dd></div>
                 ${mileageText(v) ? `<div><dt>Mileage</dt><dd>${mileageText(v)}</dd></div>` : ''}
-                ${v.vin ? `<div><dt>VIN</dt><dd>${esc(v.vin)}</dd></div>` : ''}
+                ${realSpec(v.vin) ? `<div><dt>VIN</dt><dd>${esc(realSpec(v.vin))}</dd></div>` : ''}
                 <div><dt>Confirmed price</dt><dd><b>${fmtMoney(price, cur)}</b></dd></div>
-                ${v.location ? `<div><dt>Location</dt><dd>${esc(v.location)}</dd></div>` : ''}
+                ${realSpec(v.location) ? `<div><dt>Location</dt><dd>${esc(realSpec(v.location))}</dd></div>` : ''}
               </dl>
             </div>
           </div>
