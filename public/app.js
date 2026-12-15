@@ -3377,6 +3377,9 @@ const cleanSpec = (x) => String(x == null ? '' : x)
   .replace(/\s*\(([^)]*)\)/g, (m, inner) => (/not (legible|visible|confirmed|verified)|footage|unknown/i.test(inner) ? '' : m))
   .replace(/\s*[-–]\s*(?:shown in the footage|per listing)/gi, '').trim();
 const realSpec = (x) => (isUnknownSpec(x) ? '' : cleanSpec(x));
+/* a real VIN from any of this vehicle's own records — never a marker or
+ * "held on documents" note, and never invented */
+const realVin = (...vals) => vals.map((x) => realSpec(x)).find((x) => x && !/held on/i.test(x) && x.length >= 5) || '';
 const cleanText = (x) => String(x == null ? '' : x).replace(new RegExp('\\bnot\\s+verified\\s*:?[^.\\n]*', 'gi'), '').replace(/\s{2,}/g, ' ').trim();
 const nvCell = (x) => `<span class="chip">${esc(String(x))}</span>`;
 const dRow = (k, x) => {
@@ -3553,7 +3556,7 @@ async function renderVehicleDetails(slug, v) {
     ['Number of doors', v.doors || (v.spec && v.spec.doors)], ['Number of seats', v.seats || (v.spec && v.spec.seats)],
     ['Exterior colour', v.exteriorColor], ['Interior colour', v.interiorColor], ['Condition', v.condition],
     ['Registration year', v.registrationYear || (v.spec && v.spec.registrationYear)],
-    ['Registration', v.registration], ['VIN', v.vin], ['Chassis number', v.chassisNumber || (v.spec && v.spec.chassisNumber)],
+    ['Registration', v.registration], ['VIN', realVin(v.vin, v.spec && v.spec.vin)], ['Chassis number', v.chassisNumber || (v.spec && v.spec.chassisNumber)],
     ['Country of origin', v.countryOfOrigin || (v.spec && v.spec.countryOfOrigin)],
     ['Location', v.location],
     ['Market price', v.marketPrice > 0 ? fmtMoney(Number(v.marketPrice), v.currency || 'USD') : ''],
@@ -3837,7 +3840,7 @@ async function checkoutModal(v) {
       <div>
         <div style="font-size:12.5px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-faint)">Vehicle</div>
         <div style="font-size:17px;font-weight:700">${esc(v.brand)} ${esc(v.model)} ${yearText(v)}</div>
-        <div style="font-size:14.5px;color:var(--ink-dim)">VIN: ${esc(realSpec(v.vin) || '—')}</div>
+        <div style="font-size:14.5px;color:var(--ink-dim)">VIN: ${esc(realVin(v.vin, v.spec && v.spec.vin) || '—')}</div>
       </div>
     </div>
 
@@ -3964,7 +3967,7 @@ async function viewCheckout(m, sp) {
                 <div><dt>Make / model</dt><dd>${esc(v.brand)} ${esc(v.model)}</dd></div>
                 <div><dt>Year</dt><dd>${esc(yearText(v))}</dd></div>
                 ${mileageText(v) ? `<div><dt>Mileage</dt><dd>${mileageText(v)}</dd></div>` : ''}
-                ${realSpec(v.vin) ? `<div><dt>VIN</dt><dd>${esc(realSpec(v.vin))}</dd></div>` : ''}
+                ${realVin(v.vin, v.spec && v.spec.vin) ? `<div><dt>VIN</dt><dd>${esc(realVin(v.vin, v.spec && v.spec.vin))}</dd></div>` : ''}
                 <div><dt>Confirmed price</dt><dd><b>${fmtMoney(price, cur)}</b></dd></div>
                 ${realSpec(v.location) ? `<div><dt>Location</dt><dd>${esc(realSpec(v.location))}</dd></div>` : ''}
               </dl>
@@ -5454,7 +5457,7 @@ async function viewVehicle(m) {
           </div>
         </div>
         <div class="vd-trust-row">
-          <span><i aria-hidden="true">${vdIco.shield}</i>${(isInspected || realSpec(v.vin)) ? 'Verified Vehicle' : 'Dealership Listed'}</span>
+          <span><i aria-hidden="true">${vdIco.shield}</i>${(isInspected || realVin(v.vin, v.spec && v.spec.vin, vdSpec.vin)) ? 'Verified Vehicle' : 'Dealership Listed'}</span>
           <span><i aria-hidden="true">${vdIco.lock}</i>${av.buyable ? 'Secure Purchase' : 'Secure Enquiry'}</span>
           <span><i aria-hidden="true">${vdIco.trust}</i>Trusted Dealer</span>
           <span><i aria-hidden="true">${vdIco.headset}</i>Customer Support</span>
@@ -5511,7 +5514,7 @@ async function viewVehicle(m) {
             ['Transmission', v.transmission], ['Drivetrain', v.drivetrain || (v.spec && v.spec.drivetrain)], ['Fuel type', v.fuel],
             ['Body type', v.bodyType], ['Number of doors', v.doors || (v.spec && v.spec.doors)], ['Number of seats', v.seats || (v.spec && v.spec.seats)],
             ['Exterior colour', v.exteriorColor], ['Interior colour', v.interiorColor],
-            ['VIN', realSpec(v.vin)],
+            ['VIN', realVin(v.vin, v.spec && v.spec.vin, vdSpec.vin)],
             ['Chassis number', v.chassisNumber || (v.spec && v.spec.chassisNumber)],
             ['Registration year', v.registrationYear || (v.spec && v.spec.registrationYear)],
             ['Condition', v.condition], ['Registration', v.registration],
@@ -5520,7 +5523,7 @@ async function viewVehicle(m) {
           ].map(([k, x]) => [k, realSpec(x)]).filter(([, x]) => x !== '').map(([k, x]) => `<tr><td>${esc(k)}</td><td>${partAnchor(v, k, x)}</td></tr>`).join('')
         }</table></div>
         <div>
-          ${realSpec(v.vin) ? `<div class="note" style="margin-top:0"><b>VIN ${esc(realSpec(v.vin))}</b> <button class="btn btn-ghost sm" id="copyVin" style="border:0;padding:2px 8px">copy</button><br>Copy the VIN and check it with any official history provider — our documentation matches it.</div>` : ''}
+          ${realVin(v.vin, v.spec && v.spec.vin, vdSpec.vin) ? `<div class="note" style="margin-top:0"><b>VIN ${esc(realVin(v.vin, v.spec && v.spec.vin, vdSpec.vin))}</b> <button type="button" class="btn btn-ghost sm" id="copyVin" style="border:0;padding:2px 8px">copy</button><br>Copy the VIN and check it with any official history provider — our documentation matches it.</div>` : `<div class="note" style="margin-top:0">The VIN for this vehicle is held on its registration documents and will be issued with the vehicle papers.</div>`}
           <table class="spec-table">
             ${realSpec(v.ownershipInfo) ? `<tr><td>Ownership</td><td>${esc(realSpec(v.ownershipInfo))}</td></tr>` : ''}
             <tr><td>Inspection</td><td>${esc(v.inspectionStatus === 'none' ? 'Report available on request' : (v.inspectionStatus === 'third_party_inspected' ? 'Third-party inspected' : 'Dealership 150-point inspected'))}</td></tr>
@@ -5743,7 +5746,7 @@ async function viewVehicle(m) {
       upd();
     })();
     $('#btnShare') && ($('#btnShare').onclick = () => shareVehicle(v));
-    $('#copyVin') && ($('#copyVin').onclick = async () => { await navigator.clipboard.writeText(v.vin); toast('VIN copied.'); });
+    $('#copyVin') && ($('#copyVin').onclick = async () => { await navigator.clipboard.writeText(realVin(v.vin, v.spec && v.spec.vin, vdSpec.vin)); toast('VIN copied.'); });
     $$('.spec-2col').forEach((el) => {
       if (window.innerWidth < 760) { el.style.gridTemplateColumns = '1fr'; el.style.gap = '18px'; }
     });
@@ -5971,7 +5974,7 @@ async function viewAccount(_m, sp) {
           <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:14px">
             <div>
               <b style="font-size:17px">${esc(v.brand || 'Vehicle')} ${esc(v.model || '')} ${v.year ? v.year : ''}</b>
-              ${realSpec(v.vin) ? `<div style="font-size:13.5px;color:var(--ink-faint)">VIN ${esc(realSpec(v.vin))} · ${esc(v.slug || '')}</div>` : ''}
+              ${realVin(v.vin, v.spec && v.spec.vin) ? `<div style="font-size:13.5px;color:var(--ink-faint)">VIN ${esc(realVin(v.vin, v.spec && v.spec.vin))} · ${esc(v.slug || '')}</div>` : ''}
             </div>
             <span class="status-pill ${p.status === 'completed' || p.status === 'paid' ? 'published' : 'draft'}">${statusLabel}</span>
           </div>
