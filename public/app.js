@@ -519,15 +519,12 @@ function watchPreviews(root = document) {
   });
 }
 /* ---------------- availability + Buy Now, one source of truth ----------------
-   A car can only be bought when it is published with a confirmed price. Every
-   other state (reserved, sold, draft, price not set) must say so visibly and
+   A car can only be bought when it is published with a confirmed price.
+   (Sold and reserved vehicles are removed from the public website entirely,
+   so they never reach this code.) Every other state must say so visibly and
    offer a real action - never a disabled button whose only explanation is a
    title tooltip, because phones do not show tooltips. */
 function vehicleAvailability(v) {
-  if (v.status === 'sold') return { key: 'sold', label: 'Sold', tone: 's', buyable: false, action: 'contact',
-    note: 'This vehicle has been sold. Sold listings stay online for transparency of our sales history.' };
-  if (v.status === 'reserved') return { key: 'reserved', label: 'Reserved', tone: 'r', buyable: false, action: 'contact',
-    note: 'This vehicle is reserved under an agreement with another buyer. Contact us if you would like to be notified should it become available again.' };
   /* Coming Soon is ONLY shown when an administrator explicitly chose it - it
      is never inferred from a video, a showroom entry or an import stage. */
   if (v.status === 'coming_soon') return { key: 'coming-soon', label: 'Coming Soon', tone: '', buyable: false, action: 'contact',
@@ -546,7 +543,7 @@ function vCard(v, opts = {}) {
   const fav = state.favourites.has(v.id);
   const inCmp = cmpList().some((x) => x.slug === v.slug);
   const av = vehicleAvailability(v);
-  const drives = v.status === 'reserved' ? `<span class="flag res">Reserved</span>` : v.status === 'sold' ? `<span class="flag sold">Sold</span>` : v.status === 'coming_soon' ? `<span class="flag">Coming Soon</span>` : (v.status === 'draft' || v.status === 'under_verification') ? `<span class="flag">Under Verification</span>` : '';
+  const drives = v.status === 'coming_soon' ? `<span class="flag">Coming Soon</span>` : (v.status === 'draft' || v.status === 'under_verification') ? `<span class="flag">Under Verification</span>` : '';
   const filmBadge = v.mainVideo ? '<span class="v-film"><span aria-hidden="true">▶</span> Film</span>' : '';
   return `<article class="vcard reveal" data-vid="${v.id}">
     <div class="ph vidph">
@@ -571,7 +568,7 @@ function vCard(v, opts = {}) {
         ${v.isFeatured && opts.offer ? '<span class="offer-tag">Special offer</span>' : ''}
       </div>
       <div class="foot">
-        <span class="avail card-avail ${av.tone}"><i></i>${esc(av.buyable ? 'AVAILABLE' : av.key === 'reserved' ? 'RESERVED' : av.key === 'sold' ? 'SOLD OUT' : av.label.toUpperCase())}</span>
+        <span class="avail card-avail ${av.tone}"><i></i>${esc(av.buyable ? 'AVAILABLE' : av.label.toUpperCase())}</span>
         <a class="btn btn-gold sm" href="/vehicles/${esc(v.slug)}">VIEW DETAILS</a>
       </div>
       <button type="button" class="btn btn-ghost sm card-share" data-act="share" data-slug="${esc(v.slug)}" data-brand="${esc(v.brand)}" data-model="${esc(v.model)}" data-year="${esc(v.year || '')}" data-price="${esc(Number(v.price) || 0)}" data-currency="${esc(v.currency || 'USD')}" aria-label="Share ${esc(`${v.brand} ${v.model} ${yearText(v)}`)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;flex:none"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg> SHARE VEHICLE</button>
@@ -1186,7 +1183,7 @@ function trackPromoClick(v, target = 'open') {
 function promoSlide(v) {
   const av = vehicleAvailability(v);
   const hasPrice = Number(v.price) > 0;
-  const statusText = av.buyable ? 'AVAILABLE' : av.key === 'reserved' ? 'RESERVED' : av.key === 'sold' ? 'SOLD OUT' : av.label.toUpperCase();
+  const statusText = av.buyable ? 'AVAILABLE' : av.label.toUpperCase();
   const cur = v.currency || 'USD';
   const priceText = hasPrice ? fmtMoney(Number(v.price), cur) : 'Price on request';
   const title = `${v.brand} ${v.model}`.trim();
@@ -1258,7 +1255,7 @@ async function viewPromotion(m) {
   const year = yearText(v);
   const titleText = `${v.brand} ${v.model}`.trim();
   const verified = av.buyable;
-  const statusText = av.buyable ? 'AVAILABLE' : av.key === 'reserved' ? 'RESERVED' : av.key === 'sold' ? 'SOLD OUT' : av.label.toUpperCase();
+  const statusText = av.buyable ? 'AVAILABLE' : av.label.toUpperCase();
   const photos = (v.media || []).filter((x) => x.type === 'image').map((x) => x.thumbUrl || x.url).filter(Boolean);
   const vids = (v.media || []).filter((x) => x.type === 'video').map((x) => x.url).filter(Boolean);
   const videoUrl = v.mainVideo || vids[0] || '';
@@ -1292,7 +1289,7 @@ async function viewPromotion(m) {
           <a class="btn btn-gold wide" id="btnExploreVehicle" href="/vehicles/${esc(v.slug)}">Explore Vehicle</a>
           ${av.buyable
             ? `<button type="button" class="btn btn-gold wide buy-now-btn" id="btnPromoBuyNow">Buy Now${hasPrice ? ` · ${fmtMoney(Number(v.price), cur)}` : ''}</button>`
-            : `<button type="button" class="btn btn-ghost wide" disabled title="${esc(av.key === 'reserved' ? 'This vehicle is reserved' : av.key === 'sold' ? 'This vehicle has been sold' : 'This vehicle is not available for online purchase')}">Buy Now — ${esc(statusText)}</button>`}
+            : `<button type="button" class="btn btn-ghost wide" disabled title="${esc('This vehicle is not available for online purchase')}">Buy Now — ${esc(statusText)}</button>`}
         </div>
         ${!verified ? `<p class="note" style="margin-top:14px;text-align:center">${esc(av.note || 'Purchasing is not available for this vehicle.')}</p>` : `<p class="muted" style="margin-top:14px;font-size:14px">The price shown is the confirmed selling price. Final delivery or registration costs are confirmed in writing before you commit.</p>`}
       </aside>
@@ -2966,7 +2963,7 @@ async function viewCheckout(m) {
   const cur = String(v.currency || 'USD');
   const unavailable = v.status !== 'published';
   if (unavailable || !(price > 0) || !v.id) {
-    const reason = v.status === 'sold' ? 'This vehicle has been sold.' : v.status === 'reserved' ? 'This vehicle is reserved for another buyer.' : v.status === 'coming_soon' ? 'This vehicle is coming soon and is not on sale yet.' : (v.status === 'draft' || v.status === 'under_verification') ? 'This listing is under verification and is not on sale yet.' : !(price > 0) ? 'The selling price has not been confirmed yet — our team will provide it before any payment is taken.' : 'This vehicle is not available for online purchase.';
+    const reason = v.status === 'coming_soon' ? 'This vehicle is coming soon and is not on sale yet.' : (v.status === 'draft' || v.status === 'under_verification') ? 'This listing is under verification and is not on sale yet.' : !(price > 0) ? 'The selling price has not been confirmed yet — our team will provide it before any payment is taken.' : 'This vehicle is not available for online purchase.';
     app.innerHTML = `<div class="wrap" style="padding:60px 0"><div class="err-card">
       <h2>Checkout unavailable</h2><p>${esc(reason)}</p>
       <p class="muted">Vehicle: ${esc(v.brand)} ${esc(v.model)} ${esc(yearText(v))}</p>
@@ -4345,20 +4342,13 @@ async function viewVehicle(m) {
         <div class="buy-panel">
           <div class="buy-panel-head">
             <div>
-              <span class="buy-eyebrow">${av.key === 'sold' ? 'SALES HISTORY' : 'PURCHASE'}</span>
-              <b>${av.key === 'sold' ? 'This vehicle has sold' : (Number(v.price) > 0 ? fmtMoney(Number(v.price), v.currency || 'USD') : 'Price on request')}</b>
+              <span class="buy-eyebrow">PURCHASE</span>
+              <b>${Number(v.price) > 0 ? fmtMoney(Number(v.price), v.currency || 'USD') : 'Price on request'}</b>
             </div>
             ${av.buyable ? `<span class="buy-secure"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg> Secure purchase</span>` : ''}
           </div>
           <div class="cta-stack">
-          ${av.key === 'sold' ? `
-            <div class="avail-panel s">
-              <span class="avail s"><i></i>SOLD OUT</span>
-              <p>This vehicle has been sold. Sold listings stay online for transparency of our sales history.</p>
-            </div>
-            <button type="button" class="btn btn-gold wide" id="btnSourceRequest">Request this vehicle</button>
-            <a class="btn btn-ghost wide" href="/contact">Contact the dealership</a>
-            <button type="button" class="btn btn-ghost wide" id="btnShare"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;flex:none"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg> Share Vehicle</button>` : av.buyable ? `
+          ${av.buyable ? `
             <button type="button" class="btn btn-gold wide buy-now-btn" id="btnBuyNow" title="Open secure checkout">PURCHASE NOW${Number(v.price) > 0 ? ` · ${fmtMoney(Number(v.price), v.currency || 'USD')}` : ''}</button>
             <button type="button" class="btn btn-gold wide" id="btnChatVehicle"><span class="wa-ico" aria-hidden="true"><svg viewBox="0 0 32 32"><path fill="#fff" d="M16 3.2C9.2 3.2 3.7 8.6 3.7 15.2c0 2.3.7 4.5 1.9 6.3L3.4 29l7.7-2c1.4.8 3.1 1.2 4.9 1.2 6.8 0 12.3-5.4 12.3-12S22.8 3.2 16 3.2zm0 22.2c-1.7 0-3.4-.5-4.9-1.3l-.4-.2-3.2.8.9-3.1-.3-.4a10 10 0 1 1 8.9 4.2zm5.6-7.5c-.3-.2-1.8-.9-2.1-1-.3-.1-.5-.2-.7.1l-1 1.2c-.2.2-.3.3-.6.1a9 9 0 0 1-2.7-1.7 10 10 0 0 1-1.9-2.3c-.2-.3 0-.5.1-.6l.5-.6c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-1-2.4c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.1 1.1-1.1 2.6s1.1 3.1 1.2 3.3c.2.2 2.1 3.2 5.2 4.5 2.1.9 2.5 1 3.4.8.5-.1 1.6-.7 1.8-1.3.2-.6.2-1 0-1.2l-2.4-1.1z"/></svg></span> Message DM Motor Group about this vehicle</button>
             <button type="button" class="btn btn-ghost wide" id="btnShare"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;flex:none"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg> Share Vehicle</button>
@@ -4573,7 +4563,6 @@ async function viewVehicle(m) {
     $('#btnStickyAsk') && ($('#btnStickyAsk').onclick = () => openVehicleChat(v));
     $('#btnBuyNow') && ($('#btnBuyNow').onclick = () => route(checkoutHref(v)));
     $('#btnAsk') && ($('#btnAsk').onclick = () => enquiryModal({ vehicleId: v.id, vehicleTitle: `${v.brand} ${v.model} ${yearText(v)}`, type: av.action === 'price' ? 'price' : 'question' }));
-    $('#btnSourceRequest') && ($('#btnSourceRequest').onclick = () => sourcingRequestModal(v));
     $('#btnShare') && ($('#btnShare').onclick = () => shareVehicle(v));
     $('#copyVin') && ($('#copyVin').onclick = async () => { await navigator.clipboard.writeText(v.vin); toast('VIN copied.'); });
     $$('.spec-2col').forEach((el) => {
