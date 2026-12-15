@@ -4809,6 +4809,53 @@ const FIN_STATUS_LABEL = {
   terms_offered: 'Lender terms offered', accepted: 'Terms accepted', order_created: 'Order created — down payment awaited', declined: 'Application declined',
 };
 const finStatusLabel = (s) => FIN_STATUS_LABEL[s] || (s || '').replace(/_/g, ' ');
+const finFreqProd = (b, existing = {}) => { const f = String(b.paymentFrequency ?? b.payment_frequency ?? existing.paymentFrequency ?? '').trim().toLowerCase(); return f === 'weekly' ? 'weekly' : 'monthly'; };
+function finCalcProd(amountFinanced, aprPercent, termMonths, frequency) {
+  const L = Math.max(0, Number(amountFinanced) || 0);
+  const rM = Math.max(0, Number(aprPercent) || 0) / 100 / 12;
+  const nM = Math.max(1, Math.round(Number(termMonths) || 12));
+  const monthly = rM > 0 ? (L * rM) / (1 - Math.pow(1 + rM, -nM)) : L / nM;
+  let periodic = Math.round(monthly * 100) / 100; let count = nM;
+  if (frequency === 'weekly') {
+    const rW = Math.pow(1 + rM, 12 / 52) - 1;
+    const nW = Math.max(1, Math.round((nM / 12) * 52));
+    const w = rW > 0 ? (L * rW) / (1 - Math.pow(1 + rW, -nW)) : L / nW;
+    periodic = Math.round(w * 100) / 100; count = nW;
+  }
+  const totalRepayment = Math.round(periodic * count * 100) / 100;
+  return { monthlyPayment: Math.round(monthly * 100) / 100, periodicPayment: periodic, paymentsCount: count, totalRepayment, totalInterest: Math.round((totalRepayment - L) * 100) / 100 };
+}
+function finSummaryProd(app) {
+  const terms = app.lenderTerms || null;
+  const frequency = terms ? (terms.paymentFrequency || app.paymentFrequency || 'monthly') : (app.paymentFrequency || 'monthly');
+  const calc = terms ? finCalcProd(app.amountFinanced, terms.aprPercent, terms.termMonths, frequency) : null;
+  const periodicPayment = terms ? (frequency === 'weekly' ? (terms.periodicPayment || calc.periodicPayment) : (terms.monthlyPayment || calc.periodicPayment)) : null;
+  const paymentsCount = terms ? (terms.paymentsCount || calc.paymentsCount) : null;
+  const payments = Array.isArray(app.payments) ? app.payments : [];
+  const totalPaid = Math.round(payments.filter((p) => p.status === 'verified').reduce((a, p) => a + (Number(p.amount) || 0), 0) * 100) / 100;
+  const totalRepayment = terms && periodicPayment ? Math.round(periodicPayment * paymentsCount * 100) / 100 : null;
+  const remainingBalance = totalRepayment !== null ? Math.max(0, Math.round((totalRepayment - totalPaid) * 100) / 100) : null;
+  let nextPaymentDue = null;
+  if (terms && periodicPayment > 0 && remainingBalance > 0) {
+    const start = new Date(app.termsAcceptedAt || app.updatedAt || app.createdAt || Date.now());
+    if (!Number.isNaN(start.getTime())) {
+      const paidPeriods = Math.floor(totalPaid / periodicPayment);
+      const d = new Date(start);
+      if (frequency === 'weekly') d.setDate(d.getDate() + 7 * (paidPeriods + 1));
+      else d.setMonth(d.getMonth() + paidPeriods + 1);
+      nextPaymentDue = d.toISOString().slice(0, 10);
+    }
+  }
+  return {
+    paymentFrequency: frequency, periodicPayment, paymentsCount,
+    monthlyPayment: terms ? calc.monthlyPayment : null,
+    totalInterest: totalRepayment !== null ? Math.round((totalRepayment - (Number(app.amountFinanced) || 0)) * 100) / 100 : null,
+    totalRepayment, totalPaid, remainingBalance, nextPaymentDue,
+    paymentProgress: totalRepayment ? Math.min(100, Math.round((totalPaid / totalRepayment) * 100)) : 0,
+    payments,
+  };
+}
+const finEnrichProd = (a) => ({ ...a, statusLabel: finStatusLabel(a.status), financeSummary: finSummaryProd(a), payments: Array.isArray(a.payments) ? a.payments : [] });
 const financingAllProd = async (env) => {
   const rows = await L.rest.get(env, 'settings', { key: `like.${FIN_PREFIX}%`, select: 'key,value', limit: '2000' }).catch(() => []);
   return (rows || []).map((r) => { try { return JSON.parse(r.value); } catch { return null; } }).filter(Boolean)
@@ -4848,8 +4895,9 @@ route('POST', '/api/financing/apply', async ({ env, request, ctx }) => {
   const price = Number(vehicle.price || 0);
   const downPayment = Math.round(Number(b.downPayment || 0) * 100) / 100;
   if (!(downPayment > 0) || downPayment >= price) throw L.err(400, 'Enter a down payment greater than $0 and less than the vehicle price. The down payment reserves the vehicle and is credited against the purchase price.');
-  let termMonths = Math.floor(Number(b.termMonths || 60));
-  if (!(termMonths >= 6 && termMonths <= 96)) termMonths = 60;
+  let termMonths = Math.floor(Number(b.termMonths || 24));
+  if (![12, 24].includes(termMonths)) throw L.err(400, 'Financing term must be 1 year (12 months) or 2 years (24 months).');
+  const paymentFrequency = finFreqProd(b);
   const u = await L.authUser(env, request).catch(() => null);
   const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
   const ref = `fin-${stamp}-${(crypto.randomUUID() || '').replace(/-/g, '').slice(0, 8)}`;
@@ -4858,7 +4906,7 @@ route('POST', '/api/financing/apply', async ({ env, request, ctx }) => {
     userId: u ? u.id : null,
     customer: { name, email, phone: String(b.phone || '').trim().slice(0, 60), ...deliveryInfo(b) },
     vehicle: { id: vehicle.id, slug: vehicle.slug, brand: vehicle.brand, model: vehicle.model, year: vehicle.year, price, currency: vehicle.currency || 'USD' },
-    downPayment, amountFinanced: Math.round((price - downPayment) * 100) / 100, termMonths,
+    downPayment, amountFinanced: Math.round((price - downPayment) * 100) / 100, termMonths, paymentFrequency, payments: [],
     employmentStatus: String(b.employmentStatus || '').trim().slice(0, 60),
     monthlyIncome: Number(b.monthlyIncome) > 0 ? Number(b.monthlyIncome) : 0,
     lenderTerms: null, reviewNote: '', documents: [], orderReference: '', orderId: null, history: [],
@@ -4875,7 +4923,7 @@ route('POST', '/api/financing/apply', async ({ env, request, ctx }) => {
   }
   return L.json({
     ok: true, reference: ref, status: app.status, statusLabel: finStatusLabel(app.status),
-    vehicle: app.vehicle, downPayment, amountFinanced: app.amountFinanced, termMonths,
+    vehicle: app.vehicle, downPayment, amountFinanced: app.amountFinanced, termMonths, paymentFrequency,
     message: 'Your finance application has been received. This is not a loan approval — a lender reviews every application, and you will see the status and any lender terms in your account.',
   });
 });
@@ -4883,7 +4931,7 @@ route('GET', '/api/financing/mine', async ({ env, request }) => {
   const u = await L.authUser(env, request).catch(() => null);
   if (!u) throw L.err(401, 'Please sign in to view your finance applications.');
   const mine = (await financingAllProd(env)).filter((a) => String(a.userId || '') === String(u.id) || String(a.customer.email || '').toLowerCase() === String(u.email || '').toLowerCase());
-  return L.json({ ok: true, applications: mine.map((a) => ({ ...a, statusLabel: finStatusLabel(a.status) })) });
+  return L.json({ ok: true, applications: mine.map(finEnrichProd) });
 });
 route('GET', '/api/financing/:ref', async ({ env, request, g }) => {
   const u = await L.authUser(env, request).catch(() => null);
@@ -4891,7 +4939,7 @@ route('GET', '/api/financing/:ref', async ({ env, request, g }) => {
   if (!app) throw L.err(404, 'Finance application not found.');
   const staffRole = u && ['admin', 'manager', 'viewer'].includes(u.role);
   if (!staffRole && !financingIsOwner(app, u, '')) throw L.err(403, 'This application belongs to another customer.');
-  return L.json({ ok: true, application: { ...app, statusLabel: finStatusLabel(app.status) } });
+  return L.json({ ok: true, application: finEnrichProd(app) });
 });
 route('POST', '/api/financing/:ref/documents', async ({ env, request, g, url, ctx }) => {
   const app = await financingGetProd(env, g.ref);
@@ -4953,7 +5001,7 @@ route('POST', '/api/financing/:ref/accept', async ({ env, request, g, ctx }) => 
     vehicle_id: app.vehicle.id, user_id: app.userId || (u ? u.id : null), type: 'purchase',
     amount: app.downPayment, currency, status: ORDER_STATUS_FOR_PAYMENT.awaiting_payment, notes,
   });
-  app.status = 'order_created'; app.orderReference = reference; app.orderId = row && row.id ? row.id : null;
+  app.status = 'order_created'; app.orderReference = reference; app.orderId = row && row.id ? row.id : null; app.termsAcceptedAt = new Date().toISOString();
   financingTouch(app, app.customer.email, 'Customer accepted lender terms; down-payment order created');
   await financingSaveProd(env, app);
   if (ctx) {
@@ -4991,10 +5039,55 @@ route('POST', '/api/financing/:ref/decline', async ({ env, request, g, ctx }) =>
   if (ctx) ctx.waitUntil(L.logActivity(env, app.customer.email, 'financing_declined_by_customer', app.ref));
   return L.json({ ok: true, reference: app.ref, status: app.status, statusLabel: finStatusLabel(app.status) });
 });
+route('POST', '/api/financing/:ref/payments', async ({ env, request, g, ctx }) => {
+  const b = await readJson(request);
+  const app = await financingGetProd(env, g.ref);
+  if (!app) throw L.err(404, 'Finance application not found.');
+  const u = await L.authUser(env, request).catch(() => null);
+  if (!financingIsOwner(app, u, String(b.email || ''))) throw L.err(403, 'Only the applicant can record payments for this application.');
+  if (!app.lenderTerms || !['order_created', 'accepted'].includes(app.status)) throw L.err(409, 'Accept the lender terms before recording payments.');
+  const summary = finSummaryProd(app);
+  const amount = Math.round(Number(b.amount) * 100) / 100;
+  if (!(amount > 0)) throw L.err(400, 'Enter the amount you have paid.');
+  if (summary.remainingBalance !== null && amount > summary.remainingBalance) throw L.err(400, `Amount exceeds the remaining balance of ${summary.remainingBalance}.`);
+  const reference = String(b.reference || '').trim().slice(0, 120);
+  if (reference.length < 3) throw L.err(400, 'Enter your bank transaction reference.');
+  app.payments = Array.isArray(app.payments) ? app.payments : [];
+  if (app.payments.some((p) => String(p.reference || '').toLowerCase() === reference.toLowerCase())) throw L.err(409, 'This payment reference is already recorded for this application.');
+  const paidAtRaw = String(b.paidAt || '').trim();
+  const payment = {
+    id: `pay-${(crypto.randomUUID() || '').replace(/-/g, '').slice(0, 12)}`, amount, reference,
+    method: String(b.method || 'Bank transfer').trim().slice(0, 60) || 'Bank transfer',
+    status: 'pending', paidAt: /^\d{4}-\d{2}-\d{2}$/.test(paidAtRaw) ? paidAtRaw : new Date().toISOString().slice(0, 10),
+    createdAt: new Date().toISOString(), verifiedAt: '', verifiedBy: '',
+  };
+  app.payments.push(payment);
+  financingTouch(app, app.customer.email, `Payment recorded (awaiting verification): ${reference}`);
+  await financingSaveProd(env, app);
+  if (ctx) ctx.waitUntil(L.logActivity(env, app.customer.email, 'financing_payment_recorded', `${app.ref} ${reference} ${amount}`));
+  return L.json({ ok: true, payment, financeSummary: finSummaryProd(app) });
+});
+route('PUT', '/api/admin/financing/:ref/payments/:id', async ({ env, request, g, ctx }) => {
+  const u = await L.writeStaff(env, request);
+  const b = await readJson(request);
+  const app = await financingGetProd(env, g.ref);
+  if (!app) throw L.err(404, 'Finance application not found.');
+  const payment = (app.payments || []).find((p) => String(p.id) === String(g.id));
+  if (!payment) throw L.err(404, 'Payment not found.');
+  const st = String(b.status || '');
+  if (!['verified', 'rejected'].includes(st)) throw L.err(400, 'Status must be verified or rejected.');
+  payment.status = st;
+  payment.verifiedAt = new Date().toISOString();
+  payment.verifiedBy = u.email;
+  financingTouch(app, u.email, `Payment ${st}: ${payment.reference}`);
+  await financingSaveProd(env, app);
+  if (ctx) ctx.waitUntil(L.logActivity(env, u.email, 'financing_payment_' + st, `${app.ref} ${payment.reference} ${payment.amount}`));
+  return L.json({ ok: true, payment, financeSummary: finSummaryProd(app) });
+});
 route('GET', '/api/admin/financing', async ({ env, request }) => {
   await L.staff(env, request);
   const items = await financingAllProd(env);
-  return L.json({ ok: true, applications: items.map((a) => ({ ...a, statusLabel: finStatusLabel(a.status) })) });
+  return L.json({ ok: true, applications: items.map(finEnrichProd) });
 });
 route('PUT', '/api/admin/financing/:ref/review', async ({ env, request, g, ctx }) => {
   const u = await L.writeStaff(env, request);
@@ -5026,13 +5119,19 @@ route('PUT', '/api/admin/financing/:ref/terms', async ({ env, request, g, ctx })
   const lenderName = String(b.lenderName || '').trim().slice(0, 120);
   if (!lenderName) throw L.err(400, 'Enter the lender name exactly as it appears on the lender decision.');
   const aprPercent = Number(b.aprPercent);
-  const termMonths = Math.floor(Number(b.termMonths || app.termMonths || 60));
-  const monthlyPayment = Number(b.monthlyPayment);
+  const termMonths = Math.floor(Number(b.termMonths || app.termMonths || 24));
+  const monthlyIn = Number(b.monthlyPayment);
   if (!(aprPercent >= 0 && aprPercent <= 100)) throw L.err(400, 'Enter the lender APR percent from the decision letter.');
-  if (!(monthlyPayment > 0)) throw L.err(400, 'Enter the lender monthly payment from the decision letter.');
-  if (!(termMonths >= 6 && termMonths <= 96)) throw L.err(400, 'Enter a term between 6 and 96 months.');
+  if (![12, 24].includes(termMonths)) throw L.err(400, 'Financing term must be 1 year (12 months) or 2 years (24 months).');
+  const paymentFrequency = finFreqProd(b, app);
+  const calc = finCalcProd(app.amountFinanced, aprPercent, termMonths, paymentFrequency);
+  const monthlyPayment = monthlyIn > 0 ? Math.round(monthlyIn * 100) / 100 : calc.monthlyPayment;
+  const periodicPayment = paymentFrequency === 'weekly' ? calc.periodicPayment : monthlyPayment;
+  const totalRepayment = Math.round(periodicPayment * calc.paymentsCount * 100) / 100;
   app.lenderTerms = {
-    lenderName, aprPercent, termMonths, monthlyPayment,
+    lenderName, aprPercent, termMonths, monthlyPayment, paymentFrequency, periodicPayment,
+    paymentsCount: calc.paymentsCount, totalRepayment,
+    totalInterest: Math.round((totalRepayment - (Number(app.amountFinanced) || 0)) * 100) / 100,
     note: String(b.note || '').trim().slice(0, 1000),
     offeredAt: new Date().toISOString(), offeredBy: u.email,
   };
@@ -5043,10 +5142,10 @@ route('PUT', '/api/admin/financing/:ref/terms', async ({ env, request, g, ctx })
     ctx.waitUntil(L.logActivity(env, u.email, 'financing_terms_offered', `${app.ref} - ${lenderName}`));
     ctx.waitUntil(financingNotify(env, ctx, app,
       `Lender terms offered - ${app.ref}`,
-      `Dear ${app.customer.name || 'customer'},\n\nGood news: ${lenderName} has provided terms for your finance application ${app.ref} (${app.vehicle.brand} ${app.vehicle.model}).\n\nAmount financed: ${app.vehicle.currency} ${Number(app.amountFinanced).toLocaleString()}\nAPR: ${aprPercent}%\nTerm: ${termMonths} months\nMonthly payment: ${app.vehicle.currency} ${Number(monthlyPayment).toLocaleString()}${app.lenderTerms.note ? '\n\n' + app.lenderTerms.note : ''}\n\nPlease review these terms in My Account. Nothing is charged and no order is created until you accept them.\n\nKind regards,\nDM Motor Group`,
+      `Dear ${app.customer.name || 'customer'},\n\nGood news: ${lenderName} has provided terms for your finance application ${app.ref} (${app.vehicle.brand} ${app.vehicle.model}).\n\nAmount financed: ${app.vehicle.currency} ${Number(app.amountFinanced).toLocaleString()}\nAPR: ${aprPercent}%\nTerm: ${termMonths} months\n${paymentFrequency === 'weekly' ? 'Weekly' : 'Monthly'} payment: ${app.vehicle.currency} ${Number(periodicPayment).toLocaleString()}${app.lenderTerms.note ? '\n\n' + app.lenderTerms.note : ''}\n\nPlease review these terms in My Account. Nothing is charged and no order is created until you accept them.\n\nKind regards,\nDM Motor Group`,
       'Lender terms offered', `Lender terms for ${app.ref} are ready to review in My Account.`));
   }
-  return L.json({ ok: true, application: { ...app, statusLabel: finStatusLabel(app.status) } });
+  return L.json({ ok: true, application: finEnrichProd(app) });
 });
 route('GET', '/api/admin/financing/:ref/documents/:idx', async ({ env, request, g }) => {
   await L.staff(env, request);

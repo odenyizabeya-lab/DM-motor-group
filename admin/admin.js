@@ -4368,8 +4368,9 @@ async function financingPage() {
       <div>Delivery<br><b>${esc({ collection: 'Collection', delivery_quoted: 'Delivery quoted', international_shipping: 'International shipping' }[a.customer.deliveryMethod] || 'Delivery quoted')}</b></div>
     </div>
     ${a.customer.address ? `<div class="muted" style="font-size:14px;margin-top:8px">Address: ${esc([a.customer.address, a.customer.city, a.customer.state, a.customer.zip, a.customer.country].filter(Boolean).join(', '))}${a.customer.notes ? ' · ' + esc(a.customer.notes) : ''}</div>` : ''}
-    ${a.lenderTerms ? `<div style="margin-top:10px;font-size:14.5px">Lender terms (${esc(a.lenderTerms.lenderName)}): <b>${esc(a.lenderTerms.aprPercent)}% APR · ${esc(a.lenderTerms.termMonths)} months · ${money(a.lenderTerms.monthlyPayment, a.vehicle.currency)}/mo</b>${a.lenderTerms.note ? ' — ' + esc(a.lenderTerms.note) : ''}</div>` : ''}
+    ${a.lenderTerms ? `<div style="margin-top:10px;font-size:14.5px">Lender terms (${esc(a.lenderTerms.lenderName)}): <b>${esc(a.lenderTerms.aprPercent)}% APR · ${esc(a.lenderTerms.termMonths)} months · ${a.lenderTerms.paymentFrequency === 'weekly' ? 'Weekly' : 'Monthly'} payment ${money(a.lenderTerms.periodicPayment || a.lenderTerms.monthlyPayment, a.vehicle.currency)}${a.lenderTerms.totalInterest != null ? ` · Interest ${money(a.lenderTerms.totalInterest, a.vehicle.currency)} · Total repayment ${money(a.lenderTerms.totalRepayment, a.vehicle.currency)}` : ''}</b>${a.lenderTerms.note ? ' — ' + esc(a.lenderTerms.note) : ''}</div>` : ''}
     ${a.orderReference ? `<div style="margin-top:8px;font-size:14.5px">Down-payment order <b>${esc(a.orderReference)}</b></div>` : ''}
+    ${(a.payments || []).length ? `<div style="margin-top:10px;font-size:14.5px"><b>Recorded payments:</b>${(a.payments || []).map((p) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)"><span>${esc(p.method || 'Bank transfer')} · ${esc(p.reference || '')} · ${esc(String(p.paidAt || p.createdAt || '').slice(0, 10))} · <b>${money(p.amount, a.vehicle.currency)}</b> · ${esc(p.status)}</span>${p.status === 'pending' ? `<span><button class="btn btn-ghost sm" data-fin-pay="${esc(a.ref)}" data-fin-pay-id="${esc(p.id)}" data-fin-pay-status="verified">Verify</button> <button class="btn btn-danger sm" data-fin-pay="${esc(a.ref)}" data-fin-pay-id="${esc(p.id)}" data-fin-pay-status="rejected">Reject</button></span>` : ''}</div>`).join('')}</div>` : ''}
     ${(a.documents || []).length ? `<div style="margin-top:10px;font-size:14.5px">Documents: ${(a.documents || []).map((doc, i) => `<button class="btn btn-ghost sm" data-fin-doc="${esc(a.ref)}" data-fin-idx="${i}">View ${esc(doc.name)}</button>`).join(' ')}</div>` : '<div class="muted" style="font-size:14px;margin-top:8px">No documents uploaded yet.</div>'}
     ${canAct(a) ? `<div class="rowbtns" style="margin-top:12px">
       <button class="btn btn-ghost sm" data-fin-review="under_review" data-fin-ref="${esc(a.ref)}">Mark under review</button>
@@ -4382,8 +4383,9 @@ async function financingPage() {
       <div class="fgrid">
         <div><label>Lender name *</label><input name="lenderName" required></div>
         <div><label>APR (%) *</label><input name="aprPercent" type="number" step="0.01" min="0" max="100" required></div>
-        <div><label>Term (months) *</label><input name="termMonths" type="number" min="6" max="96" value="${esc(a.termMonths || 60)}" required></div>
-        <div><label>Monthly payment *</label><input name="monthlyPayment" type="number" step="0.01" min="0" required></div>
+        <div><label>Term *</label><select name="termMonths" required><option value="12"${(+a.termMonths || 24) === 12 ? ' selected' : ''}>1 Year (12 Months)</option><option value="24"${(+a.termMonths || 24) !== 12 ? ' selected' : ''}>2 Years (24 Months)</option></select></div>
+        <div><label>Payment frequency *</label><select name="paymentFrequency"><option value="weekly"${a.paymentFrequency === 'weekly' ? ' selected' : ''}>Weekly Payments</option><option value="monthly"${a.paymentFrequency !== 'weekly' ? ' selected' : ''}>Monthly Payments</option></select></div>
+        <div><label>Monthly payment (optional — calculated from APR if blank)</label><input name="monthlyPayment" type="number" step="0.01" min="0" placeholder="Leave blank to calculate"></div>
         <div class="full"><label>Lender note for customer</label><input name="note" placeholder="Anything the lender requires the customer to know"></div>
       </div>
       <button class="btn btn-gold sm" type="submit" style="margin-top:10px">Offer these terms to customer</button>
@@ -4411,6 +4413,14 @@ async function financingPage() {
     try {
       const r = await api(`/api/admin/financing/${encodeURIComponent(b.dataset.finDoc)}/documents/${b.dataset.finIdx}`);
       if (r.url) window.open(r.url, '_blank', 'noopener');
+    } catch (e) { toast(e.message, true); }
+  });
+  $$('#pg [data-fin-pay]').forEach((b) => b.onclick = async () => {
+    const st = b.dataset.finPayStatus;
+    if (st === 'rejected' && !confirm('Reject this recorded payment? It will not count toward the balance.')) return;
+    try {
+      await api(`/api/admin/financing/${encodeURIComponent(b.dataset.finPay)}/payments/${encodeURIComponent(b.dataset.finPayId)}`, { method: 'PUT', body: { status: st } });
+      toast(st === 'verified' ? 'Payment verified — balance updated.' : 'Payment rejected.'); financingPage();
     } catch (e) { toast(e.message, true); }
   });
 }

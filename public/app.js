@@ -16,6 +16,22 @@ const fmtMi = (n) => Number(n || 0).toLocaleString('en-US') + ' mi';
 const mileageText = (v) => (Number(v && v.mileage) > 0 ? fmtMi(v.mileage) : '');
 const yearText = (v) => (Number(v && v.year) > 0 ? String(v.year) : '');
 const starRowG = (n) => { const f = Math.max(0, Math.min(5, Math.round(Number(n) || 0))); return '★'.repeat(f) + '☆'.repeat(5 - f); };
+/* Accurate amortisation for 12/24-month terms, weekly or monthly payments (cents-rounded payment). */
+const calcFinancing = (amountFinanced, aprPercent, termMonths, frequency) => {
+  const L = Math.max(0, Number(amountFinanced) || 0);
+  const rM = Math.max(0, Number(aprPercent) || 0) / 100 / 12;
+  const nM = Math.max(1, Math.round(Number(termMonths) || 12));
+  const monthly = rM > 0 ? (L * rM) / (1 - Math.pow(1 + rM, -nM)) : L / nM;
+  let periodic = Math.round(monthly * 100) / 100; let count = nM;
+  if (frequency === 'weekly') {
+    const rW = Math.pow(1 + rM, 12 / 52) - 1;
+    const nW = Math.max(1, Math.round((nM / 12) * 52));
+    const w = rW > 0 ? (L * rW) / (1 - Math.pow(1 + rW, -nW)) : L / nW;
+    periodic = Math.round(w * 100) / 100; count = nW;
+  }
+  const totalRepayment = Math.round(periodic * count * 100) / 100;
+  return { monthlyPayment: Math.round(monthly * 100) / 100, periodicPayment: periodic, paymentsCount: count, totalRepayment, totalInterest: Math.round((totalRepayment - L) * 100) / 100 };
+};
 /* dealer rating from REAL approved testimonials only — never invented */
 const applyDealerRating = (testimonials) => {
   const list = Array.isArray(testimonials) ? testimonials.filter((t) => t && t.text) : [];
@@ -673,8 +689,8 @@ function vCard(v, opts = {}) {
   const filmBadge = v.mainVideo ? '<span class="v-film"><span aria-hidden="true">▶</span> Film</span>' : '';
   const inspBadge = (v.inspectionStatus === 'dealership_inspected' || v.inspectionStatus === 'third_party_inspected') ? '<span class="flag">✓ Verified</span>' : '';
   const cardTrim = (v.trim && String(v.trim).length <= 24 && !/standard|multiple|variants/i.test(String(v.trim)) && !String(v.model || '').toLowerCase().includes(String(v.trim).toLowerCase())) ? ' ' + v.trim : '';
-  /* same estimate basis as the detail-page financing line (10% deposit, 48 mo, 9.9% APR) */
-  const cardFin = Number(v.price) > 0 ? Math.round((Number(v.price) * 0.9) * (0.099 / 12) / (1 - Math.pow(1 + 0.099 / 12, -48))) : 0;
+  /* same estimate basis as the detail-page financing line (10% deposit, 24 mo, 9.9% APR) */
+  const cardFin = Number(v.price) > 0 ? Math.round(calcFinancing(Number(v.price) * 0.9, 9.9, 24, 'monthly').periodicPayment) : 0;
   /* resolved display fields: listing record first, then this car's video-derived details spec */
   const cspec = (state.vdSpecs && state.vdSpecs[v.slug]) || {};
   const cpick = (...vals) => vals.map((x) => realSpec(x)).find(Boolean) || '';
@@ -3752,10 +3768,12 @@ async function viewCheckout(m) {
           <div class="co-pay-panel" id="coFinPanel" hidden>
             <div class="fgrid co-form">
               <div><label>Down payment (${esc(cur)}) *</label><input name="finDown" id="coFinDown" type="number" min="1" step="0.01" placeholder="e.g. 5000"></div>
-              <div><label>Requested term</label><select name="finTerm" id="coFinTerm">${[36, 48, 60, 72].map((t) => `<option value="${t}" ${t === 60 ? 'selected' : ''}>${t} months</option>`).join('')}</select></div>
+              <div><label>Requested term</label><select name="finTerm" id="coFinTerm"><option value="12">1 Year (12 Months)</option><option value="24" selected>2 Years (24 Months)</option></select></div>
+              <div><label>Payment frequency</label><select name="finFreq" id="coFinFreq"><option value="weekly">Weekly Payments</option><option value="monthly" selected>Monthly Payments</option></select></div>
               <div><label>Employment status</label><select name="finEmployment" id="coFinEmployment"><option value="">Select…</option><option>Employed</option><option>Self-employed</option><option>Retired</option><option>Other</option></select></div>
               <div><label>Monthly income (${esc(cur)}, optional)</label><input name="finIncome" id="coFinIncome" type="number" min="0" step="1" placeholder="Optional"></div>
             </div>
+            <div id="coFinPreview" class="note" style="margin-top:10px"></div>
             <p class="muted" style="margin-top:10px">Your down payment reserves the vehicle and is credited against the purchase price. If a lender approves terms, they appear in My Account → Financing for your review — no order is created and nothing is charged until you accept them. Never send bank passwords or card numbers through this form.</p>
           </div>
           ${bankAccounts.length ? `<div class="co-pay-panel" id="coBankPanel">
@@ -3792,6 +3810,17 @@ async function viewCheckout(m) {
   };
   $$('input[name=payMethod]').forEach((r) => r.addEventListener('change', syncPayPanels));
   syncPayPanels();
+  const updFinPreview = () => {
+    const box = $('#coFinPreview'); if (!box) return;
+    const down = Math.min(Math.max(Number(($('#coFinDown') || {}).value) || 0, 0), price);
+    const term = [12, 24].includes(Number(($('#coFinTerm') || {}).value)) ? Number($('#coFinTerm').value) : 24;
+    const freq = ($('#coFinFreq') || {}).value === 'weekly' ? 'weekly' : 'monthly';
+    if (!(down > 0) || down >= price) { box.textContent = 'Enter a down payment to see your estimated payment.'; return; }
+    const c = calcFinancing(price - down, 9.9, term, freq);
+    box.innerHTML = `Estimated <b>${fmtMoney(Math.round(c.periodicPayment), cur)}</b> per ${freq === 'weekly' ? 'week' : 'month'} × ${c.paymentsCount} payments (example at 9.9% APR) · Total interest <b>${fmtMoney(Math.round(c.totalInterest), cur)}</b> · Total repayment <b>${fmtMoney(Math.round(c.totalRepayment), cur)}</b>. Your lender's exact terms are confirmed in writing before you accept.`;
+  };
+  ['coFinDown', 'coFinTerm', 'coFinFreq'].forEach((id) => { const el = document.getElementById(id); if (el) { el.addEventListener('input', updFinPreview); el.addEventListener('change', updFinPreview); } });
+  updFinPreview();
 
   $('#coSubmit').onclick = async () => {
     const form = $('#coForm');
@@ -3810,8 +3839,8 @@ async function viewCheckout(m) {
       if (method === 'financing') {
         const downPayment = Number(($('#coFinDown') || {}).value || 0);
         if (!(downPayment > 0) || downPayment >= price) { out.innerHTML = `<div class="verdict bad">Enter a down payment greater than ${fmtMoney(0, cur)} and less than the vehicle price ${fmtMoney(price, cur)}.</div>`; btn.disabled = false; return; }
-        const r = await api('/api/financing/apply', { method: 'POST', body: { ...base, downPayment, termMonths: Number(($('#coFinTerm') || {}).value || 60), employmentStatus: ($('#coFinEmployment') || {}).value || '', monthlyIncome: Number(($('#coFinIncome') || {}).value || 0) || 0 } });
-        out.innerHTML = `<div class="verdict ok">Finance application <b>${esc(r.reference)}</b> received for ${fmtMoney(r.amountFinanced, cur)} over ${esc(r.termMonths)} requested months. This is not a loan approval — a lender reviews every application. Track it in <a href="/account?tab=financing" style="color:var(--gold2)">My Account → Financing</a>; if terms are offered, you review and accept them before any order is created.</div>`;
+        const r = await api('/api/financing/apply', { method: 'POST', body: { ...base, downPayment, termMonths: Number(($('#coFinTerm') || {}).value || 24), paymentFrequency: ($('#coFinFreq') || {}).value || 'monthly', employmentStatus: ($('#coFinEmployment') || {}).value || '', monthlyIncome: Number(($('#coFinIncome') || {}).value || 0) || 0 } });
+        out.innerHTML = `<div class="verdict ok">Finance application <b>${esc(r.reference)}</b> received for ${fmtMoney(r.amountFinanced, cur)} over ${esc(r.termMonths)} requested months (${esc(r.paymentFrequency || 'monthly')}). This is not a loan approval — a lender reviews every application. Track it in <a href="/account?tab=financing" style="color:var(--gold2)">My Account → Financing</a>; if terms are offered, you review and accept them before any order is created.</div>`;
         btn.disabled = false; btn.textContent = 'Application submitted';
       } else if (method === 'flutterwave') {
         const r = await api('/api/payments/online', { method: 'POST', body: base });
@@ -5178,12 +5207,23 @@ async function viewVehicle(m) {
           </div>`}
         </div>
         ${Number(v.price) > 0 ? `<div class="paycalc">
-          <h3>Calculate your monthly payment</h3>
-          <div class="paycalc-out">Estimated <b id="pcMonthly">—</b> per month <span id="pcFinanceNote"></span></div>
+          <h3>Calculate your payment</h3>
+          <div class="paycalc-out">Estimated <b id="pcAmt">—</b> <span id="pcPer">per month</span> <span id="pcFinanceNote"></span></div>
           <div class="paycalc-grid">
+            <label>Vehicle price (${esc(v.currency || 'USD')})<input id="pcPrice" type="number" min="0" step="100" value="${Number(v.price)}"></label>
             <label>Deposit (${esc(v.currency || 'USD')})<input id="pcDeposit" type="number" min="0" step="100" value="${Math.round(Number(v.price) * 0.1)}"></label>
-            <label>Term (months)<select id="pcTerm"><option value="24">24</option><option value="36">36</option><option value="48" selected>48</option><option value="60">60</option><option value="72">72</option></select></label>
+            <label>Term<select id="pcTerm"><option value="12">1 Year (12 Months)</option><option value="24" selected>2 Years (24 Months)</option></select></label>
+            <label>Payment frequency<select id="pcFreq"><option value="weekly">Weekly Payments</option><option value="monthly" selected>Monthly Payments</option></select></label>
             <label>APR (%)<input id="pcApr" type="number" min="0" max="40" step="0.1" value="9.9"></label>
+          </div>
+          <div class="paycalc-break">
+            <div><span>Vehicle price</span><b id="pcPriceVal">—</b></div>
+            <div><span>Deposit</span><b id="pcDepVal">—</b></div>
+            <div><span>Amount financed</span><b id="pcLoanVal">—</b></div>
+            <div><span id="pcPayLabel">Monthly payment</span><b id="pcPayVal">—</b></div>
+            <div><span>Total interest</span><b id="pcIntVal">—</b></div>
+            <div><span>Total repayment (financed)</span><b id="pcTotalVal">—</b></div>
+            <div class="paycalc-grand"><span>Total incl. deposit</span><b id="pcGrandVal">—</b></div>
           </div>
           <p class="paycalc-note">Estimate only — your final terms are confirmed in writing before any payment. <a href="/checkout/${esc(v.slug)}">Apply for finance at checkout →</a></p>
         </div>` : ''}
@@ -5406,20 +5446,34 @@ async function viewVehicle(m) {
     };
     /* payment calculator (estimate only; final terms confirmed in writing) */
     (() => {
-      const depEl = $('#pcDeposit'), termEl = $('#pcTerm'), aprEl = $('#pcApr'), outEl = $('#pcMonthly'), noteEl = $('#pcFinanceNote');
+      const priceEl = $('#pcPrice');
+      const depEl = $('#pcDeposit'), termEl = $('#pcTerm'), freqEl = $('#pcFreq'), aprEl = $('#pcApr'), outEl = $('#pcAmt');
       if (!depEl || !outEl) return;
+      const cur = v.currency || 'USD';
+      const money2 = (x) => { const s = Number(x || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); return cur === 'USD' ? '$' + s : cur + ' ' + s; };
+      const set = (id, val) => { const e = $(id); if (e) e.textContent = val; };
       const upd = () => {
-        const price = Number(v.price) || 0;
+        const price = Math.max(0, Number(priceEl && priceEl.value) || Number(v.price) || 0);
         const dep = Math.min(Math.max(Number(depEl.value) || 0, 0), price);
-        const n = Math.min(72, Math.max(1, Math.round(Number(termEl.value) || 48)));
+        const n = [12, 24].includes(Number(termEl.value)) ? Number(termEl.value) : 24;
         const apr = Math.min(40, Math.max(0, Number(aprEl.value) || 0));
+        const freq = freqEl && freqEl.value === 'weekly' ? 'weekly' : 'monthly';
         const loan = Math.max(0, price - dep);
-        const r = apr / 100 / 12;
-        const monthly = r > 0 ? loan * r / (1 - Math.pow(1 + r, -n)) : loan / n;
-        outEl.textContent = fmtMoney(Math.round(monthly), v.currency || 'USD');
-        if (noteEl) noteEl.textContent = `· financing ${fmtMoney(Math.round(loan), v.currency || 'USD')} over ${n} months at ${apr}% APR`;
+        const c = calcFinancing(loan, apr, n, freq);
+        outEl.textContent = money2(c.periodicPayment);
+        const perEl = $('#pcPer'); if (perEl) perEl.textContent = freq === 'weekly' ? 'per week' : 'per month';
+        const noteEl = $('#pcFinanceNote');
+        if (noteEl) noteEl.textContent = `· financing ${money2(loan)} over ${n} months (${freq}) at ${apr}% APR`;
+        set('#pcPriceVal', money2(price));
+        set('#pcDepVal', money2(dep));
+        set('#pcLoanVal', money2(loan));
+        set('#pcPayLabel', `${freq === 'weekly' ? 'Weekly' : 'Monthly'} payment × ${c.paymentsCount}`);
+        set('#pcPayVal', money2(c.periodicPayment));
+        set('#pcIntVal', money2(c.totalInterest));
+        set('#pcTotalVal', money2(c.totalRepayment));
+        set('#pcGrandVal', money2(dep + c.totalRepayment));
       };
-      [depEl, termEl, aprEl].forEach((el) => { el.addEventListener('input', upd); el.addEventListener('change', upd); });
+      [priceEl, depEl, termEl, freqEl, aprEl].forEach((el) => { if (el) { el.addEventListener('input', upd); el.addEventListener('change', upd); } });
       upd();
     })();
     $('#btnShare') && ($('#btnShare').onclick = () => shareVehicle(v));
@@ -5716,6 +5770,18 @@ async function viewAccount(_m, sp) {
     body = apps.length ? apps.map((a) => {
       const terms = a.lenderTerms || null;
       const closed = ['order_created', 'declined'].includes(a.status);
+      const tFreq = terms ? (terms.paymentFrequency || a.paymentFrequency || 'monthly') : (a.paymentFrequency || 'monthly');
+      const tCalc = terms ? calcFinancing(a.amountFinanced, terms.aprPercent, terms.termMonths, tFreq) : null;
+      const tPeriodic = terms ? (terms.periodicPayment || (tFreq === 'weekly' ? tCalc.periodicPayment : (terms.monthlyPayment || tCalc.periodicPayment))) : null;
+      const tPaymentsCount = terms ? (terms.paymentsCount || tCalc.paymentsCount) : null;
+      const tTotal = terms && tPeriodic ? Math.round(tPeriodic * tPaymentsCount * 100) / 100 : null;
+      const tInterest = terms && tTotal !== null ? Math.round((tTotal - (Number(a.amountFinanced) || 0)) * 100) / 100 : null;
+      const finSum = a.financeSummary || null;
+      const tPaid = finSum ? finSum.totalPaid : 0;
+      const tRemaining = finSum ? finSum.remainingBalance : (tTotal !== null ? Math.max(0, Math.round((tTotal - tPaid) * 100) / 100) : null);
+      const tNextDue = finSum ? finSum.nextPaymentDue : null;
+      const tProgress = finSum ? finSum.paymentProgress : (tTotal ? Math.min(100, Math.round((tPaid / tTotal) * 100)) : 0);
+      const tPayList = a.payments || [];
       return `
       <div class="panel">
         <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline">
@@ -5728,12 +5794,13 @@ async function viewAccount(_m, sp) {
           <div>Down payment<br><b>${fmtMoney(a.downPayment, a.vehicle.currency)}</b></div>
           <div>Amount to finance<br><b>${fmtMoney(a.amountFinanced, a.vehicle.currency)}</b></div>
           <div>Requested term<br><b>${esc(a.termMonths)} months</b></div>
+          <div>Payment frequency<br><b>${a.paymentFrequency === 'weekly' ? 'Weekly' : 'Monthly'}</b></div>
         </div>
         ${a.reviewNote ? `<p style="color:var(--ink-dim);font-size:14.5px;margin-top:10px">${esc(a.reviewNote)}</p>` : ''}
         ${terms ? `<div style="background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px">
           <div style="font-size:12.5px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-faint)">Lender terms offered by ${esc(terms.lenderName)}</div>
           <div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:8px;font-size:15px">
-            <span>APR <b>${esc(terms.aprPercent)}%</b></span><span>Term <b>${esc(terms.termMonths)} months</b></span><span>Monthly payment <b>${fmtMoney(terms.monthlyPayment, a.vehicle.currency)}</b></span>
+            <span>APR <b>${esc(terms.aprPercent)}%</b></span><span>Term <b>${esc(terms.termMonths)} months</b></span><span>${tFreq === 'weekly' ? 'Weekly' : 'Monthly'} payment <b>${fmtMoney(tPeriodic, a.vehicle.currency)}</b></span><span>Total interest <b>${fmtMoney(tInterest, a.vehicle.currency)}</b></span><span>Total repayment <b>${fmtMoney(tTotal, a.vehicle.currency)}</b></span>
           </div>
           ${terms.note ? `<p style="color:var(--ink-dim);font-size:14.5px;margin-top:8px">${esc(terms.note)}</p>` : ''}
           ${a.status === 'terms_offered' ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
@@ -5741,6 +5808,28 @@ async function viewAccount(_m, sp) {
             <button class="btn btn-ghost sm" data-fin-decline="${esc(a.ref)}">Decline</button>
           </div><div id="finOut-${esc(a.ref)}" style="margin-top:10px"></div>` : ''}
         </div>` : `<p style="color:var(--ink-dim);font-size:14.5px;margin-top:10px">A lender reviews every application — this is not an approval. ${closed ? '' : 'If the lender approves, the exact terms will appear here for your review before anything is charged.'}</p>`}
+        ${terms && ['order_created', 'accepted'].includes(a.status) ? `<div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
+          <div style="font-size:12.5px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-faint)">Finance payments</div>
+          <div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:8px;font-size:15px">
+            <span>Total paid (verified)<br><b>${fmtMoney(tPaid, a.vehicle.currency)}</b></span>
+            <span>Remaining balance<br><b>${tRemaining === null ? '—' : fmtMoney(tRemaining, a.vehicle.currency)}</b></span>
+            <span>Next payment due<br><b>${tNextDue ? esc(tNextDue) : '—'}</b></span>
+          </div>
+          <div style="background:rgba(0,0,0,.13);border-radius:8px;height:10px;width:100%;overflow:hidden;margin-top:12px">
+            <div style="background:linear-gradient(90deg,var(--gold),var(--gold2));height:100%;width:${tProgress}%;border-radius:8px;transition:width .6s ease"></div>
+          </div>
+          <div style="font-size:13.5px;color:var(--ink-faint);margin-top:4px">${tProgress}% of total repayment paid</div>
+          <div style="background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:12px">
+            ${tPayList.length ? tPayList.map((p) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14.5px"><span style="color:var(--ink-dim)">${esc(p.method || 'Bank transfer')} · ${esc(p.reference || '')} · ${esc(String(p.paidAt || p.createdAt || '').slice(0, 10))}</span><span style="font-weight:700;color:${p.status === 'verified' ? 'var(--green)' : p.status === 'pending' ? 'var(--gold2)' : 'var(--red)'}">${fmtMoney(p.amount, a.vehicle.currency)} · ${esc(p.status)}</span></div>`).join('') : '<div style="color:var(--ink-faint);font-size:14.5px">No payments recorded yet.</div>'}
+          </div>
+          <form data-fin-pay="${esc(a.ref)}" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+            <input name="amount" type="number" min="0.01" step="0.01" placeholder="Amount paid" required style="flex:1;min-width:130px">
+            <input name="reference" placeholder="Bank transaction reference" required style="flex:2;min-width:180px">
+            <button class="btn btn-gold sm" type="submit">Record payment</button>
+          </form>
+          <p class="muted" style="font-size:13px;margin-top:6px">Record a transfer you have already made — our accounts team verifies it in the bank account before it counts toward your balance. Partial payments are welcome.</p>
+          <div id="finPayOut-${esc(a.ref)}" style="margin-top:8px"></div>
+        </div>` : ''}
         ${a.orderReference ? `<p style="font-size:14.5px;margin-top:10px">Down-payment order <b>${esc(a.orderReference)}</b> created. <a href="/bank-transfer/${esc(a.orderReference)}" style="color:var(--gold2)">Transfer your down payment →</a></p>` : ''}
         ${!closed ? `<div style="margin-top:14px">
           <label style="font-size:14px;color:var(--ink-dim)">Upload a supporting document (ID, proof of income/address)</label>
@@ -5841,6 +5930,23 @@ async function viewAccount(_m, sp) {
       await api(`/api/financing/${encodeURIComponent(ref)}/decline`, { method: 'POST', body: { email: state.user.email } });
       toast('Terms declined.'); route('/account?tab=financing');
     } catch (err2) { toast(err2.message, true); }
+  });
+  $$('#app [data-fin-pay]').forEach((f) => f.onsubmit = async (e) => {
+    e.preventDefault();
+    const ref = f.dataset.finPay;
+    const out = document.getElementById('finPayOut-' + ref);
+    const btn = f.querySelector('button[type=submit]');
+    const fd = new FormData(f);
+    if (btn) btn.disabled = true;
+    try {
+      const r = await api(`/api/financing/${encodeURIComponent(ref)}/payments`, { method: 'POST', body: { email: state.user.email, amount: Number(fd.get('amount')), reference: String(fd.get('reference') || '').trim() } });
+      if (out) out.innerHTML = `<div class="verdict ok">Payment recorded and awaiting verification — it will count toward your balance once our accounts team confirms it in the bank account.</div>`;
+      toast('Payment recorded — awaiting verification.');
+      setTimeout(() => route('/account?tab=financing'), 900);
+    } catch (err2) {
+      if (out) out.innerHTML = `<div class="verdict bad">${esc(err2.message)}</div>`;
+      if (btn) btn.disabled = false;
+    }
   });
   $('#profForm') && ($('#profForm').onsubmit = async (e) => {
     e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
