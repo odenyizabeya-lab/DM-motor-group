@@ -252,7 +252,15 @@ async function loginPayload(env, request, ip) {
     });
   } catch { throw err(502, 'Authentication service unreachable'); }
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw err(401, 'Incorrect email or password.');
+  if (!r.ok) {
+    /* A restricted/unavailable auth service must never be reported as a
+     * wrong password — that sends users chasing credential resets for a
+     * hosting/billing outage. Only genuine credential rejections (400/401
+     * without a quota/restriction message) mean incorrect credentials. */
+    const msg = String((d && (d.msg || d.message)) || '');
+    if (r.status === 402 || r.status === 403 || r.status >= 500 || /restrict|quota|exceed/i.test(msg)) throw Object.assign(err(503, 'Sign-in is temporarily unavailable because the hosting service is restricted. Please try again later.'), { expose: true });
+    throw err(401, 'Incorrect email or password.');
+  }
 
   let profile = null;
   try { profile = (await rest.get(env, 'profiles', { id: `eq.${d.user.id}`, select: '*' }))[0] || null; } catch {}
@@ -283,7 +291,11 @@ async function refreshToken(env, refreshToken) {
   }).catch(() => null);
   if (!res) throw err(502, 'Authentication service unreachable');
   const d = await res.json().catch(() => ({}));
-  if (!res.ok || !d.access_token) throw err(res.status === 401 ? 401 : 400, (d && d.msg) || 'Session refresh failed — please sign in again.');
+  if (!res.ok || !d.access_token) {
+    const rmsg = String((d && (d.msg || d.message)) || '');
+    if (res.status === 402 || res.status === 403 || res.status >= 500 || /restrict|quota|exceed/i.test(rmsg)) throw Object.assign(err(503, 'Sign-in is temporarily unavailable because the hosting service is restricted. Please try again later.'), { expose: true });
+    throw err(res.status === 401 ? 401 : 400, (d && d.msg) || 'Session refresh failed — please sign in again.');
+  }
   return { token: d.access_token, refreshToken: d.refresh_token || '', user: d.user || null };
 }
 
