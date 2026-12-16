@@ -2659,3 +2659,9 @@ body.vd-ref .vd-media .videoMain{border-radius:10px;overflow:hidden;box-shadow:0
 .tcard-cta p{color:#bcd7f2;font-size:13.5px;line-height:1.55;margin:0}
 .tcard-cta .vd-write-btn{align-self:flex-start;background:linear-gradient(180deg,#dcba67,#b8913f);color:#171105;border:0;font-weight:800}
 .tcard-cta a{color:#e8c877;font-size:13px;font-weight:700;text-decoration:none}
+/* ---- dedicated VIN section (masked pre-payment, unlocked for verified buyer) ---- */
+.vin-box{background:linear-gradient(180deg,#0d3f7d,#082c5e);border:1px solid rgba(201,164,92,.5);border-radius:16px;padding:20px 22px;color:#dbeafe;box-shadow:0 14px 30px -18px rgba(11,61,145,.55)}
+.vin-box p{margin:0;font-size:13.5px;line-height:1.6;color:#bcd7f2}
+.vin-masked{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:26px;font-weight:700;letter-spacing:3px;color:#e8c877;margin-bottom:8px;word-break:break-all}
+.vin-unlocked-line{font-size:13.5px;color:var(--ink-dim);margin-top:5px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;word-break:break-all}
+.vin-unlocked{display:inline-block;font-family:var(--sans);background:#e7f6ec;color:#146c2e;border:1px solid #bfe3cc;font-size:11px;font-weight:800;letter-spacing:.4px;padding:3px 9px;border-radius:99px;margin-left:6px;vertical-align:middle}

@@ -425,7 +425,21 @@ async function mediaFor(env, vehicleIds) {
   return map;
 }
 
-function vehicleOut(v, media = []) {
+/* VIN protection: a real stored VIN only — markers/notes are not VINs.
+ * Public outputs carry only the first 5 characters plus dots; the full
+ * value is released solely to staff or to the verified buyer of that
+ * exact vehicle through the authenticated purchase endpoints. */
+function realVinServer(x) {
+  const s = String(x || '').trim();
+  return (!s || /held on|not (verified|available|legible|confirmed)|unknown/i.test(s)) ? '' : s;
+}
+function maskVinServer(x) {
+  const s = realVinServer(x);
+  if (!s) return '';
+  return s.includes('•') ? s : s.slice(0, 5) + '•'.repeat(Math.max(3, s.length - 5));
+}
+function vehicleOut(v, media = [], opts = {}) {
+  const exposeVin = !!(opts && opts.exposeVin);
   const images = media.filter((m) => m.type === 'image');
   const videos = media.filter((m) => m.type === 'video');
   const vs = [...videos].sort((a, b) => (a.position || 0) - (b.position || 0) || (a.id || 0) - (b.id || 0));
@@ -441,18 +455,18 @@ function vehicleOut(v, media = []) {
      * the same record the admin dashboard edits */
     trim: specStr('trim'), drivetrain: specStr('drivetrain'),
     doors: specStr('doors'), seats: specStr('seats'),
-    engineNumber: specStr('engineNumber'), chassisNumber: specStr('chassisNumber'),
+    engineNumber: specStr('engineNumber'), chassisNumber: exposeVin ? specStr('chassisNumber') : maskVinServer(specStr('chassisNumber')),
     registrationYear: specStr('registrationYear'), countryOfOrigin: specStr('countryOfOrigin'),
     horsepower: specStr('horsepower'),
     marketPrice: v.market_value_estimate != null ? Number(v.market_value_estimate) : null,
     engine: v.engine || '', transmission: v.transmission || '', fuel: v.fuel || '',
     bodyType: v.body_type || '', exteriorColor: v.exterior_color || '', interiorColor: v.interior_color || '',
-    vin: v.vin || '', condition: v.condition || '', registration: v.registration || '',
+    vin: exposeVin ? (v.vin || '') : maskVinServer(v.vin), condition: v.condition || '', registration: v.registration || '',
     location: v.location || '', description: v.description || '',
     features: Array.isArray(v.features) ? v.features : [], safetyFeatures: Array.isArray(v.safety_features) ? v.safety_features : [],
     ownershipInfo: v.ownership_info || '', inspectionStatus: v.inspection_status || 'none',
     inspectionReport: parseInspection(v.inspection_report).notes,
-    spec: parseInspection(v.inspection_report).spec,
+    spec: (() => { const sp = parseInspection(v.inspection_report).spec; if (exposeVin || !sp) return sp; const c = { ...sp }; for (const k of Object.keys(c)) { if (/^(vin|chassisnumber)$/i.test(k)) c[k] = maskVinServer(c[k]); } return c; })(),
     category: v.category || 'sedan',
     newsArticleUrl: v.news_article_url || '',
     isFeatured: !!v.is_featured, views: v.views || 0,
@@ -468,8 +482,8 @@ function vehicleOut(v, media = []) {
   };
 }
 
-function vehicleDetailOut(v, media) {
-  const out = vehicleOut(v, media);
+function vehicleDetailOut(v, media, opts = {}) {
+  const out = vehicleOut(v, media, opts);
   out.media = media.map((m) => ({
     id: m.id, vehicleId: m.vehicle_id, type: m.type, url: m.url, thumbUrl: m.thumb_url,
     caption: m.caption, category: m.category || 'exterior', position: m.position,
@@ -571,7 +585,7 @@ const apiLib = {
   sb, rest, storageUpload, storageDelete, storagePublic, storageUrl, storageHeaders,
   storageEnsureBucket, storageSignedUrl,
   authUser, requireAuth, staff, writeStaff, loginPayload, refreshToken, sendNotification, logActivity,
-  mediaFor, vehicleOut, vehicleDetailOut, geminiGenerate, openaiGenerate, aiGenerate, aiProviderId,
+  mediaFor, vehicleOut, vehicleDetailOut, realVinServer, maskVinServer, geminiGenerate, openaiGenerate, aiGenerate, aiProviderId,
   missingRelationMessage, tableExists, missingTables, invalidateAuthCache,
   parseInspection, serialiseInspection, cleanSpec,
   ENQ_TYPES: ENQ_TYPES_, IMG_EXT: IMG_EXT_, VID_EXT: VID_EXT_, VEHICLE_STATUSES: VEHICLE_STATUSES_,

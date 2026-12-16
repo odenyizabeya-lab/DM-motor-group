@@ -1174,7 +1174,7 @@ route('GET', '/api/vehicles', async ({ env, request, q }) => {
   const completeRows = staffList ? (rows || []) : (rows || []).filter((v) => (md.get(v.id) || []).length > 0);
   const adjTotal = Math.max(completeRows.length, (Number(total) || 0) - ((rows || []).length - completeRows.length));
   return L.json({
-    items: completeRows.map((v) => L.vehicleOut(v, md.get(v.id) || [])),
+    items: completeRows.map((v) => L.vehicleOut(v, md.get(v.id) || [], { exposeVin: staffList })),
     total: adjTotal, page, pages: Math.ceil(adjTotal / per) || 1, per,
   });
 });
@@ -1213,7 +1213,7 @@ route('GET', '/api/vehicles/:slug', async ({ env, request, g, ctx }) => {
   const sim = (similar || []).slice(0, 4).sort((a, b) => Math.abs(a.price - v.price) - Math.abs(b.price - v.price));
   const simMedia = await L.mediaFor(env, sim.map((s) => s.id));
   const simComplete = sim.filter((s) => (simMedia.get(s.id) || []).length > 0);
-  const out = L.vehicleDetailOut(v, md || []);
+  const out = L.vehicleDetailOut(v, md || [], { exposeVin: isStaff });
   /* decorative frames captured from this vehicle's own video; the table may
    * not exist yet (migration 00009) — then the page falls back to extracting
    * frames from the video in the visitor's browser. */
@@ -2015,9 +2015,33 @@ route('POST', '/api/orders', async ({ env, request, ctx }) => {
 route('GET', '/api/my/orders', async ({ env, request }) => {
   const u = await L.requireAuth(env, request);
   const rows = await L.rest.get(env, 'orders', {
-    select: '*,vehicles(slug,brand,model,year)', user_id: `eq.${u.id}`, order: 'id.desc', limit: '100',
+    select: '*,vehicles(slug,brand,model,year,vin)', user_id: `eq.${u.id}`, order: 'id.desc', limit: '100',
   });
   return L.json((rows || []).map((o) => orderOut(o)));
+});
+
+/* Full VIN release: only staff, or the buyer of this exact vehicle once
+ * the payment system has confirmed the payment for this order. Refunded
+ * or cancelled orders never unlock it. */
+route('GET', '/api/purchase/:reference/vin', async ({ env, request, g }) => {
+  const u = await L.requireAuth(env, request);
+  const reference = String(g.reference || '').trim().toUpperCase();
+  if (!reference) throw L.err(400, 'A purchase reference is required.');
+  const rows = await L.rest.get(env, 'orders', { type: 'eq.purchase', select: '*' }).catch(() => []);
+  const row = (rows || []).find((r) => { try { return String((JSON.parse(r.notes || '{}').payment || {}).reference || '').toUpperCase() === reference; } catch { return false; } });
+  if (!row) throw L.err(404, 'We could not find a payment with that reference.');
+  const isStaffUser = !!(u && ['admin', 'manager', 'viewer'].includes(u.role));
+  const pay = readPayment(row);
+  const custEmail = String((pay.payment && pay.payment.customer && pay.payment.customer.email) || '').toLowerCase();
+  const owns = String(row.user_id || '') === String(u.id) || (custEmail && custEmail === String(u.email || '').toLowerCase());
+  if (!isStaffUser && !owns) throw L.err(403, 'This purchase does not belong to your account.');
+  const veh = row.vehicle_id ? (await L.rest.get(env, 'vehicles', { id: `eq.${row.vehicle_id}`, select: 'id,slug,vin' }).catch(() => []))[0] || null : null;
+  if (!veh) throw L.err(404, 'Vehicle not found.');
+  const masked = L.maskVinServer(veh.vin) || null;
+  if (isStaffUser) return L.json({ ok: true, vin: L.realVinServer(veh.vin) || null, masked });
+  const eligible = pay.status === 'confirmed' && row.status !== 'cancelled' && pay.status !== 'refunded';
+  if (!eligible) throw L.err(403, 'Full VIN is available after successful payment and verification.');
+  return L.json({ ok: true, vin: L.realVinServer(veh.vin) || null, masked });
 });
 
 /* ---------------------------------------------------------------- orders
@@ -2076,6 +2100,10 @@ function orderOut(o) {
     reviewedBy: pay ? (pay.reviewedBy || '') : '',
     reviewedAt: pay ? (pay.reviewedAt || '') : '',
     payment: pay ? { reference: pay.reference, status: pay.status, statusLabel: pay.statusLabel, bankName: pay.bankName, accountNumber: pay.accountNumber, submittedAt: pay.submittedAt, hasReceipt: !!pay.receiptPath } : null,
+    /* VIN is unlocked only when this order's payment is verified-confirmed
+     * and the order was not cancelled/refunded; otherwise masked only */
+    vinFull: (o.vehicles && pay && pay.status === 'confirmed' && o.status !== 'cancelled') ? (L.realVinServer(o.vehicles.vin) || null) : null,
+    vinMasked: o.vehicles ? (L.maskVinServer(o.vehicles.vin) || null) : null,
     reservation: res ? { stage: res.stage, stageLabel: reservationStageByKey(res.stage).label, deposit: res.deposit, reference: res.reference, terms: res.terms } : null,
   };
 }
@@ -2368,7 +2396,7 @@ route('GET', '/api/admin/orders/:id/invoice.pdf', async ({ env, request, g }) =>
 
 const withMedia = async (env, rows) => {
   const md = await L.mediaFor(env, rows.map((v) => v.id));
-  return rows.map((v) => L.vehicleOut(v, md.get(v.id) || []));
+  return rows.map((v) => L.vehicleOut(v, md.get(v.id) || [], { exposeVin: true }));
 };
 
 route('GET', '/api/admin/stats', async ({ env, request }) => {
