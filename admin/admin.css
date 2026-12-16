@@ -407,3 +407,11 @@ table code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13p
   .fixed-actions .btn{width:100%}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important}}
+/* ---- show/hide password eye ---- */
+.pw-wrap{position:relative;display:block}
+.pw-wrap input{width:100%;padding-right:46px!important}
+.pw-eye{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:36px;height:36px;border:0;background:transparent;color:#8aa0b8;display:grid;place-items:center;cursor:pointer;border-radius:8px;z-index:2}
+.pw-eye svg{width:20px;height:20px}
+.pw-eye .eye-slash{display:none}
+.pw-eye.on{color:#e8c877}
+.pw-eye.on .eye-slash{display:block}

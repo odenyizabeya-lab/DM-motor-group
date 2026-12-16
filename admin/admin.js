@@ -314,6 +314,33 @@ async function renewAdminSession() {
 function startAdminSessionRenewal() {
   setInterval(() => { renewAdminSession().catch(() => {}); }, 20 * 60e3);
 }
+/* show/hide password eye on every password field */
+function enhancePasswordFields(root) {
+  (root || document).querySelectorAll('input[type="password"]:not([data-pw-enhanced])').forEach((inp) => {
+    inp.dataset.pwEnhanced = '1';
+    const wrap = document.createElement('span');
+    wrap.className = 'pw-wrap';
+    inp.parentNode.insertBefore(wrap, inp);
+    wrap.appendChild(inp);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'pw-eye';
+    btn.setAttribute('aria-label', 'Show password');
+    btn.title = 'Show password';
+    btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="M4 4l16 16"/></svg>';
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      const show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      btn.classList.toggle('on', show);
+      btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+      btn.title = show ? 'Hide password' : 'Show password';
+      inp.focus();
+    });
+    wrap.appendChild(btn);
+  });
+}
+enhancePasswordFields(document);
 
 $('#loginForm').onsubmit = async (e) => {
   e.preventDefault();

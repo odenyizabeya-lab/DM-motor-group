@@ -2666,3 +2666,11 @@ body.vd-ref .vd-media .videoMain{border-radius:10px;overflow:hidden;box-shadow:0
 .vin-unlocked-line{font-size:13.5px;color:var(--ink-dim);margin-top:5px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;word-break:break-all}
 .vin-unlocked{display:inline-block;font-family:var(--sans);background:#e7f6ec;color:#146c2e;border:1px solid #bfe3cc;font-size:11px;font-weight:800;letter-spacing:.4px;padding:3px 9px;border-radius:99px;margin-left:6px;vertical-align:middle}
 .inv-more{text-align:center;margin:26px 0 6px}
+/* ---- show/hide password eye ---- */
+.pw-wrap{position:relative;display:block}
+.pw-wrap input{width:100%;padding-right:46px!important}
+.pw-eye{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:36px;height:36px;border:0;background:transparent;color:var(--ink-faint);display:grid;place-items:center;cursor:pointer;border-radius:8px;z-index:2}
+.pw-eye svg{width:20px;height:20px}
+.pw-eye .eye-slash{display:none}
+.pw-eye.on{color:var(--navy)}
+.pw-eye.on .eye-slash{display:block}
