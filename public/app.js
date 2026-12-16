@@ -609,7 +609,7 @@ function vidPreview(url, { cls = '', label = '', autoplay = true, poster = '', f
    * even when there is no generated thumbnail. The full file is still played
    * from the beginning in the viewer (which uses the original, clean URL). */
   const src = frame && !poster ? `${url}#t=0.1` : url;
-  return `<video class="vidprev ${cls}" src="${esc(src)}"${poster ? ` poster="${esc(poster)}"` : ''} muted playsinline loop preload="${frame ? 'metadata' : 'none'}"${autoplay ? ' data-autoplay="1"' : ''} disablepictureinpicture controlslist="nodownload noplaybackrate" aria-label="${esc(label || 'Vehicle video')}"></video>`;
+  return `<video class="vidprev ${cls}" src="${esc(src)}"${poster ? ` poster="${esc(poster)}"` : ''} muted playsinline loop preload="${frame ? 'metadata' : 'none'}"${autoplay ? ' data-autoplay="1"' : ' data-clickplay="1"'} disablepictureinpicture controlslist="nodownload noplaybackrate" aria-label="${esc(label || 'Vehicle video')}"></video>`;
 }
 function startPreview(v) {
   if (!v || v.dataset.failed) return;
@@ -661,6 +661,15 @@ function watchPreviews(root = document) {
       ytEls.forEach((el) => __ytObserver.observe(el));
     }
   }
+  /* click-to-play previews (showroom cards): nothing downloads until the
+   * customer taps the preview — this protects storage bandwidth/egress */
+  root.querySelectorAll('video[data-clickplay]:not([data-bound-click])').forEach((v) => {
+    v.dataset.boundClick = '1';
+    v.addEventListener('click', () => {
+      if (v.paused) { v.controls = true; const p = v.play(); if (p && p.catch) p.catch(() => {}); }
+      else v.pause();
+    });
+  });
   const els = [...root.querySelectorAll('video[data-autoplay]')];
   if (!els.length) return;
   els.forEach((v) => {
@@ -747,7 +756,7 @@ function vCard(v, opts = {}) {
       ${drives || ''}
       <span class="flags">${v.isFeatured ? '<span class="flag gold">★ Featured</span>' : ''}${topBadge}${filmBadge}${inspBadge}</span>
       <a class="cover" href="/vehicles/${esc(v.slug)}" aria-label="${esc(v.brand + ' ' + v.model)}"></a>
-      ${vidPreview(v.mainVideo, { cls: 'cardvid', label: `${v.brand} ${v.model} ${yearText(v)} video`, poster: v.coverFull || v.cover || '' })}
+      ${vidPreview(v.mainVideo, { cls: 'cardvid', label: `${v.brand} ${v.model} ${yearText(v)} video`, poster: v.coverFull || v.cover || '', autoplay: false, frame: true })}
       ${vidCount > 1 ? `<span class="vd-dots card-dots" aria-hidden="true">${Array.from({ length: Math.min(vidCount, 6) }, (_, i) => `<span class="vd-dot${i === 0 ? ' on' : ''}"></span>`).join('')}</span><span class="vd-counter card-counter">1 of ${vidCount}</span>` : ''}
       <div class="acts">
         <button class="mini-btn ${fav ? 'on' : ''}" data-act="fav" title="Save to favourites">${fav ? '♥' : '♡'}</button>
@@ -984,7 +993,7 @@ function videoPlayer(url, poster, { caption = '', autoPlay = false, loop = false
 function videoCard(video) {
   const av = vehicleAvailability(video);
   return `<div class="vidcard" data-vid="${video.id}" data-slug="${esc(video.slug)}">
-    ${vidPreview(video.url, { cls: 'cardvid', label: `${video.title || 'Vehicle'} video`, poster: video.thumbUrl || '', frame: true })}
+    ${vidPreview(video.url, { cls: 'cardvid', label: `${video.title || 'Vehicle'} video`, poster: video.thumbUrl || '', frame: true, autoplay: false })}
     ${av.label ? `<span class="avail vid-avail ${av.tone}"><i></i>${esc(av.label)}</span>` : ''}
     <div class="play"><i>▶</i></div><div class="cap">${esc(video.caption || video.title)}</div>
   </div>`;
