@@ -3254,45 +3254,16 @@ async function viewShowroom(_, sp) {
   try { const h = await api('/api/home'); applyDealerRating(h && h.testimonials); } catch {}
   await loadCustomerProfiles();
   await loadTemplateProfiles();
-  try { state.vdSpecs = mapSpecsG(await loadDetails()); } catch {}
+  loadDetails().then((d) => { try { state.vdSpecs = mapSpecsG(d); } catch {} }).catch(() => {});
   const cat = sp.get('category') || '';
   const chips = [{ key: '', label: 'All vehicles' }, ...(state.meta.categories || [])];
   const curFilters = Object.fromEntries(sp.entries());
   const shopQuote = (t) => revQuoteHtmlG(t);
-  const revBlock = ((state.dealerRating && state.testimonials && state.testimonials.length) ? `
-  <div class="vd-rev-summary shop-rev-summary">
-    <div class="vd-rev-score">
-      <div class="vd-rev-big"><span data-rev-avg>${state.dealerRating.avg.toFixed(1)}</span><span> / 5</span></div>
-      <div class="vd-stars" data-rev-stars aria-hidden="true">${starRowG(state.dealerRating.avg)}</div>
-      <small>Dealer Rating</small>
-    </div>
-    <div class="vd-rev-mid">
-      <b data-rev-count="plain">${state.testimonials.length} Review${state.testimonials.length === 1 ? '' : 's'}</b>
-      <span data-rev-rec>${state.dealerRating.recPct}% Recommended</span>
-      <div class="vd-avatars" data-rev-avatars>${state.testimonials.slice(0, 4).map((t) => avatarHtmlG(t)).join('')}<span class="vd-ava-pill"><span data-rev-avg>${state.dealerRating.avg.toFixed(1)}</span> rating</span></div>
-    </div>
-    <div class="vd-rev-actions">
-      <a class="vd-rev-btn" href="#shopReviewsCard" id="shopReadReviews"><span data-rev-count="btn">Read Reviews (${state.testimonials.length})</span> <span aria-hidden="true">→</span></a>
-      <button type="button" class="vd-write-btn" data-write-review>Write a Review</button>
-    </div>
-  </div>
-  <div class="vd-rev-card" id="shopReviewsCard">
-    <button type="button" class="vd-rev-toggle" id="shopRevToggle" aria-expanded="false" aria-controls="shopRevMore"><span data-rev-count="toggle">Read Customer Reviews (${state.testimonials.length})</span> <span class="vd-chev" aria-hidden="true">▾</span></button>
-    <span data-rev-first-quote hidden></span>${shopQuote(state.testimonials[0])}
-    <div class="vd-rev-more" id="shopRevMore" hidden>${state.testimonials.slice(1).map(shopQuote).join('')}</div>
-    <p class="vd-rev-foot"><span aria-hidden="true">☆</span> Rated <span data-rev-avg>${state.dealerRating.avg.toFixed(1)}</span>/5 from <span data-rev-count="foot">${state.testimonials.length} DM Motor Group customer review${state.testimonials.length === 1 ? '' : 's'}</span></p>
-  </div>` : (profileRevBlockHtml('shop', { slug: `showroom-${cat || 'all'}` }, 0) || `
-  <div class="vd-rev-card vd-rev-empty" data-rev-empty>
-    <div class="vd-rev-empty-head"><span class="vd-stars" aria-hidden="true">☆☆☆☆☆</span><b>No customer reviews yet</b></div>
-    <p class="vd-rev-empty-sub">Be the first to share your experience with DM Motor Group.</p>
-    <button type="button" class="vd-write-btn" data-write-review>Write a Review</button>
-  </div>`));
   app.innerHTML = `
   <div class="page-head"><div>
     <span class="crumb"><a href="/">Home</a> → Showroom</span>
-    <h1>${esc(cat ? ((state.meta.categories.find((c) => c.key === cat) || {}).label || cat) : 'Vehicle showroom')}<small style="font-family:var(--sans);font-size:15px;color:var(--ink-faint);margin-left:12px">every vehicle in current inventory</small></h1>
+    <h1>${esc(cat ? ((state.meta.categories.find((c) => c.key === cat) || {}).label || cat) : 'Vehicle showroom')}</h1>
   </div></div>
-  ${revBlock}
   <div class="chips" id="catChips">${chips.map((c) => `<button class="chip ${cat === c.key ? 'on' : ''}" data-cat="${esc(c.key)}">${esc(c.label)}</button>`).join('')}</div>
   <div class="show-layout">
     <aside class="filters" id="filters"></aside>
@@ -3308,13 +3279,9 @@ async function viewShowroom(_, sp) {
       <div class="grid showroom-grid" id="resGrid" style="margin-bottom:14px"></div>
     </div>
   </div>
-  ${trustRowHtml()}`;
+  `;
   $('#sortSel').value = curFilters.sort || 'newest';
   $('#catChips').onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return; const p = new URLSearchParams(location.search); if (b.dataset.cat) p.set('category', b.dataset.cat); else p.delete('category'); p.delete('page'); route('/vehicles' + (p.toString() ? '?' + p : '')); };
-  const shopOpenReviews = () => { const m = $('#shopRevMore'), c = $('#shopReviewsCard'), t = $('#shopRevToggle'); if (m) m.hidden = false; if (c) c.classList.add('open'); if (t) t.setAttribute('aria-expanded', 'true'); };
-  const shopReadBtn = $('#shopReadReviews'); if (shopReadBtn) shopReadBtn.addEventListener('click', shopOpenReviews);
-  const shopTgl = $('#shopRevToggle');
-  if (shopTgl) shopTgl.onclick = () => { const m = $('#shopRevMore'), c = $('#shopReviewsCard'); if (!m) return; const willOpen = m.hidden; m.hidden = !willOpen; if (c) c.classList.toggle('open', willOpen); shopTgl.setAttribute('aria-expanded', String(willOpen)); };
   const grid = $('#resGrid');
   /* The showroom is the whole collection view: include every car we hold, not
    * just the currently buyable ones, so customers can browse all of them. */
