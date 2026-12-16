@@ -2716,14 +2716,18 @@ async function decorateVehicleWithFrames(vehicleId, url, serverFrames, customBan
 const arr = (v) => (Array.isArray(v) ? v : []);
 async function viewHome() {
   document.body.classList.add('shop-ref');
-  const [data, allVehicles, detailsData] = await Promise.all([api('/api/home'), fetchAllVehicles('scope=collection'), loadDetails().catch(() => null)]);
+  const [data, allVehicles] = await Promise.all([api('/api/home'), fetchAllVehicles('scope=collection')]);
+  /* the 557KB specification file loads in the background after first paint —
+   * cards render instantly from listing fields and pick up video-derived
+   * spec supplements when it arrives (and on later pages from cache) */
+  loadDetails().then((d) => { try { state.vdSpecs = mapSpecsG(d); } catch {} }).catch(() => {});
   const home = data || {};
   const banners = arr(home.banners), testimonials = arr(home.testimonials), homeVideos = arr(home.videos);
   const displayTestimonials = testimonials;
   applyDealerRating(displayTestimonials);
   await loadCustomerProfiles();
   await loadTemplateProfiles();
-  state.vdSpecs = mapSpecsG(detailsData);
+  state.vdSpecs = {};
   const vehicles = arr(allVehicles);
   state.fleetSlugs = vehicles.map((x) => x.slug).filter(Boolean).sort();
   /* featured promotion pool: dealer-featured first, then the strongest real
@@ -2792,8 +2796,9 @@ async function viewHome() {
       <span class="si-rule" aria-hidden="true"></span>
     </div>
     <div class="grid inventory-grid" id="inventoryGrid">
-      ${vehicles.map((v) => vCard(v)).join('') || '<div class="empty" style="grid-column:1/-1"><b>No vehicles yet</b>New listings appear here as soon as they are added.</div>'}
+      ${vehicles.slice(0, 24).map((v) => vCard(v)).join('') || '<div class="empty" style="grid-column:1/-1"><b>No vehicles yet</b>New listings appear here as soon as they are added.</div>'}
     </div>
+    ${vehicles.length > 24 ? `<div class="inv-more"><button type="button" class="btn btn-ghost" id="invMoreBtn">Load more vehicles (${vehicles.length - 24} remaining)</button></div>` : ''}
   </section></div>
 
   <div class="wrap"><section class="section" id="customerReviews">
@@ -2897,6 +2902,24 @@ async function viewHome() {
   cacheVehicles(vehicles);
   bindCards(app);
   bindSectionVideos(app, homeVideos);
+  /* first batch renders immediately; the rest append on demand so the
+   * homepage does not load dozens of video previews up front */
+  const invMoreBtn = $('#invMoreBtn');
+  if (invMoreBtn) {
+    let invIdx = 24;
+    invMoreBtn.onclick = () => {
+      const grid = $('#inventoryGrid');
+      const batch = vehicles.slice(invIdx, invIdx + 24);
+      invIdx += batch.length;
+      const tmp = document.createElement('div');
+      tmp.innerHTML = batch.map((v) => vCard(v)).join('');
+      bindCards(tmp);
+      [...tmp.children].forEach((n) => grid.appendChild(n));
+      try { watchPreviews(grid); } catch {}
+      if (invIdx >= vehicles.length) invMoreBtn.remove();
+      else invMoreBtn.textContent = `Load more vehicles (${vehicles.length - invIdx} remaining)`;
+    };
+  }
   const concierge = $('#btnConciergeChat');
   if (concierge) concierge.onclick = () => openVehicleChat(null);
 }
