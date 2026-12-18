@@ -480,6 +480,20 @@ export async function postFirstComment(env, youtubeVideoId, text) {
   return { posted: true };
 }
 
+/* Like our own video right after upload, so every post carries the
+ * dealership's like automatically. */
+export async function likeOwnVideo(env, youtubeVideoId) {
+  const accessToken = await getAccessToken(env);
+  const r = await fetch(`${GAPI}/youtube/v3/videos/rate?id=${encodeURIComponent(youtubeVideoId)}&rating=like`, {
+    method: 'POST', headers: { authorization: `Bearer ${accessToken}` },
+  });
+  if (!r.ok) {
+    const t = await r.text().catch(() => '');
+    return { liked: false, reason: `like rejected (HTTP ${r.status}): ${t.slice(0, 140)}` };
+  }
+  return { liked: true };
+}
+
 /* Views by country (YouTube Analytics, needs yt-analytics scope on the token). */
 export async function analyticsByCountry(env) {
   const accessToken = await getAccessToken(env);
@@ -1102,7 +1116,9 @@ export async function publishOne(env, vehicle, { force = false } = {}) {
     const listingPlain = `${SITE_URL}/vehicles/${vehicle.slug}`;
     const bs = prepared.branding || {};
     const comment = await postFirstComment(env, videoId, `🚘 ${vehicle.brand} ${vehicle.model} ${vehicle.year || ''} for sale in the USA & Europe${Number(vehicle.price) > 0 ? ` — ${vehicle.currency || 'USD'} ${Number(vehicle.price).toLocaleString()}` : ''}!\n\nThis is a real vehicle at DM Motor Group (USA). Search Google for "DM Motor Group" or visit ${SITE_URL} to buy your car.\n\nFull specifications, price and availability: ${listingPlain}\n${wfArticleUrl ? `Read the full story on WorldFront.News: ${wfArticleUrl}\n` : ''}${bs.slogan || BRAND.slogan} ${bs.cta || BRAND.cta}\n\n${BRAND.promoBlock}`).catch((e) => ({ posted: false, reason: String(e && e.message || e).slice(0, 160) }));
-    return { ok: true, published: true, videoId, url: `https://youtu.be/${videoId}`, vehicleId: vehicle.id, thumbnail: thumb, linkVerified: true, commentPosted: !!comment.posted, commentReason: comment.posted ? undefined : comment.reason, branded: !!prepared.branded, format: formatInfo.format, research: research.source, captionsUploaded: !!(captions && captions.uploaded) };
+    /* like our own video so every post carries the dealership's like */
+    const like = await likeOwnVideo(env, videoId).catch((e) => ({ liked: false, reason: String(e && e.message || e).slice(0, 160) }));
+    return { ok: true, published: true, videoId, url: `https://youtu.be/${videoId}`, vehicleId: vehicle.id, thumbnail: thumb, linkVerified: true, commentPosted: !!comment.posted, commentReason: comment.posted ? undefined : comment.reason, liked: !!like.liked, likeReason: like.liked ? undefined : like.reason, branded: !!prepared.branded, format: formatInfo.format, research: research.source, captionsUploaded: !!(captions && captions.uploaded) };
   } catch (e) {
     const msg = String(e && (e.message || e)).slice(0, 500);
     await rest.update(env, 'youtube_publications', { id: pub.id }, {
@@ -1163,7 +1179,7 @@ export default {
   getSettings, getPublicSettings, saveSettings,
   getSecrets, setSecret, deleteSecret,
   buildAuthUrl, redirectUri, handleOAuthCallback, getAccessToken, getConnectionStatus,
-  eligibleVehicles, buildMetadata, verifyMetadata, fixMetadata, postFirstComment, analyticsByCountry, TARGET_MARKETS, SITE_URL,
+  eligibleVehicles, buildMetadata, verifyMetadata, fixMetadata, postFirstComment, likeOwnVideo, analyticsByCountry, TARGET_MARKETS, SITE_URL,
   tick, publishOne, retryPublication, setThumbnailFromFrames,
   getBrandingStatus, saveBranding, pingBrandingAgent, prepareBrandedVideo, BRAND,
   researchTrends, evergreenPhrases, buildSrt, uploadCaptions, getAudienceInsights, saveInsightsSnapshot,
