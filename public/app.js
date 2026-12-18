@@ -1299,7 +1299,7 @@ async function viewInfo(kind) {
     ${page.blocks.join('')}
     ${company ? `<section style="margin-top:28px"><h2 class="info-h2">Company information</h2><p class="info-p">The details below are published by the dealership. Confidential identifiers and documents are never shown.</p>${companyCards(company)}</section>` : ''}
     <div class="info-cta">
-      <a class="btn btn-gold" href="/vehicles">Browse the showroom</a>
+      <a class="btn btn-gold" href="/#showroom">Browse the showroom</a>
       <a class="btn btn-ghost" href="/contact">Contact the dealership</a>
     </div>
     <p class="info-foot">Information on this page is provided by DM Motor Group. Where a document has not been independently verified we say so rather than imply otherwise.</p>
@@ -1665,7 +1665,7 @@ async function viewCustomerReviews() {
     </div>
     <div class="rev-profile-actions">
       <button type="button" class="btn btn-gold" data-write-review>&#9998; Write a Review</button>
-      <a class="btn btn-ghost" href="/vehicles">Browse the showroom</a>
+      <a class="btn btn-ghost" href="/#showroom">Browse the showroom</a>
     </div>
   </div>`;
 }
@@ -1710,7 +1710,7 @@ async function viewCustomerProfile(m) {
       <div class="rev-profile-actions">
         <a class="btn btn-ghost" href="/reviews">&larr; All customer profiles</a>
         <button type="button" class="btn btn-gold" data-write-review>&#9998; Write a Review</button>
-        <a class="btn btn-ghost" href="/vehicles">Browse the showroom</a>
+        <a class="btn btn-ghost" href="/#showroom">Browse the showroom</a>
       </div>
     </article>
   </div>`;
@@ -1718,7 +1718,7 @@ async function viewCustomerProfile(m) {
 
 const routes = [
   { re: /^\/$/, view: viewHome, titlev: () => 'DM Motor Group — United States Automobile Dealership' },
-  { re: /^\/vehicles$/, view: viewShowroom, title: 'Vehicle Showroom — DM Motor Group' },
+  { re: /^\/vehicles$/, view: async () => {}, title: 'Vehicle Showroom — DM Motor Group' },
   { re: /^\/vehicles\/([a-z0-9-]+)\/?$/, view: viewVehicle, title: 'Vehicle Details — DM Motor Group' },
   { re: /^\/promotion\/([a-z0-9-]+)\/?$/, view: viewPromotion, title: 'Featured Vehicle — DM Motor Group' },
   { re: /^\/checkout\/([a-z0-9-]+)\/?$/, view: viewCheckout, title: 'Secure Checkout — DM Motor Group' },
@@ -1916,7 +1916,7 @@ async function viewPromotion(m) {
   let v;
   try { v = await api('/api/vehicles/' + encodeURIComponent(slug)); }
   catch (e) {
-    app.innerHTML = `<div class="wrap" style="padding:60px 0"><div class="err-card"><h2>We could not open this vehicle</h2><p>${esc(e.message || 'Vehicle not found')}</p><a class="btn btn-gold" href="/vehicles">Back to showroom</a></div></div>`;
+    app.innerHTML = `<div class="wrap" style="padding:60px 0"><div class="err-card"><h2>We could not open this vehicle</h2><p>${esc(e.message || 'Vehicle not found')}</p><a class="btn btn-gold" href="/#showroom">Back to showroom</a></div></div>`;
     return;
   }
   const av = vehicleAvailability(v);
@@ -1933,7 +1933,7 @@ async function viewPromotion(m) {
 
   app.innerHTML = `
   <div class="wrap-page promotion-page">
-    <a class="checkout-back" href="/vehicles">← Back to showroom</a>
+    <a class="checkout-back" href="/#showroom">← Back to showroom</a>
     <div class="promo-head">
       <div><span class="crumb">DM MOTOR GROUP · FEATURED</span><h1>${esc(titleText)}${year ? ` <span style="color:var(--ink-faint)">${esc(year)}</span>` : ''}</h1></div>
       ${statusText ? `<div class="promo-status ${av.tone || ''}"><i></i>${esc(statusText)}</div>` : ''}
@@ -2277,11 +2277,11 @@ function promoPageKey(pathname) {
 function defaultPromoSlides(covers) {
   const img = (i) => (covers && covers[i]) || (covers && covers[0]) || '/assets/hero.svg';
   return [
-    { title: 'Luxury Vehicles Collection', subtitle: 'Hand-selected luxury cars, SUVs and supercars — each with its own full-length video presentation.', link: '/vehicles?category=luxury', image: img(0) },
+    { title: 'Luxury Vehicles Collection', subtitle: 'Hand-selected luxury cars, SUVs and supercars — each with its own full-length video presentation.', link: '/#showroom', image: img(0) },
     { title: 'Worldwide Delivery', subtitle: 'Insured international shipping and export documentation, confirmed in writing before dispatch.', link: '/international', image: img(1) },
     { title: "Can't Find Your Dream Car?", subtitle: 'Tell our sourcing team what you are looking for — we search the USA for you.', link: '/sourcing', image: img(2) },
-    { title: 'New Vehicles In Stock', subtitle: 'Fresh arrivals are added regularly, every one presented with its own walkaround video.', link: '/vehicles', image: img(3) },
-    { title: 'Motorcycles, Trucks & More', subtitle: 'Motorcycles, heavy trucks, vans and commercial vehicles are also in stock.', link: '/vehicles?category=motorcycle', image: img(4) },
+    { title: 'New Vehicles In Stock', subtitle: 'Fresh arrivals are added regularly, every one presented with its own walkaround video.', link: '/#showroom', image: img(3) },
+    { title: 'Motorcycles, Trucks & More', subtitle: 'Motorcycles, heavy trucks, vans and commercial vehicles are also in stock.', link: '/#showroom', image: img(4) },
   ];
 }
 async function mountPromos(url) {
@@ -2372,6 +2372,13 @@ async function route(path, initial = false, fromPopState = false) {
 }
 async function doRoute(path, initial = false, fromPopState = false) {
   const url = new URL(path, location.origin);
+  /* the showroom lives on the homepage now — old /vehicles links land there */
+  if (url.pathname === '/vehicles') {
+    const rp = new URLSearchParams(url.search); rp.delete('page'); rp.delete('per'); rp.delete('scope');
+    const qs = rp.toString();
+    location.replace('/' + (qs ? '?' + qs : '') + '#showroom');
+    return;
+  }
   const match = routes.find((r) => r.re.test(url.pathname));
   markNav();
   try { if (window.__dmAdRoute) window.__dmAdRoute(url.pathname); } catch {}
@@ -2403,7 +2410,7 @@ async function doRoute(path, initial = false, fromPopState = false) {
         <p>${esc(e.message || 'Something went wrong')}</p>
         <div class="err-actions">
           <button class="btn btn-gold" id="errRetry">Try again</button>
-          <a class="btn btn-ghost" href="/vehicles">Back to the showroom</a>
+          <a class="btn btn-ghost" href="/#showroom">Back to the showroom</a>
         </div>
       </div></div>`;
       const retry = $('#errRetry');
@@ -2417,6 +2424,11 @@ async function doRoute(path, initial = false, fromPopState = false) {
       /* retry once the grid/media has given the page its real height */
       setTimeout(() => restoreScroll(url.pathname), 30);
       setTimeout(() => restoreScroll(url.pathname), 250);
+    } else if (url.hash || location.hash) {
+      lastScrollMap.set(url.pathname, 0);
+      const hash = url.hash || location.hash;
+      setTimeout(() => { const el = document.querySelector(hash); if (el) el.scrollIntoView(); }, 40);
+      setTimeout(() => { const el = document.querySelector(hash); if (el) el.scrollIntoView(); }, 300);
     } else {
       lastScrollMap.set(url.pathname, 0);
       resetScrollTop();
@@ -2757,7 +2769,8 @@ async function decorateVehicleWithFrames(vehicleId, url, serverFrames, customBan
 
 /* ============================================================ HOME */
 const arr = (v) => (Array.isArray(v) ? v : []);
-async function viewHome() {
+async function viewHome(_, sp) {
+  const homeParams = sp || new URLSearchParams(location.search);
   document.body.classList.add('shop-ref');
   const [data, allVehicles] = await Promise.all([api('/api/home'), fetchAllVehicles('scope=collection')]);
   /* the 557KB specification file loads in the background after first paint —
@@ -2793,7 +2806,7 @@ async function viewHome() {
       <p class="hero-tag">Exceptional Automobiles. Distinctive Standards.</p>
       <p class="hero-desc">Discover a carefully presented collection of exceptional automobiles from a United States-based dealership, with detailed vehicle presentations, transparent information and personalised purchasing assistance.</p>
       <div class="hero-cta">
-        <a class="btn btn-gold" href="/vehicles">Explore the collection</a>
+        <a class="btn btn-gold" href="/#showroom">Explore the collection</a>
         <a class="btn btn-ghost" href="/videos">Watch the presentations</a>
       </div>
       <div class="hero-stats">
@@ -2831,17 +2844,27 @@ async function viewHome() {
     </div>
   </section></div>` : ''}
 
-  <div class="wrap"><section class="section" id="allInventory">
+  <div class="wrap"><section class="section" id="showroom">
     <div class="showroom-intro">
-      <span class="si-eyebrow">THE COLLECTION</span>
-      <h2>Discover Your Next Drive</h2>
-      <p>Explore an exceptional collection of automobiles, discover the details, and experience every vehicle through its own presentation.</p>
+      <span class="si-eyebrow">THE SHOWROOM</span>
+      <h2>Explore the Collection</h2>
+      <p>Every vehicle in our showroom, presented with its own full-length video. Browse all ${vehicles.length} cars below — no extra page needed.</p>
       <span class="si-rule" aria-hidden="true"></span>
     </div>
-    <div class="grid inventory-grid" id="inventoryGrid">
-      ${vehicles.slice(0, 24).map((v) => vCard(v)).join('') || '<div class="empty" style="grid-column:1/-1"><b>No vehicles yet</b>New listings appear here as soon as they are added.</div>'}
+    <div class="toolbar home-showroom-toolbar">
+      <span class="count" id="homeResCount">${vehicles.length} vehicle${vehicles.length === 1 ? '' : 's'} found · showing all</span>
+      <input type="search" id="homeVehicleSearch" class="showroom-search" placeholder="Search brand or model…" value="${esc([homeParams.get('q'), homeParams.get('brand'), homeParams.get('model')].filter(Boolean).join(' '))}" aria-label="Search vehicles">
+      <select id="homeSortSel" aria-label="Sort vehicles">
+        <option value="newest">Newest first</option>
+        <option value="price_asc">Price: low to high</option>
+        <option value="price_desc">Price: high to low</option>
+        <option value="year_desc">Year: newest</option>
+        <option value="year_asc">Year: oldest</option>
+      </select>
     </div>
-    ${vehicles.length > 24 ? `<div class="inv-more"><button type="button" class="btn btn-ghost" id="invMoreBtn">Load more vehicles (${vehicles.length - 24} remaining)</button></div>` : ''}
+    <div class="grid inventory-grid" id="inventoryGrid">
+      ${vehicles.map((v) => vCard(v)).join('') || '<div class="empty" style="grid-column:1/-1"><b>No vehicles yet</b>New listings appear here as soon as they are added.</div>'}
+    </div>
   </section></div>
 
   <div class="wrap"><section class="section" id="customerReviews">
@@ -2945,23 +2968,29 @@ async function viewHome() {
   cacheVehicles(vehicles);
   bindCards(app);
   bindSectionVideos(app, homeVideos);
-  /* first batch renders immediately; the rest append on demand so the
-   * homepage does not load dozens of video previews up front */
-  const invMoreBtn = $('#invMoreBtn');
-  if (invMoreBtn) {
-    let invIdx = 24;
-    invMoreBtn.onclick = () => {
-      const grid = $('#inventoryGrid');
-      const batch = vehicles.slice(invIdx, invIdx + 24);
-      invIdx += batch.length;
-      const tmp = document.createElement('div');
-      tmp.innerHTML = batch.map((v) => vCard(v)).join('');
-      bindCards(tmp);
-      [...tmp.children].forEach((n) => grid.appendChild(n));
-      try { watchPreviews(grid); } catch {}
-      if (invIdx >= vehicles.length) invMoreBtn.remove();
-      else invMoreBtn.textContent = `Load more vehicles (${vehicles.length - invIdx} remaining)`;
+  /* homepage showroom: search + sort over the full collection, in place */
+  const homeGrid = $('#inventoryGrid'), homeCount = $('#homeResCount'), homeSearch = $('#homeVehicleSearch'), homeSort = $('#homeSortSel');
+  if (homeGrid && homeSearch && homeSort) {
+    const initSort = homeParams.get('sort');
+    if (['price_asc', 'price_desc', 'year_desc', 'year_asc'].includes(initSort || '')) homeSort.value = initSort;
+    const renderHomeShowroom = () => {
+      const q = (homeSearch.value || '').trim().toLowerCase();
+      let list = q ? vehicles.filter((v) => `${v.brand} ${v.model} ${v.location || ''} ${v.bodyType || ''}`.toLowerCase().includes(q)) : [...vehicles];
+      const by = {
+        price_asc: (a, b) => (+a.price || 0) - (+b.price || 0),
+        price_desc: (a, b) => (+b.price || 0) - (+a.price || 0),
+        year_desc: (a, b) => (+b.year || 0) - (+a.year || 0),
+        year_asc: (a, b) => (+a.year || 0) - (+b.year || 0),
+      }[homeSort.value];
+      if (by) list.sort(by);
+      homeGrid.innerHTML = list.map((v) => vCard(v)).join('') || '<div class="empty" style="grid-column:1/-1"><b>No vehicles match your search</b>Try a different brand or model.</div>';
+      if (homeCount) homeCount.textContent = `${list.length} vehicle${list.length === 1 ? '' : 's'} found · showing all`;
+      bindCards(homeGrid);
+      try { watchPreviews(homeGrid); } catch {}
     };
+    homeSearch.addEventListener('input', renderHomeShowroom);
+    homeSort.onchange = renderHomeShowroom;
+    if (homeSearch.value || homeSort.value !== 'newest') renderHomeShowroom();
   }
   const concierge = $('#btnConciergeChat');
   if (concierge) concierge.onclick = () => openVehicleChat(null);
@@ -3290,106 +3319,6 @@ async function spVideoToFrames(file) {
 }
 
 /* ============================================================ SHOWROOM */
-async function viewShowroom(_, sp) {
-  document.body.classList.add('shop-ref', 'shop-showroom');
-  title('Vehicle Showroom — DM Motor Group');
-  await getMeta();
-  try { const h = await api('/api/home'); applyDealerRating(h && h.testimonials); } catch {}
-  await loadCustomerProfiles();
-  await loadTemplateProfiles();
-  loadDetails().then((d) => { try { state.vdSpecs = mapSpecsG(d); } catch {} }).catch(() => {});
-  const cat = sp.get('category') || '';
-  const chips = [{ key: '', label: 'All vehicles' }, ...(state.meta.categories || [])];
-  const curFilters = Object.fromEntries(sp.entries());
-  const shopQuote = (t) => revQuoteHtmlG(t);
-  app.innerHTML = `
-  <div class="page-head"><div>
-    <span class="crumb"><a href="/">Home</a> → Showroom</span>
-    <h1>${esc(cat ? ((state.meta.categories.find((c) => c.key === cat) || {}).label || cat) : 'Vehicle showroom')}</h1>
-  </div></div>
-  <div class="chips" id="catChips">${chips.map((c) => `<button class="chip ${cat === c.key ? 'on' : ''}" data-cat="${esc(c.key)}">${esc(c.label)}</button>`).join('')}</div>
-  <div class="show-layout">
-    <aside class="filters" id="filters"></aside>
-    <div>
-      <div class="toolbar">
-        <span class="count" id="resCount">Loading vehicles…</span>
-        <select id="sortSel">
-          <option value="newest">Newest first</option><option value="price_asc">Price: low to high</option>
-          <option value="price_desc">Price: high to low</option><option value="year_desc">Year: newest</option>
-          <option value="year_asc">Year: oldest</option><option value="mileage_asc">Lowest mileage</option>
-        </select>
-      </div>
-      <div class="grid showroom-grid" id="resGrid" style="margin-bottom:14px"></div>
-    </div>
-  </div>
-  `;
-  $('#sortSel').value = curFilters.sort || 'newest';
-  $('#catChips').onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return; const p = new URLSearchParams(location.search); if (b.dataset.cat) p.set('category', b.dataset.cat); else p.delete('category'); p.delete('page'); route('/vehicles' + (p.toString() ? '?' + p : '')); };
-  const grid = $('#resGrid');
-  /* The showroom is the whole collection view: include every car we hold, not
-   * just the currently buyable ones, so customers can browse all of them. */
-  const qs = () => { const p = new URLSearchParams(sp); p.delete('page'); p.delete('per'); p.set('scope', 'collection'); return p; };
-  let loadedVehicles = [];
-  async function loadQuery(_q) {
-    const allItems = []; let pageNo = 1, pages = 1, total = 0;
-    do {
-      const p = new URLSearchParams(_q); p.set('per', '100'); p.set('page', String(pageNo));
-      const res = await api('/api/vehicles?' + p.toString());
-      allItems.push(...(res.items || []));
-      pages = Math.max(1, Number(res.pages || 1)); total = Number(res.total || allItems.length);
-      pageNo++;
-    } while (pageNo <= pages && pageNo < 10000);
-    loadedVehicles = allItems;
-    state.fleetSlugs = allItems.map((x) => x.slug).filter(Boolean).sort();
-    cacheVehicles(allItems);
-    $('#resCount').textContent = `${total} vehicle${total === 1 ? '' : 's'} found · showing all`;
-    $('#sortSel').value = _q.get('sort') || 'newest';
-    grid.innerHTML = allItems.map((v) => vCard(v, { offer: curFilters.sort === 'price_asc' })).join('') || `<div class="empty" style="grid-column:1/-1"><b>No vehicles match this search</b>Try widening your filters — or tell us exactly what you are looking for and we can source it.<a class="btn btn-gold" href="/contact">Request a vehicle search</a></div>`;
-    bindCards(grid);
-  }
-  await loadQuery(qs());
-  /* Build filter options from the cars actually loaded, so a newly added car
-   * becomes searchable without waiting for metadata to be refreshed. */
-  const uniqSorted = (vals) => [...new Set(vals.filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b)));
-  const filterMeta = {
-    ...(state.meta || {}),
-    brands: uniqSorted(loadedVehicles.map((v) => v.brand)),
-    models: uniqSorted(loadedVehicles.map((v) => `${v.brand}|${v.model}`)).map((s) => { const [brand, model] = s.split('|'); return { brand, model }; }),
-    bodyTypes: uniqSorted(loadedVehicles.map((v) => v.bodyType)),
-    locations: uniqSorted(loadedVehicles.map((v) => v.location)),
-    transmissions: uniqSorted(loadedVehicles.map((v) => v.transmission)),
-    fuels: uniqSorted(loadedVehicles.map((v) => v.fuel)),
-  };
-  buildFilters($('#filters'), curFilters, filterMeta);
-  $('#sortSel').onchange = () => { const p = new URLSearchParams(sp); p.set('sort', $('#sortSel').value); p.delete('page'); p.delete('per'); route('/vehicles?' + p); };
-}
-function buildFilters(host, cur, m) {
-  const opt = (arr, ph, sel) => `<option value="">${ph}</option>` + arr.map((x) => `<option ${sel === x ? 'selected' : ''}>${esc(x)}</option>`).join('');
-  host.innerHTML = `
-    <button class="btn btn-ghost wide sm" id="fApply" style="order:9">Apply filters</button>
-    <button class="btn btn-danger wide sm" id="fClear" style="order:10;border:1px solid var(--line2)">Clear all</button>
-    <h4>Keyword</h4><input type="text" name="q" value="${esc(cur.q || '')}" placeholder="Brand, model, VIN…">
-    <h4>Brand</h4><select name="brand">${opt(m.brands, 'Any brand', cur.brand)}</select>
-    <h4>Model</h4><select name="model">${opt(m.models.filter((x) => !cur.brand || x.brand === cur.brand).map((x) => x.model), 'Any model', cur.model)}</select>
-    <h4>Price</h4><div class="row2"><input type="number" name="priceMin" placeholder="Min" value="${esc(cur.priceMin || '')}"><input type="number" name="priceMax" placeholder="Max" value="${esc(cur.priceMax || '')}"></div>
-    <h4>Year</h4><div class="row2"><input type="number" name="yearMin" placeholder="From" value="${esc(cur.yearMin || '')}"><input type="number" name="yearMax" placeholder="To" value="${esc(cur.yearMax || '')}"></div>
-    <h4>Max mileage (mi)</h4><input type="number" name="mileageMax" placeholder="e.g. 10000" value="${esc(cur.mileageMax || '')}">
-    <h4>Body type</h4><select name="bodyType">${opt(m.bodyTypes, 'Any body type', cur.bodyType)}</select>
-    <h4>Transmission</h4><select name="transmission">${opt(m.transmissions, 'Any transmission', cur.transmission)}</select>
-    <h4>Fuel</h4><select name="fuel">${opt(m.fuels, 'Any fuel', cur.fuel)}</select>
-    <h4>Condition</h4><select name="condition">${opt(['New', 'Used — as new', 'Used'], 'Any condition', cur.condition)}</select>
-    <h4>Location</h4><select name="location">${opt(m.locations, 'Any location', cur.location)}</select>`;
-  const apply = () => {
-    const p = new URLSearchParams();
-    $$('input,select', host).forEach((el) => { if (el.name && el.value && el.name !== 'model2') p.set(el.name, el.value); });
-    if (cur.category && !p.get('category')) p.set('category', cur.category);
-    route('/vehicles?' + p.toString());
-  };
-  $('#fApply', host).onclick = apply;
-  $('#fClear', host).onclick = () => route('/vehicles' + (cur.category ? '?category=' + cur.category : ''));
-  $('input[name=q]', host).addEventListener('keydown', (e) => { if (e.key === 'Enter') apply(); });
-}
-
 /* ============================================================ VEHICLE DETAIL */
 /* ---------------- complete vehicle details form ---------------- */
 /* The details file is generated from the live listing data, a frame-by-frame
@@ -3933,7 +3862,7 @@ async function viewCheckout(m, sp) {
   let v;
   try { v = await api('/api/vehicles/' + encodeURIComponent(slug)); }
   catch (e) {
-    app.innerHTML = `<div class="wrap" style="padding:60px 0"><div class="err-card"><h2>We could not open checkout</h2><p>${esc(e.message || 'Vehicle not found')}</p><a class="btn btn-gold" href="/vehicles">Back to showroom</a></div></div>`;
+    app.innerHTML = `<div class="wrap" style="padding:60px 0"><div class="err-card"><h2>We could not open checkout</h2><p>${esc(e.message || 'Vehicle not found')}</p><a class="btn btn-gold" href="/#showroom">Back to showroom</a></div></div>`;
     return;
   }
   const price = Number(v.price || 0);
@@ -4221,7 +4150,7 @@ async function viewBankTransfer(m, sp) {
   title('Bank Transfer Payment — DM Motor Group');
   const reference = String(m[1] || '').trim();
   if (!reference) {
-    app.innerHTML = `<div class="wrap" style="padding:60px 0"><div class="err-card"><h2>Payment reference missing</h2><p>No payment reference was supplied. Please return to the vehicle and start the purchase again.</p><a class="btn btn-gold" href="/vehicles">Back to showroom</a></div></div>`;
+    app.innerHTML = `<div class="wrap" style="padding:60px 0"><div class="err-card"><h2>Payment reference missing</h2><p>No payment reference was supplied. Please return to the vehicle and start the purchase again.</p><a class="btn btn-gold" href="/#showroom">Back to showroom</a></div></div>`;
     return;
   }
 
@@ -4236,7 +4165,7 @@ async function viewBankTransfer(m, sp) {
   const v = (pm && pm.vehicle && typeof pm.vehicle === 'object') ? pm.vehicle : null;
 
   if (!pm) {
-    app.innerHTML = `<div class="wrap" style="padding:60px 0"><div class="err-card"><h2>Order not found</h2><p>We could not find an order with reference <b>${esc(reference)}</b>. Please check the reference or contact the dealership.</p><a class="btn btn-gold" href="/vehicles">Back to showroom</a></div></div>`;
+    app.innerHTML = `<div class="wrap" style="padding:60px 0"><div class="err-card"><h2>Order not found</h2><p>We could not find an order with reference <b>${esc(reference)}</b>. Please check the reference or contact the dealership.</p><a class="btn btn-gold" href="/#showroom">Back to showroom</a></div></div>`;
     return;
   }
 
@@ -4267,7 +4196,7 @@ async function viewBankTransfer(m, sp) {
 
   app.innerHTML = `
   <div class="wrap-page bank-transfer-page bt-pro">
-    <a class="bt-back" href="${v && v.slug ? '/vehicles/' + esc(v.slug) : '/vehicles'}">← Back to vehicle</a>
+    <a class="bt-back" href="${v && v.slug ? '/vehicles/' + esc(v.slug) : '/#showroom'}">← Back to vehicle</a>
 
     <header class="bt-head bt-head-pro">
       <div class="bt-brand">
@@ -4456,7 +4385,7 @@ async function viewBankTransfer(m, sp) {
           <ol class="bt-tracker" id="btTracker">
             ${[['awaiting_payment','Awaiting Payment'],['payment_submitted','Payment Submitted'],['confirmed','Payment Verified'],['rejected','Payment Rejected']].map(([k, l], i) => `<li class="bt-trk" data-trk="${k}"><span class="dot"></span>${esc(l)}</li>`).join('')}
           </ol>
-          <a class="btn btn-ghost wide" href="${v && v.slug ? '/vehicles/' + esc(v.slug) : '/vehicles'}" style="margin-top:14px">Return to my order</a>
+          <a class="btn btn-ghost wide" href="${v && v.slug ? '/vehicles/' + esc(v.slug) : '/#showroom'}" style="margin-top:14px">Return to my order</a>
         </div>
 
         <div class="bt-card bt-card-info">
@@ -5046,7 +4975,7 @@ async function viewSourcingDeposit(m) {
   let r;
   try { r = await api('/api/sourcing-requests/lookup?reference=' + encodeURIComponent(reference)); }
   catch (e) {
-    app.innerHTML = `<div class="wrap" style="padding:60px 0"><div class="err-card"><h2>We could not open this request</h2><p>${esc(e.message || 'Sourcing request not found')}</p><a class="btn btn-gold" href="/vehicles">Back to showroom</a></div></div>`;
+    app.innerHTML = `<div class="wrap" style="padding:60px 0"><div class="err-card"><h2>We could not open this request</h2><p>${esc(e.message || 'Sourcing request not found')}</p><a class="btn btn-gold" href="/#showroom">Back to showroom</a></div></div>`;
     return;
   }
   const cur = String((r.deposit && r.deposit.currency) || 'USD');
@@ -5065,7 +4994,7 @@ async function viewSourcingDeposit(m) {
 
   app.innerHTML = `
   <div class="wrap-page sourcing-page">
-    <a class="checkout-back" href="${reqVehicle ? '/vehicles/' + esc(reqVehicle.slug) : '/vehicles'}">← Back to vehicle</a>
+    <a class="checkout-back" href="${reqVehicle ? '/vehicles/' + esc(reqVehicle.slug) : '/#showroom'}">← Back to vehicle</a>
     <div class="checkout-head"><div><span class="crumb">VEHICLE SOURCING</span><h1>Vehicle Sourcing Deposit</h1>
       <p>Thank you for your sourcing request. We offer a vehicle sourcing service to help locate a vehicle matching your preferences. A sourcing deposit is required to begin the sourcing process. This deposit is separate from the vehicle's purchase price.</p></div>
       <div class="sourcing-ref"><span>Request reference</span><b>${esc(r.reference)}</b></div>
@@ -5438,8 +5367,8 @@ async function viewVehicle(m) {
     app.innerHTML = `
     <div class="detail-top vd-top">
     <div class="vd-column">
-      <a class="vd-back" href="/vehicles" aria-label="Back to Showroom"><span aria-hidden="true">←</span> Back to Showroom</a>
-      <nav class="vd-crumb" aria-label="Breadcrumb"><a href="/vehicles">Showroom</a><span aria-hidden="true">›</span><span aria-current="page">${esc(v.brand)} ${esc(v.model)}</span></nav>
+      <a class="vd-back" href="/#showroom" aria-label="Back to Showroom"><span aria-hidden="true">←</span> Back to Showroom</a>
+      <nav class="vd-crumb" aria-label="Breadcrumb"><a href="/#showroom">Showroom</a><span aria-hidden="true">›</span><span aria-current="page">${esc(v.brand)} ${esc(v.model)}</span></nav>
       <div class="videoshow vd-media" id="videoshow">
         <div class="videoMain" id="videoMain">${videos.length ? '' : `${photos.length ? `<img class="vd-photo-hero" src="${esc(photos[0].url)}" alt="${esc(v.brand + ' ' + v.model)}">` : `<div class="vid-none vid-poster"${(v.coverFull || v.cover) ? ` style="background-image:url('${esc(v.coverFull || v.cover)}')"` : ''} aria-hidden="true">${carIconSvg}</div>`}`}</div>
         ${(v.isFeatured || videos.length || isInspected || (ratingVals.length >= 5 && avgRating >= 4.5)) ? `<div class="vd-media-badges">${v.isFeatured ? '<span class="vd-badge">▶ Featured</span>' : ((ratingVals.length >= 5 && avgRating >= 4.5) ? '<span class="vd-badge">▶ Top Rated</span>' : (videos.length ? '<span class="vd-badge">▶ Walkaround Video</span>' : ''))}${isInspected ? '<span class="vd-badge">✓ Verified Vehicle</span>' : ''}</div>` : ''}
@@ -5673,11 +5602,11 @@ async function viewVehicle(m) {
 
     ${learnMoreHtml(v)}
 
-    <section class="section sec-similar">${dBanner('wheel', 'Continue exploring', 'Similar Cars You May Like', '', '/vehicles')}
+    <section class="section sec-similar">${dBanner('wheel', 'Continue exploring', 'Similar Cars You May Like', '', '/#showroom')}
       <div class="grid">${similarCars.map((x) => vCard(x)).join('') || '<div class="empty" style="grid-column:1/-1"><b>No close matches right now</b>Browse the full inventory below for more cars.</div>'}</div></section>
     ${learnMoreHtml(v)}
 
-    <section class="section">${dBanner('wheel', 'Keep discovering', 'More Cars You May Like', '', '/vehicles')}
+    <section class="section">${dBanner('wheel', 'Keep discovering', 'More Cars You May Like', '', '/#showroom')}
       <div class="grid">${moreCars.map((x) => vCard(x)).join('') || '<div class="empty" style="grid-column:1/-1"><b>No other vehicles available</b>You have seen the whole inventory.</div>'}</div></section>
 
     ${learnMoreHtml(v)}
@@ -5860,7 +5789,7 @@ async function viewCompare() {
     <span class="crumb"><a href="/">Home</a> → Compare</span>
     <h1>Compare vehicles <small style="font-family:var(--sans);font-size:15px;color:var(--ink-faint);margin-left:12px">2–4 side by side</small></h1>
   </div></div>
-  ${vs.length ? cmpTable(vs) : `<div class="empty"><b>Nothing to compare yet</b>Open any vehicle in the showroom and press ⇄ — collect two to four cars, then compare prices, mileage, engines, transmissions and equipment line by line.<a class="btn btn-gold" href="/vehicles">Browse the showroom</a></div>`}`;
+  ${vs.length ? cmpTable(vs) : `<div class="empty"><b>Nothing to compare yet</b>Open any vehicle in the showroom and press ⇄ — collect two to four cars, then compare prices, mileage, engines, transmissions and equipment line by line.<a class="btn btn-gold" href="/#showroom">Browse the showroom</a></div>`}`;
   $$('#app .rm-cmp').forEach((b) => b.onclick = () => { cmpSave(cmpList().filter((x) => x.slug !== b.dataset.slug)); viewCompare(); });
 }
 function cmpTable(vs) {
@@ -5925,7 +5854,7 @@ async function viewAccount(_m, sp) {
       <div><b id="ovOrd">—</b><span>orders & reservations</span></div>
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px">
-      <a class="btn btn-gold" href="/vehicles">Browse the showroom</a>
+      <a class="btn btn-gold" href="/#showroom">Browse the showroom</a>
       <a class="btn btn-ghost" href="/account?tab=orders">Track my order</a>
     </div></div>
     <div class="panel" style="margin-top:14px">
@@ -6154,7 +6083,7 @@ async function viewAccount(_m, sp) {
   }
   if (tab === 'favourites') {
     const favs = await api('/api/favourites');
-    body = `<div class="grid">${favs.map((v) => vCard(v)).join('') || `<div class="empty" style="grid-column:1/-1"><b>No favourites yet</b>Press ♡ on any vehicle to save it here.<a class="btn btn-gold" href="/vehicles">Browse the showroom</a></div>`}</div>`;
+    body = `<div class="grid">${favs.map((v) => vCard(v)).join('') || `<div class="empty" style="grid-column:1/-1"><b>No favourites yet</b>Press ♡ on any vehicle to save it here.<a class="btn btn-gold" href="/#showroom">Browse the showroom</a></div>`}</div>`;
     cacheVehicles(favs); setTimeout(() => bindCards(app));
   }
   if (tab === 'enquiries') {
@@ -6509,7 +6438,7 @@ $('#btnSearch').onclick = async () => {
   await buildQuickSearchFields();
 };
 /* header search pills (desktop + mobile row): submit goes to the showroom search */
-const hdrGo = (q) => { const s = String(q || '').trim(); if (s) route('/vehicles?q=' + encodeURIComponent(s)); };
+const hdrGo = (q) => { const s = String(q || '').trim(); if (s) route('/?q=' + encodeURIComponent(s) + '#showroom'); };
 ['hdrSearchForm', 'hdrSearchFormM'].forEach((id) => {
   const f = document.getElementById(id);
   if (f) f.onsubmit = (e) => { e.preventDefault(); const inp = f.querySelector('input'); hdrGo(inp && inp.value); };
@@ -6568,7 +6497,7 @@ function openPhotoSearch() {
   });
 })();
 $$('#searchOverlay [data-close]').forEach((b) => b.onclick = () => { $('#searchOverlay').hidden = true; document.body.style.overflow = ''; });
-$('#quickSearchForm').onsubmit = (e) => { e.preventDefault(); $('#quickSearchForm').submit && (location.href = '/vehicles?' + new URLSearchParams(Object.fromEntries(new FormData(e.target))).toString()); };
+$('#quickSearchForm').onsubmit = (e) => { e.preventDefault(); const d = Object.fromEntries(new FormData(e.target)); const txt = [d.q, d.brand, d.bodyType].filter(Boolean).join(' '); const inp = $('#homeVehicleSearch'); if (inp) { inp.value = txt; inp.dispatchEvent(new Event('input', { bubbles: true })); } const sec = $('#showroom'); if (sec) sec.scrollIntoView({ behavior: 'smooth' }); };
 $$('#searchOverlay [data-close]').forEach((b) => b.onclick = () => $('#searchOverlay').setAttribute('hidden', ''));
 $('#btnMenu').onclick = () => $('#nav').classList.toggle('open');
 $$('#nav a').forEach((a) => a.onclick = () => $('#nav').classList.remove('open'));
@@ -6615,7 +6544,7 @@ window.addEventListener('pageshow', () => {});
   getMeta().catch(() => {});
   api('/api/home').then((h) => { state.settings = (h && h.settings) || {}; applySettings(h); }).catch(() => {});
   await route(location.pathname + location.search, true);
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=245').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=247').catch(() => {});
   /* featured promotions now live in the homepage carousel section — the
    * old auto-popup was retired so it never covers the collection */
   void showIntroPromo;

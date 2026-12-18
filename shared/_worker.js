@@ -115,14 +115,14 @@ function trustShell(title, desc, path, bodyHtml, base, ld) {
 <header style="padding:18px 0;border-bottom:1px solid var(--line)"><div class="wrap" style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center">
 <a class="logo" href="/"><span class="logo-mark">DM</span><span class="logo-text">DM MOTOR <em>GROUP</em></span></a>
 <nav style="display:flex;gap:18px;flex-wrap:wrap;font-size:15px">
-<a href="/vehicles">Showroom</a><a href="/company">Company Information</a><a href="/privacy">Privacy Policy</a><a href="/contact">Contact</a>
+<a href="/#showroom">Showroom</a><a href="/company">Company Information</a><a href="/privacy">Privacy Policy</a><a href="/contact">Contact</a>
 </nav></div></header>
 <main class="wrap-page">
 ${bodyHtml}
 </main>
 <footer style="padding:26px 0 40px;border-top:1px solid var(--line);margin-top:30px"><div class="wrap" style="color:var(--ink-faint);font-size:14.5px;line-height:1.7">
 DM Motor Group · 3005 Flameleaf St, Garland, TX 75044-6539, USA · Documentation office: 1325 Money St, Apt 23A, Augusta, KS 67010-1664, USA<br>
-<a href="/company">Company information</a> · <a href="/privacy">Privacy policy</a> · <a href="/terms">Terms</a> · <a href="/vehicles">Showroom</a>
+<a href="/company">Company information</a> · <a href="/privacy">Privacy policy</a> · <a href="/terms">Terms</a> · <a href="/#showroom">Showroom</a>
 </div></footer>
 <script src="/app.js?v=157" defer></script>
 </body>
@@ -201,7 +201,7 @@ async function homeSsrSections(env, base) {
     <h1>DM Motor Group</h1>
     <p class="ssr-tag">Exceptional Automobiles. Distinctive Standards.</p>
     <p class="ssr-desc">Discover a carefully presented collection of exceptional automobiles from a United States-based dealership, with detailed vehicle presentations, transparent information and personalised purchasing assistance.</p>
-    <div class="ssr-cta"><a class="ssr-btn p" href="/vehicles">Explore the Collection</a><a class="ssr-btn g" href="/videos">Watch the Presentations</a></div>
+    <div class="ssr-cta"><a class="ssr-btn p" href="/#showroom">Explore the Collection</a><a class="ssr-btn g" href="/videos">Watch the Presentations</a></div>
   </section>
   <section class="ssr-sec" id="allInventory">
     <div class="ssr-head"><span class="ssr-eyebrow">The Collection</span><h2>Discover Your Next Drive</h2><p>${vehicles.length} vehicles presented with full-length walkaround videos, transparent pricing and verified availability.</p></div>

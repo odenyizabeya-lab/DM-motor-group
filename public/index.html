@@ -40,10 +40,10 @@ __OGVIDEO__
 </script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebSite","name":"DM Motor Group","url":"https://dmmotorgroup.com/",
-"potentialAction":{"@type":"SearchAction","target":"https://dmmotorgroup.com/vehicles?q={search_term_string}","query-input":"required name=search_term_string"}}
+"potentialAction":{"@type":"SearchAction","target":"https://dmmotorgroup.com/?q={search_term_string}","query-input":"required name=search_term_string"}}
 </script>
 </script>
-<link rel="stylesheet" href="/styles.css?v=158">
+<link rel="stylesheet" href="/styles.css?v=160">
 </head>
 <body>
 <div id="topbar">
@@ -58,12 +58,8 @@ __OGVIDEO__
     </a>
     <nav id="nav" aria-label="Main">
       <a href="/" data-nav="/">Home</a>
-      <a href="/vehicles" data-nav="/vehicles">Showroom</a>
+      <a href="/#showroom" data-nav="/">Showroom</a>
       <a href="/sourcing" data-nav="/sourcing">Vehicle Sourcing</a>
-      <a href="/vehicles?category=luxury" data-nav="/vehicles">Luxury Vehicles</a>
-      <a href="/vehicles?category=suv" data-nav="/vehicles">SUVs</a>
-      <a href="/vehicles?category=motorcycle" data-nav="/vehicles">Motorcycles</a>
-      <a href="/vehicles?category=truck" data-nav="/vehicles">Trucks</a>
       <a href="/about" data-nav="/about">About Us</a>
       <a href="/international" data-nav="/international">International Shipping</a>
       <a href="/compare" data-nav="/compare">Vehicle Comparison</a>
@@ -106,14 +102,14 @@ __OGVIDEO__
   <div class="search-panel" role="dialog" aria-label="Vehicle search">
     <button class="x" data-close aria-label="Close">✕</button>
     <h3>Find your vehicle</h3>
-    <form id="quickSearchForm" action="/vehicles" method="get">
+    <form id="quickSearchForm" action="/" method="get">
       <div class="qs-row qs-key">
         <input type="text" name="q" placeholder="Search brand, model or VIN (e.g. Range Rover, 911…)">
       </div>
       <div class="qs-grid" id="quickFields"></div>
       <div class="qs-actions">
         <button type="submit" class="btn btn-gold wide">Search the showroom</button>
-        <a class="btn btn-ghost wide" href="/vehicles">Browse all vehicles</a>
+        <a class="btn btn-ghost wide" href="/#showroom">Browse all vehicles</a>
       </div>
       <a id="qsGoogle" class="qs-google" href="https://www.google.com/search?q=" target="_blank" rel="noopener noreferrer" hidden>
         <img src="https://www.google.com/images/branding/googleg/1x/googleg_standard_color_128dp.png" alt="Google" width="18" height="18" loading="lazy">
@@ -285,9 +281,7 @@ __OGVIDEO__
     </div>
     <div class="foot-col">
       <h4>Showroom</h4>
-      <a href="/vehicles">Vehicle showroom</a>
-      <a href="/vehicles?category=luxury">Luxury vehicles</a>
-      <a href="/vehicles?category=suv">SUVs</a>
+      <a href="/#showroom">Vehicle showroom</a>
       <a href="/videos">Video presentations</a>
       <a href="/compare">Vehicle comparison</a>
       <a href="/sourcing">Vehicle sourcing</a>
@@ -390,9 +384,9 @@ __OGVIDEO__
       <a class="foot-flag-card" href="/international" aria-label="Singapore — international delivery information"><img src="https://flagcdn.com/w160/sg.png" alt="Singapore flag" loading="lazy" width="52" height="34"><span class="foot-flag-label">Singapore</span><span class="foot-flag-chev" aria-hidden="true">&rsaquo;</span></a>
       <a class="foot-flag-card" href="/international" aria-label="South Korea — international delivery information"><img src="https://flagcdn.com/w160/kr.png" alt="South Korea flag" loading="lazy" width="52" height="34"><span class="foot-flag-label">South Korea</span><span class="foot-flag-chev" aria-hidden="true">&rsaquo;</span></a>
       <a class="foot-flag-card" href="/international" aria-label="Ireland — international delivery information"><img src="https://flagcdn.com/w160/ie.png" alt="Ireland flag" loading="lazy" width="52" height="34"><span class="foot-flag-label">Ireland</span><span class="foot-flag-chev" aria-hidden="true">&rsaquo;</span></a>
-      <a class="foot-flag-card foot-veh-card" href="/vehicles" aria-label="Cars — browse cars at DM Motor Group"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 16l1.4-5.2A2 2 0 0 1 8.3 9.3h7.4a2 2 0 0 1 1.9 1.5L19 16v4h-2.6v-2H7.6v2H5z"/><path d="M6.5 16h11"/><circle cx="7.6" cy="18" r="1.7"/><circle cx="16.4" cy="18" r="1.7"/></svg><span class="foot-flag-label">Cars</span><span class="foot-flag-chev" aria-hidden="true">&rsaquo;</span></a>
-      <a class="foot-flag-card foot-veh-card" href="/vehicles?category=truck" aria-label="Trucks — browse trucks at DM Motor Group"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="11" height="10" rx="1"/><path d="M13.5 9.5h4l3 3.5v3h-7z"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg><span class="foot-flag-label">Trucks</span><span class="foot-flag-chev" aria-hidden="true">&rsaquo;</span></a>
-      <a class="foot-flag-card foot-veh-card" href="/vehicles?category=motorcycle" aria-label="Power Bikes — browse power bikes at DM Motor Group"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.5" cy="17" r="3.2"/><circle cx="18.5" cy="17" r="3.2"/><path d="M5.5 17L9 10h4l2.5 4M9 10L7.5 7H5m8 3l-1.5-3h2"/></svg><span class="foot-flag-label">Power Bikes</span><span class="foot-flag-chev" aria-hidden="true">&rsaquo;</span></a>
+      <a class="foot-flag-card foot-veh-card" href="/#showroom" aria-label="Cars — browse cars at DM Motor Group"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 16l1.4-5.2A2 2 0 0 1 8.3 9.3h7.4a2 2 0 0 1 1.9 1.5L19 16v4h-2.6v-2H7.6v2H5z"/><path d="M6.5 16h11"/><circle cx="7.6" cy="18" r="1.7"/><circle cx="16.4" cy="18" r="1.7"/></svg><span class="foot-flag-label">Cars</span><span class="foot-flag-chev" aria-hidden="true">&rsaquo;</span></a>
+      <a class="foot-flag-card foot-veh-card" href="/#showroom" aria-label="Trucks — browse trucks at DM Motor Group"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="11" height="10" rx="1"/><path d="M13.5 9.5h4l3 3.5v3h-7z"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg><span class="foot-flag-label">Trucks</span><span class="foot-flag-chev" aria-hidden="true">&rsaquo;</span></a>
+      <a class="foot-flag-card foot-veh-card" href="/#showroom" aria-label="Power Bikes — browse power bikes at DM Motor Group"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.5" cy="17" r="3.2"/><circle cx="18.5" cy="17" r="3.2"/><path d="M5.5 17L9 10h4l2.5 4M9 10L7.5 7H5m8 3l-1.5-3h2"/></svg><span class="foot-flag-label">Power Bikes</span><span class="foot-flag-chev" aria-hidden="true">&rsaquo;</span></a>
       <a class="foot-flag-card foot-veh-card" href="/contact" aria-label="Bicycles — browse bicycles at DM Motor Group"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="17" r="3.4"/><circle cx="18" cy="17" r="3.4"/><path d="M6 17l3.5-6h4L18 17M9.5 11L8 7.5H6.5M13.5 11L12 7"/></svg><span class="foot-flag-label">Bicycles</span><span class="foot-flag-chev" aria-hidden="true">&rsaquo;</span></a>
       <a class="foot-flag-card foot-veh-card" href="/international" aria-label="Ships — browse ships at DM Motor Group"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 15h18l-2 4H6z"/><path d="M7 15v-3h6v3M13 12h4v3M18 12v3M8 20c1.5-1 3-1 4.5 0s3 1 4.5 0 3-1 4.5 0"/></svg><span class="foot-flag-label">Ships</span><span class="foot-flag-chev" aria-hidden="true">&rsaquo;</span></a>
     </div>
@@ -432,7 +426,7 @@ __OGVIDEO__
 
 <nav id="bottomNav" aria-label="App navigation">
   <a href="/" data-bn="/"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg></i><span>Home</span></a>
-  <a href="/vehicles" data-bn="/vehicles"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 16.5 6 10.2A2 2 0 0 1 8 8.7h8a2 2 0 0 1 2 1.5l1.5 6.3"/><path d="M3.5 16.5h17v3h-17z"/><circle cx="7" cy="19.5" r="1.6"/><circle cx="17" cy="19.5" r="1.6"/><path d="M8.5 19.5h7"/></svg></i><span>Showroom</span></a>
+  <a href="/#showroom" data-bn="/"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 16.5 6 10.2A2 2 0 0 1 8 8.7h8a2 2 0 0 1 2 1.5l1.5 6.3"/><path d="M3.5 16.5h17v3h-17z"/><circle cx="7" cy="19.5" r="1.6"/><circle cx="17" cy="19.5" r="1.6"/><path d="M8.5 19.5h7"/></svg></i><span>Showroom</span></a>
   <a href="/videos" data-bn="/videos"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.8v14.4a1 1 0 0 0 1.52.86l11-7.2a1 1 0 0 0 0-1.72l-11-7.2A1 1 0 0 0 7 4.8z"/></svg></i><span>Videos</span></a>
   <a href="/account?tab=favourites" data-bn="/favourites"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21.2l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg></i><span>Saved</span></a>
   <a href="/account" data-bn="/account"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></i><span>Account</span></a>
@@ -444,6 +438,6 @@ __OGVIDEO__
 </button>
 
 <script src="/i18n.js?v=12" defer></script>
-<script src="/app.js?v=211" defer></script>
+<script src="/app.js?v=213" defer></script>
 </body>
 </html>
