@@ -1522,10 +1522,14 @@ function ownReviewsForVehicle(v) {
 }
 function vehicleOwnReviewHtml(v) {
   if (state.testimonials === undefined) {
-    return (state.dealerRating && state.dealerRating.count) ? `<div class="v-rate"><span class="v-stars" aria-hidden="true">${starRowG(state.dealerRating.avg)}</span><b>${state.dealerRating.avg.toFixed(1)}</b><span>(${state.dealerRating.count} Customer Reviews)</span></div>` : '';
+    return (state.dealerRating && state.dealerRating.count) ? `<div class="v-rate"><span class="v-stars" aria-hidden="true">${starRowG(state.dealerRating.avg)}</span><b>${state.dealerRating.avg.toFixed(1)}</b><span>(${state.dealerRating.count} Customer Reviews)</span></div>` : (vehicleCardProfileHtml(v) || '');
   }
   const revs = ownReviewsForVehicle(v);
   if (!revs.length) {
+    /* No vehicle-specific testimonial row yet: show this car's generated
+       customer-profile review (admin replaces these with real reviews later). */
+    const profileHtml = vehicleCardProfileHtml(v);
+    if (profileHtml) return profileHtml;
     return `<div class="v-rate v-rate-empty" aria-label="No customer reviews yet for this vehicle"><span class="v-stars v-stars-empty" aria-hidden="true">☆☆☆☆☆</span><a class="v-rate-none" href="/vehicles/${esc(v.slug)}">No reviews yet — write the first</a></div>`;
   }
   const t = revs[vehicleHashIndex(vehicleKey(v), 0, revs.length)];
@@ -6611,7 +6615,7 @@ window.addEventListener('pageshow', () => {});
   getMeta().catch(() => {});
   api('/api/home').then((h) => { state.settings = (h && h.settings) || {}; applySettings(h); }).catch(() => {});
   await route(location.pathname + location.search, true);
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=102').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=245').catch(() => {});
   /* featured promotions now live in the homepage carousel section — the
    * old auto-popup was retired so it never covers the collection */
   void showIntroPromo;
