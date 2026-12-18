@@ -1031,10 +1031,17 @@ export async function tick(env, { force = false } = {}) {
     await rest.update(env, 'youtube_settings', { id: 1 }, { last_run_at: nowIso(), last_error: null, updated_at: nowIso() }, true);
     return { ok: true, skipped: 'no-eligible-vehicles' };
   }
-  const vehicle = candidates[0];
   /* learn from recent performance before choosing/publishing (best-effort) */
   await saveInsightsSnapshot(env).catch(() => {});
-  return publishOne(env, vehicle, { force });
+  /* Try the best candidate first; if its branding cannot be produced right
+   * now (renderer offline), fall through to the next car that already has a
+   * branded copy instead of failing the whole run. */
+  let last = null;
+  for (const vehicle of candidates.slice(0, 3)) {
+    last = await publishOne(env, vehicle, { force });
+    if (last && (last.ok || !last.branding)) return last;
+  }
+  return last || { ok: true, skipped: 'no-candidate' };
 }
 
 /** Claim + upload + record a publication for one eligible vehicle. */
