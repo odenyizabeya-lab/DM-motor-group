@@ -390,6 +390,27 @@ export default {
         return await apiOnRequest({ request, env, params: { path: segs }, ctx });
       }
 
+      /* public media from Cloudflare R2 (/media/<bucket>/<path>) — active only
+         when the MEDIA_BUCKET binding is configured; object paths are
+         timestamp-unique, so long-lived immutable caching is safe. */
+      if (p.startsWith('/media/')) {
+        if (!env.MEDIA_BUCKET) return new Response('Not found', { status: 404 });
+        let key = url.pathname.slice('/media/'.length);
+        try { key = decodeURIComponent(key); } catch {}
+        const range = request.headers.get('range');
+        const obj = await env.MEDIA_BUCKET.get(key, range ? { range: request.headers } : undefined);
+        if (!obj) return new Response('Not found', { status: 404 });
+        const headers = new Headers();
+        obj.writeHttpMetadata(headers);
+        headers.set('etag', obj.httpEtag);
+        headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+        if (obj.range) {
+          headers.set('content-range', `bytes ${obj.range.offset}-${obj.range.offset + obj.range.length - 1}/${obj.size}`);
+        }
+        if (request.method === 'HEAD') return new Response(null, { status: range ? 206 : 200, headers });
+        return new Response(obj.body, { status: range ? 206 : 200, headers });
+      }
+
       /* sitemap */
       if (p === '/sitemap.xml') {
         return await sitemapOnRequest({ request, env, params: {} });

@@ -44,6 +44,11 @@ export async function onRequest({ request, env, params }) {
   const name = `${v.brand} ${v.model} ${v.year}`.trim();
   const price = Number(v.price) > 0 ? `${v.currency || 'USD'} ${Number(v.price).toLocaleString('en-US')}` : 'Price on request';
   const pageUrl = `${base}/vehicles/${v.slug}?shared=1`;
+  /* YouTube-hosted videos (Supabase MP4 removed after publication) embed via iframe */
+  const ytM = String(videoUrl).match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{6,})/i);
+  const mediaHtml = ytM
+    ? `<iframe src="https://www.youtube-nocookie.com/embed/${esc(ytM[1])}?autoplay=1&mute=1&loop=1&playlist=${esc(ytM[1])}&playsinline=1&controls=1&rel=0" title="${esc(name)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-same-origin"></iframe>`
+    : `<video src="${esc(videoUrl)}"${poster ? ` poster="${esc(poster)}"` : ''} autoplay muted loop playsinline controls></video>`;
   const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -55,7 +60,7 @@ export async function onRequest({ request, env, params }) {
 <style>
   *{box-sizing:border-box}html,body{margin:0;height:100%;background:#05070a;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
   .wrap{position:relative;height:100dvh}
-  video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+  video,iframe{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;border:0}
   .bar{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:14px;padding:16px 20px calc(16px + env(safe-area-inset-bottom,0px));background:linear-gradient(180deg,transparent,rgba(5,8,12,.88) 45%);color:#fff}
   .bar .t{font-weight:700;font-size:17px;line-height:1.25}
   .bar .p{color:#e9ce8f;font-weight:700;font-size:16px;white-space:nowrap}
@@ -66,7 +71,7 @@ export async function onRequest({ request, env, params }) {
 <body>
 <div class="wrap">
   <span class="brand">DM Motor Group</span>
-  <video src="${esc(videoUrl)}"${poster ? ` poster="${esc(poster)}"` : ''} autoplay muted loop playsinline controls></video>
+  ${mediaHtml}
   <div class="bar">
     <div><div class="t">${esc(name)}</div><div class="p">${esc(price)}</div></div>
     <a href="${esc(pageUrl)}">View Details</a>

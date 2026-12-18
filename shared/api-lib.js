@@ -111,11 +111,32 @@ const rest = {
 };
 
 /* ---------------------------------------------------------------- storage */
+/* Public buckets can live in Cloudflare R2 (10 GB free, egress free) when the
+   MEDIA_BUCKET binding is configured; private buckets (receipts/documents)
+   stay in Supabase Storage with signed URLs. Without the binding every
+   helper behaves exactly as before (Supabase Storage). */
+const R2_PUBLIC_BUCKETS = new Set(['vehicle-media', 'banners', 'message-media']);
+const r2On = (env, bucket) => !!(env && env.MEDIA_BUCKET && R2_PUBLIC_BUCKETS.has(bucket));
+const r2Key = (bucket, path) => `${bucket}/${String(path).replace(/^\/+/, '')}`;
+const r2PublicBase = (env) => String((env && env.MEDIA_PUBLIC_BASE) || '').replace(/\/+$/, '');
+
 const storageUrl = (env, bucket, path) => `${env.SUPABASE_URL}/storage/v1/object/${bucket}/${path}`;
-const storagePublic = (env, bucket, path) => `${env.SUPABASE_URL}/storage/v1/object/public/${bucket}/${path}`;
+const storagePublic = (env, bucket, path) => r2On(env, bucket)
+  ? `${r2PublicBase(env) || '/media'}/${r2Key(bucket, path)}`
+  : `${env.SUPABASE_URL}/storage/v1/object/public/${bucket}/${path}`;
 const storageHeaders = (env, extra = {}) => ({ apikey: env.SUPABASE_SERVICE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_KEY}`, ...extra });
 
 async function storageUpload(env, bucket, objectPath, body, contentType, stream = false) {
+  if (r2On(env, bucket)) {
+    try {
+      await env.MEDIA_BUCKET.put(r2Key(bucket, objectPath), body, {
+        httpMetadata: { contentType: contentType || 'application/octet-stream' },
+      });
+    } catch (e) {
+      throw err(500, `R2 upload failed: ${String(e && e.message || e).slice(0, 200)}`);
+    }
+    return storagePublic(env, bucket, objectPath);
+  }
   const headers = storageHeaders(env, { 'Content-Type': contentType || 'application/octet-stream', 'x-upsert': 'true' });
   const init = { method: 'POST', headers };
   if (stream) { init.body = body; init.duplex = 'half'; }
@@ -133,16 +154,35 @@ function extractStoragePath(url) {
   return m ? { bucket: m[1], path: m[2] } : null;
 }
 
+function extractR2Path(url, env) {
+  const s = String(url);
+  const base = r2PublicBase(env);
+  let rest = null;
+  if (base && s.startsWith(base + '/')) rest = s.slice(base.length + 1);
+  else if (s.startsWith('/media/')) rest = s.slice('/media/'.length);
+  else { const m = s.match(/\/media\/([^/]+)\/(.+)$/); if (m) return { bucket: m[1], path: m[2] }; }
+  if (!rest) return null;
+  const i = rest.indexOf('/');
+  return i > 0 ? { bucket: rest.slice(0, i), path: rest.slice(i + 1) } : null;
+}
+
 async function storageDelete(env, urls) {
   await Promise.all((urls || []).filter(Boolean).map(async (u) => {
-    const p = extractStoragePath(u);
-    if (!p) return;
-    await fetch(storageUrl(env, p.bucket, p.path), { method: 'DELETE', headers: storageHeaders(env) }).catch(() => {});
+    const sbPath = extractStoragePath(u);
+    const r2Path = extractR2Path(u, env);
+    if (r2Path && env && env.MEDIA_BUCKET && R2_PUBLIC_BUCKETS.has(r2Path.bucket)) {
+      await env.MEDIA_BUCKET.delete(r2Key(r2Path.bucket, r2Path.path)).catch(() => {});
+    }
+    /* Supabase URLs (incl. legacy files) are still removed from Supabase. */
+    if (sbPath) {
+      await fetch(storageUrl(env, sbPath.bucket, sbPath.path), { method: 'DELETE', headers: storageHeaders(env) }).catch(() => {});
+    }
   }));
 }
 
-/** Create a storage bucket if it does not exist yet (idempotent). */
+/** Create a storage bucket if it does not exist yet (idempotent). R2 buckets are pre-created in Cloudflare. */
 async function storageEnsureBucket(env, bucket, isPublic = false, sizeLimitMb = 10) {
+  if (r2On(env, bucket)) return true;
   const res = await fetch(`${env.SUPABASE_URL}/storage/v1/bucket`, {
     method: 'POST',
     headers: storageHeaders(env, { 'Content-Type': 'application/json' }),
