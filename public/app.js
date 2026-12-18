@@ -2810,7 +2810,6 @@ async function viewHome(_, sp) {
         <a class="btn btn-ghost" href="/videos">Watch the presentations</a>
       </div>
       <div class="hero-stats">
-        ${vehicles.length ? `<span><b>${vehicles.length}</b> vehicles in the collection</span>` : ''}
         <span>Full-length video presentations</span>
         <span>Texas Dealer License P171725</span>
       </div>
@@ -2852,7 +2851,6 @@ async function viewHome(_, sp) {
       <span class="si-rule" aria-hidden="true"></span>
     </div>
     <div class="toolbar home-showroom-toolbar">
-      <span class="count" id="homeResCount">${vehicles.length} vehicle${vehicles.length === 1 ? '' : 's'} found · showing all</span>
       <input type="search" id="homeVehicleSearch" class="showroom-search" placeholder="Search brand or model…" value="${esc([homeParams.get('q'), homeParams.get('brand'), homeParams.get('model')].filter(Boolean).join(' '))}" aria-label="Search vehicles">
       <select id="homeSortSel" aria-label="Sort vehicles">
         <option value="newest">Newest first</option>
@@ -2914,7 +2912,6 @@ async function viewHome(_, sp) {
       </div>
     </div>
     ${home.stats ? `<div class="home-stats-strip">
-      <div><b>${Number(home.stats.published || 0).toLocaleString()}</b><span>Vehicles in the collection</span></div>
       <div><b>${Number(home.stats.brands || 0).toLocaleString()}</b><span>Brands represented</span></div>
       <div><b>${Number(home.stats.videos || 0).toLocaleString()}</b><span>Video presentations</span></div>
       <div><b>P171725</b><span>Texas Dealer License · TxDMV</span></div>
@@ -2969,7 +2966,7 @@ async function viewHome(_, sp) {
   bindCards(app);
   bindSectionVideos(app, homeVideos);
   /* homepage showroom: search + sort over the full collection, in place */
-  const homeGrid = $('#inventoryGrid'), homeCount = $('#homeResCount'), homeSearch = $('#homeVehicleSearch'), homeSort = $('#homeSortSel');
+  const homeGrid = $('#inventoryGrid'), homeSearch = $('#homeVehicleSearch'), homeSort = $('#homeSortSel');
   if (homeGrid && homeSearch && homeSort) {
     const initSort = homeParams.get('sort');
     if (['price_asc', 'price_desc', 'year_desc', 'year_asc'].includes(initSort || '')) homeSort.value = initSort;
@@ -2984,7 +2981,6 @@ async function viewHome(_, sp) {
       }[homeSort.value];
       if (by) list.sort(by);
       homeGrid.innerHTML = list.map((v) => vCard(v)).join('') || '<div class="empty" style="grid-column:1/-1"><b>No vehicles match your search</b>Try a different brand or model.</div>';
-      if (homeCount) homeCount.textContent = `${list.length} vehicle${list.length === 1 ? '' : 's'} found · showing all`;
       bindCards(homeGrid);
       try { watchPreviews(homeGrid); } catch {}
     };
@@ -6544,7 +6540,7 @@ window.addEventListener('pageshow', () => {});
   getMeta().catch(() => {});
   api('/api/home').then((h) => { state.settings = (h && h.settings) || {}; applySettings(h); }).catch(() => {});
   await route(location.pathname + location.search, true);
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=248').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=249').catch(() => {});
   /* featured promotions now live in the homepage carousel section — the
    * old auto-popup was retired so it never covers the collection */
   void showIntroPromo;
