@@ -37,6 +37,8 @@ h1,h2,h3{font-family:var(--serif);font-weight:600;letter-spacing:.2px}
 .btn-ghost{border-color:var(--line2);color:var(--ink)}
 .btn-ghost:hover{border-color:var(--gold);color:var(--gold2)}
 .btn-wa{background:#1d9e52;color:#fff}
+.vd-btn-wa{background:#25D366 !important;border-color:#25D366 !important;color:#fff !important}
+.vd-btn-wa:hover{filter:brightness(1.06)}
 .btn-wa:hover{filter:brightness(1.08)}
 .btn-danger{background:#fdecea;border-color:#f3c6c0;color:#b42318}
 .btn-danger:hover{border-color:var(--red)}

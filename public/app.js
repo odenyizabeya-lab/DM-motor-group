@@ -5411,7 +5411,7 @@ async function viewVehicle(m) {
         ${vdFinMonthly ? `<p class="vd-fin">Estimated Financing: <b>${esc(fmtMoney(vdFinMonthly, v.currency || 'USD'))}/mo</b> <span aria-hidden="true">•</span> <a href="/checkout/${esc(v.slug)}">Get Pre-Approved</a></p>` : ''}
         ${av.buyable ? '' : ''}
         <div class="cta-stack vd-cta">
-          <button type="button" class="btn vd-btn-primary wide" id="btnChatVehicle"><span class="vd-btn-ico" aria-hidden="true">${vdIco.chat}</span> MESSAGE / INQUIRE</button>
+          <button type="button" class="btn vd-btn-primary wide vd-btn-wa" id="btnChatVehicle"><span class="vd-btn-ico" aria-hidden="true"><svg viewBox="0 0 32 32" fill="currentColor" style="width:20px;height:20px"><path d="M16 3.2C9.2 3.2 3.7 8.6 3.7 15.2c0 2.3.7 4.5 1.9 6.3L3.4 29l7.7-2c1.4.8 3.1 1.2 4.9 1.2 6.8 0 12.3-5.4 12.3-12S22.8 3.2 16 3.2zm0 22.2c-1.7 0-3.4-.5-4.9-1.3l-.4-.2-3.2.8.9-3.1-.3-.4a10 10 0 1 1 8.9 4.2zm5.6-7.5c-.3-.2-1.8-.9-2.1-1-.3-.1-.5-.2-.7.1l-1 1.2c-.2.2-.3.3-.6.1a9 9 0 0 1-2.7-1.7 10 10 0 0 1-1.9-2.3c-.2-.3 0-.5.1-.6l.5-.6c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-1-2.4c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.1 1.1-1.1 2.6s1.1 3.1 1.2 3.3c.2.2 2.1 3.2 5.2 4.5 2.1.9 2.5 1 3.4.8.5-.1 1.7-.7 1.9-1.4.2-.6.2-1.2.2-1.3-.1-.2-.3-.3-.6-.4z"/></svg></span> MESSAGE / INQUIRE</button>
           <div class="vd-btn-row">
             <button type="button" class="btn btn-ghost vd-btn" id="btnHistory"><span class="vd-btn-ico" aria-hidden="true">${vdIco.doc}</span> VIEW CARFAX / HISTORY</button>
           </div>
@@ -6536,7 +6536,7 @@ window.addEventListener('pageshow', () => {});
   getMeta().catch(() => {});
   api('/api/home').then((h) => { state.settings = (h && h.settings) || {}; applySettings(h); }).catch(() => {});
   await route(location.pathname + location.search, true);
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=250').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=251').catch(() => {});
   /* featured promotions now live in the homepage carousel section — the
    * old auto-popup was retired so it never covers the collection */
   void showIntroPromo;
