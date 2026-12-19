@@ -836,12 +836,10 @@ function enquiryModal({ vehicleId, vehicleTitle = 'General enquiry', type = 'que
     ? `I would like a valuation for my current vehicle to trade in towards the ${vehicleTitle}.\nMy car — make / model / year / mileage / condition: `
     : type === 'delivery'
     ? `Please send me the delivery information for the ${vehicleTitle} — timing and cost details I need.`
-    : type === 'testdrive'
-    ? `I would like to book a test drive / viewing of the ${vehicleTitle}. Please confirm available times and what we need to bring.`
     : type === 'history'
     ? `Please send me the vehicle history report and documentation available for the ${vehicleTitle} — ownership, service and inspection records you hold for this vehicle.`
     : (vehicleTitle !== 'General enquiry' ? `Please send me the full details and drive-away price for the ${vehicleTitle}.` : 'Hello DM Motor Group, I would like to enquire about…');
-  const types = [['price', 'Request selling price'], ['question', 'Ask a question'], ['delivery', 'Request delivery information'], ['tradein', 'Value my trade (trade-in)'], ['testdrive', 'Book a test drive'], ['history', 'Request vehicle history report']];
+  const types = [['price', 'Request selling price'], ['question', 'Ask a question'], ['delivery', 'Request delivery information'], ['tradein', 'Value my trade (trade-in)'], ['history', 'Request vehicle history report']];
   modal(`
     <h3>Vehicle enquiry</h3>
     <p class="sub">${esc(vehicleTitle)} — our team replies by email. We never ask for deposits by text or messaging apps.</p>
@@ -5415,7 +5413,6 @@ async function viewVehicle(m) {
         <div class="cta-stack vd-cta">
           <button type="button" class="btn vd-btn-primary wide" id="btnChatVehicle"><span class="vd-btn-ico" aria-hidden="true">${vdIco.chat}</span> MESSAGE / INQUIRE</button>
           <div class="vd-btn-row">
-            <button type="button" class="btn btn-ghost vd-btn" id="btnTestDrive"><span class="vd-btn-ico" aria-hidden="true">${vdIco.cal}</span> BOOK A TEST DRIVE</button>
             <button type="button" class="btn btn-ghost vd-btn" id="btnHistory"><span class="vd-btn-ico" aria-hidden="true">${vdIco.doc}</span> VIEW CARFAX / HISTORY</button>
           </div>
         </div>
@@ -5660,7 +5657,6 @@ async function viewVehicle(m) {
     $('#btnBuyNow') && ($('#btnBuyNow').onclick = () => route(checkoutHref(v)));
     $('#btnAsk') && ($('#btnAsk').onclick = () => enquiryModal({ vehicleId: v.id, vehicleTitle: `${v.brand} ${v.model} ${yearText(v)}`, type: av.action === 'price' ? 'price' : 'question' }));
     $('#btnTradeIn') && ($('#btnTradeIn').onclick = () => enquiryModal({ vehicleId: v.id, vehicleTitle: `${v.brand} ${v.model} ${yearText(v)}`, type: 'tradein' }));
-    $('#btnTestDrive') && ($('#btnTestDrive').onclick = () => enquiryModal({ vehicleId: v.id, vehicleTitle: `${v.brand} ${v.model} ${yearText(v)}`, type: 'testdrive' }));
     $('#btnHistory') && ($('#btnHistory').onclick = () => enquiryModal({ vehicleId: v.id, vehicleTitle: `${v.brand} ${v.model} ${yearText(v)}`, type: 'history' }));
     /* review links open the customer-reviews panel (and jump to it) */
     const vdOpenReviews = () => {
@@ -6540,7 +6536,7 @@ window.addEventListener('pageshow', () => {});
   getMeta().catch(() => {});
   api('/api/home').then((h) => { state.settings = (h && h.settings) || {}; applySettings(h); }).catch(() => {});
   await route(location.pathname + location.search, true);
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=249').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=250').catch(() => {});
   /* featured promotions now live in the homepage carousel section — the
    * old auto-popup was retired so it never covers the collection */
   void showIntroPromo;

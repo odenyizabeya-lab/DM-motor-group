@@ -2100,7 +2100,7 @@ body.vd-ref #promoStrip{display:none !important}
   body.vd-ref .logo-mark{display:none}
   body.vd-ref .logo-text{display:block;max-width:118px;line-height:1.1;font-size:15px;letter-spacing:2px;font-weight:700;color:var(--navy);white-space:normal}
   body.vd-ref #nav{top:96px}
-  body.vd-ref .chat-fab{display:none}
+
 }
 @media(max-width:900px){body.vd-ref #nav{top:58px}}
 @media(max-width:520px){body.vd-ref .logo-text{display:block}}
@@ -2191,7 +2191,7 @@ body.shop-ref .vidcard{border-radius:12px}
   body.shop-ref .logo-mark{display:none}
   body.shop-ref .logo-text{display:block;max-width:118px;line-height:1.1;font-size:15px;letter-spacing:2px;font-weight:700;color:var(--navy);white-space:normal}
   body.shop-ref #nav{top:96px}
-  body.shop-ref .chat-fab{display:none}
+
 }
 @media(max-width:900px){body.shop-ref #nav{top:58px}}
 @media(max-width:520px){body.shop-ref .logo-text{display:block}}
